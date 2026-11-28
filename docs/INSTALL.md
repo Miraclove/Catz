@@ -42,8 +42,8 @@ catz-macos-universal/Catz-universal.app.zip
 Local copies of those artifacts are in `artifacts/macos/`. SHA-256:
 
 ```text
-5E7304A55CBEE1E63127F6709F82EDF04F13A2B3A6271439A1262DB40149B5C7  Catz_0.2.0_universal.dmg
-518B9DC0150B257CFFD41B8BB2B0688661D94C3D0E4EB9195DCF32108D4EE64C  Catz-universal.app.zip
+1CFEF684A5A1732A37CB734F33A670DC1B9CC7D67E8FC622DEF81E0A38D38B0E  Catz_0.2.0_universal.dmg
+3FF2B03E40A14B5F1F10DB90BBE39F155EEBE71B512A9FF89C9DE68CE3F2BF9E  Catz-universal.app.zip
 ```
 
 Release: <https://github.com/Miraclove/Catz/releases/tag/v0.2.0>
