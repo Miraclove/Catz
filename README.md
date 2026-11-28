@@ -95,16 +95,24 @@ src/                     Canvas art, poses, handover timeline, sound engine, set
   pet-stage.js           Main pet window entry (Tauri + browser preview)
   settings-panel.js      Shared settings UI and Tauri/browser bridge
   settings-main.js       Settings window entry
+  studio.js              AI Cat Studio, MCP and Plugins settings pages
+  plugin-host.js         Plugin loader, lifecycle and event bus
   styles.css             Preview, pet window and settings window styling
 src-tauri/               Rust/Tauri backend
-  src/main.rs            Builder, single instance, menu/window events
+  src/main.rs            Builder, single instance, menu/window events, CLI modes
   src/desktop.rs         Main + settings windows, tray, context menu, positioning
-  src/runtime.rs         Settings, input frames, hit testing, persistence
+  src/runtime.rs         Settings, input frames, hit testing, MCP watchers
   src/input.rs           Global input bridge and key-code mapping
   src/platform.rs        Cursor, macOS permission and Windows capture-exclusion FFI
   src/settings.rs        Versioned settings store with atomic writes
+  src/ai.rs              OpenAI-compatible vision request and keychain
+  src/mcp.rs             MCP stdio server and stdio client
+  src/notify.rs          Loopback notification API
+  src/plugins.rs         Plugin discovery and example installer
   vendor/                Minimal local patches for rdev and embed-resource
+plugins/                 Example plugins
 assets/                  App icons, tray icons and sound recordings
+docs/                    Install, roadmap, plugin and agent docs
 scripts/                 Dev server, frontend build, icon and Windows build scripts
 ```
 
