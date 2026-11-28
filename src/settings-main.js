@@ -4,6 +4,7 @@ import {
   i as invoke
 } from "./settings-panel.js";
 import { installStudio } from "./studio.js";
+import { applyTranslations, observeTranslations, setLanguage } from "./i18n.js";
 
 const app = document.querySelector("#app");
 let openedAt = performance.now();
@@ -24,12 +25,18 @@ function closeWindow() {
 try {
   const panel = mountSettings(app, closeWindow);
   const state = await invoke("get_settings_state");
+  setLanguage(state.settings.language || "en");
   panel.setSettings(state.settings);
   panel.setStatus(state.status);
 
-  await listen("pet-settings", (event) => panel.setSettings(event.payload));
+  await listen("pet-settings", (event) => {
+    setLanguage(event.payload.language || "en");
+    panel.setSettings(event.payload);
+  });
   await listen("panel-status", (event) => panel.setStatus(event.payload));
   installStudio({ root: app, invoke });
+  observeTranslations();
+  applyTranslations(app);
 
   app.focus();
   app.querySelector("#settings")?.focus();

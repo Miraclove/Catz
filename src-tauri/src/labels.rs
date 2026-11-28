@@ -1,0 +1,60 @@
+pub fn text(language: &str, key: &str) -> &'static str {
+    match (language, key) {
+        ("zh-CN", "settings") => "设置",
+        ("zh-CN", "pause") => "暂停 / 继续",
+        ("zh-CN", "privacy") => "隐私模式",
+        ("zh-CN", "toggle") => "显示 / 隐藏",
+        ("zh-CN", "quit") => "退出 Catz",
+        ("zh-CN", "settings_window") => "Catz 设置",
+
+        ("ja", "settings") => "設定",
+        ("ja", "pause") => "一時停止 / 再開",
+        ("ja", "privacy") => "プライバシーモード",
+        ("ja", "toggle") => "表示 / 非表示",
+        ("ja", "quit") => "Catz を終了",
+        ("ja", "settings_window") => "Catz 設定",
+
+        ("ko", "settings") => "설정",
+        ("ko", "pause") => "일시정지 / 재개",
+        ("ko", "privacy") => "개인정보 보호 모드",
+        ("ko", "toggle") => "표시 / 숨기기",
+        ("ko", "quit") => "Catz 종료",
+        ("ko", "settings_window") => "Catz 설정",
+
+        ("es", "settings") => "Ajustes",
+        ("es", "pause") => "Pausar / Reanudar",
+        ("es", "privacy") => "Modo privacidad",
+        ("es", "toggle") => "Mostrar / Ocultar",
+        ("es", "quit") => "Salir de Catz",
+        ("es", "settings_window") => "Ajustes de Catz",
+
+        ("fr", "settings") => "Réglages",
+        ("fr", "pause") => "Pause / Reprendre",
+        ("fr", "privacy") => "Mode confidentialité",
+        ("fr", "toggle") => "Afficher / Masquer",
+        ("fr", "quit") => "Quitter Catz",
+        ("fr", "settings_window") => "Réglages de Catz",
+
+        ("de", "settings") => "Einstellungen",
+        ("de", "pause") => "Pause / Fortsetzen",
+        ("de", "privacy") => "Privatsphäre-Modus",
+        ("de", "toggle") => "Anzeigen / Ausblenden",
+        ("de", "quit") => "Catz beenden",
+        ("de", "settings_window") => "Catz-Einstellungen",
+
+        ("pt-BR", "settings") => "Configurações",
+        ("pt-BR", "pause") => "Pausar / Retomar",
+        ("pt-BR", "privacy") => "Modo privacidade",
+        ("pt-BR", "toggle") => "Mostrar / Ocultar",
+        ("pt-BR", "quit") => "Sair do Catz",
+        ("pt-BR", "settings_window") => "Configurações do Catz",
+
+        (_, "settings") => "Settings",
+        (_, "pause") => "Pause / Resume",
+        (_, "privacy") => "Privacy mode",
+        (_, "toggle") => "Show / Hide",
+        (_, "quit") => "Quit Catz",
+        (_, "settings_window") => "Catz Settings",
+        _ => "",
+    }
+}

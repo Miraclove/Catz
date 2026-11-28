@@ -2,6 +2,7 @@ node_modules/
 dist/
 .tmp/
 .toolchain/
+artifacts/
 src-tauri/target/
 .DS_Store
 *.log

@@ -1,13 +1,14 @@
 use std::error::Error;
 
 use tauri::image::Image;
-use tauri::menu::{ContextMenu, MenuBuilder};
+use tauri::menu::{ContextMenu, Menu, MenuBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{
-    App, AppHandle, LogicalPosition, Manager, PhysicalPosition, PhysicalSize, WebviewUrl,
-    WebviewWindow, WebviewWindowBuilder, WindowEvent,
+    App, AppHandle, LogicalPosition, Manager, PhysicalPosition, PhysicalSize, Runtime as TauriRuntime,
+    WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 
+use crate::labels;
 use crate::runtime::Runtime;
 use crate::settings::{Settings, WindowPos};
 
@@ -162,12 +163,16 @@ fn show_settings_window_blocking(app: &AppHandle) {
 }
 
 fn build_settings_window(app: &AppHandle) -> Result<WebviewWindow, Box<dyn Error>> {
+    let language = app
+        .try_state::<Runtime>()
+        .map(|runtime| runtime.settings().language)
+        .unwrap_or_else(|| "en".into());
     let window = WebviewWindowBuilder::new(
         app,
         SETTINGS_LABEL,
         WebviewUrl::App("settings.html".into()),
     )
-    .title("Catz Settings")
+    .title(labels::text(&language, "settings_window"))
     .inner_size(800.0, 600.0)
     .resizable(false)
     .decorations(false)
@@ -182,13 +187,17 @@ fn build_settings_window(app: &AppHandle) -> Result<WebviewWindow, Box<dyn Error
 }
 
 pub fn open_pet_menu(app: &AppHandle, x: Option<f64>, y: Option<f64>) -> Result<(), String> {
+    let language = app
+        .try_state::<Runtime>()
+        .map(|runtime| runtime.settings().language)
+        .unwrap_or_else(|| "en".into());
     let menu = MenuBuilder::new(app)
-        .text("settings", "Settings")
-        .text("pause", "Pause / Resume")
-        .text("privacy", "Privacy mode")
-        .text("toggle", "Show / Hide")
+        .text("settings", labels::text(&language, "settings"))
+        .text("pause", labels::text(&language, "pause"))
+        .text("privacy", labels::text(&language, "privacy"))
+        .text("toggle", labels::text(&language, "toggle"))
         .separator()
-        .text("quit", "Quit Catz")
+        .text("quit", labels::text(&language, "quit"))
         .build()
         .map_err(|error| error.to_string())?;
     let window = app
@@ -199,16 +208,39 @@ pub fn open_pet_menu(app: &AppHandle, x: Option<f64>, y: Option<f64>) -> Result<
         .map_err(|error| error.to_string())
 }
 
-fn build_tray(app: &App, _runtime: &Runtime) -> Result<(), Box<dyn Error>> {
-    let menu = MenuBuilder::new(app)
-        .text("toggle", "Show / Hide")
-        .text("settings", "Settings")
+fn build_tray_menu<M: Manager<R>, R: TauriRuntime>(
+    manager: &M,
+    language: &str,
+) -> tauri::Result<Menu<R>> {
+    MenuBuilder::new(manager)
+        .text("toggle", labels::text(language, "toggle"))
+        .text("settings", labels::text(language, "settings"))
         .separator()
-        .text("pause", "Pause / Resume")
-        .text("privacy", "Privacy mode")
+        .text("pause", labels::text(language, "pause"))
+        .text("privacy", labels::text(language, "privacy"))
         .separator()
-        .text("quit", "Quit Catz")
-        .build()?;
+        .text("quit", labels::text(language, "quit"))
+        .build()
+}
+
+pub fn refresh_tray_menu(app: &AppHandle) {
+    let Some(runtime) = app.try_state::<Runtime>() else {
+        return;
+    };
+    let language = runtime.settings().language;
+    if let Ok(menu) = build_tray_menu(app, &language) {
+        if let Some(tray) = app.tray_by_id("catz-tray") {
+            let _ = tray.set_menu(Some(menu));
+        }
+    }
+    if let Some(window) = app.get_webview_window(SETTINGS_LABEL) {
+        let _ = window.set_title(labels::text(&language, "settings_window"));
+    }
+}
+
+fn build_tray(app: &App, runtime: &Runtime) -> Result<(), Box<dyn Error>> {
+    let language = runtime.settings().language;
+    let menu = build_tray_menu(app, &language)?;
 
     #[cfg(target_os = "windows")]
     let icon_bytes = include_bytes!("../../assets/tray-win.png");

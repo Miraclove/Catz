@@ -392,6 +392,7 @@ impl Runtime {
         }
         self.apply_window_settings(&next);
         self.save_now();
+        crate::desktop::refresh_tray_menu(&self.inner.app);
         self.restart_mcp_watchers();
         self.emit_settings();
         self.emit_status();

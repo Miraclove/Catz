@@ -3,6 +3,7 @@ import{
 }
 from "./settings-panel.js";
 import { CatzPluginHost } from "./plugin-host.js";
+import { applyTranslations, observeTranslations, setLanguage } from "./i18n.js";
 const D={
   x:118, y:331, width:276, height:72
 }, Vt=8, se=11.8, zt=D.x+D.width/2, Xe=D.y+D.height, it=520, Ge=.68, Fe=340;
@@ -1364,7 +1365,7 @@ function he(t){
   })
 }
 function It(t){
-  zc(t), le.configure(R, t), R={
+  zc(t), setLanguage(t.language||"en"), le.configure(R, t), R={
     ...t
   }, H.configure(R);
   const e=performance.now();
@@ -1551,7 +1552,7 @@ async function Cs(){
     }, s=>{
       s==="hide"?(pt=!1, H.resetInput(), Cn()):s==="show"&&(pt=!0, H.resetInput(), St=performance.now())
     }, showPetNotification);
-    t||It(e.settings), He(e.input), pluginHost.emit("app:ready", R), await Et(), kn();
+    t||It(e.settings), He(e.input), pluginHost.emit("app:ready", R), observeTranslations(), applyTranslations(document), await Et(), kn();
     const n=new URLSearchParams(location.search).get("demo");
     !F&&n&&setTimeout(()=>Z.demo(n), 600), !F&&new URLSearchParams(location.search).has("settings")&&setTimeout(()=>Sn(), 700), Object.assign(window, {
       __mosslingDebug:{

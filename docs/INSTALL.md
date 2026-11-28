@@ -5,7 +5,7 @@
 Installer:
 
 ```text
-artifacts/windows/Catz_0.2.1_x64-setup.exe
+https://github.com/Miraclove/Catz/releases/latest/download/Catz_0.3.0_x64-setup.exe
 ```
 
 SHA-256:
@@ -35,18 +35,25 @@ Tauri macOS bundles must be produced on macOS. The included GitHub Actions workf
 The workflow uploads:
 
 ```text
-catz-macos-universal/Catz_0.2.1_universal.dmg
+catz-macos-universal/Catz_0.3.0_universal.dmg
 catz-macos-universal/Catz-universal.app.zip
 ```
 
-Local copies of those artifacts are in `artifacts/macos/`. SHA-256:
+Download:
+
+```text
+https://github.com/Miraclove/Catz/releases/latest/download/Catz_0.3.0_universal.dmg
+https://github.com/Miraclove/Catz/releases/latest/download/Catz-universal.app.zip
+```
+
+SHA-256:
 
 ```text
 E10D8833A279D89D2F3E30BA66C06DF64C26D8661A7B3C423EB032E749FF9A34  Catz-universal.app.zip
-A910829D17A7BA52F917336357793F7D956CC63AFA8738180C2B3C3A540C4DFF  Catz_0.2.1_universal.dmg
+A910829D17A7BA52F917336357793F7D956CC63AFA8738180C2B3C3A540C4DFF  Catz_0.3.0_universal.dmg
 ```
 
-Release: <https://github.com/Miraclove/Catz/releases/tag/v0.2.1>
+Release: <https://github.com/Miraclove/Catz/releases/tag/v0.3.0>
 
 The GitHub release contains the Windows NSIS installer, the Universal DMG, the app zip and the combined `SHA256SUMS.txt`.
 
@@ -61,6 +68,10 @@ npm run tauri build -- --target universal-apple-darwin
 The resulting `.dmg` is in `src-tauri/target/universal-apple-darwin/release/bundle/dmg/`.
 
 Because the build is unsigned, first launch requires **Control-click → Open**, or **System Settings → Privacy & Security → Open Anyway**. Then open **System Settings → Privacy & Security → Input Monitoring**, enable Catz, and restart the app.
+
+## Language
+
+Open **Settings → General → Language** and choose English, 简体中文, 日本語, 한국어, Español, Français, Deutsch or Português (Brasil). The change applies immediately to the settings window, pet UI, tray and context menus and is remembered in `settings.json`.
 
 ## First run
 

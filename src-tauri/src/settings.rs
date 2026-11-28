@@ -97,6 +97,7 @@ pub struct Settings {
     pub ai_model: String,
     pub mcp_servers: Vec<McpServerConfig>,
     pub enabled_plugins: Vec<String>,
+    pub language: String,
 }
 
 impl Default for Settings {
@@ -124,6 +125,7 @@ impl Default for Settings {
             ai_model: "gpt-4o-mini".into(),
             mcp_servers: Vec::new(),
             enabled_plugins: Vec::new(),
+            language: "en".into(),
         }
     }
 }
@@ -195,6 +197,13 @@ impl Settings {
         });
         self.enabled_plugins.sort();
         self.enabled_plugins.dedup();
+
+        if !matches!(
+            self.language.as_str(),
+            "en" | "zh-CN" | "ja" | "ko" | "es" | "fr" | "de" | "pt-BR" | "ru"
+        ) {
+            self.language = "en".into();
+        }
     }
 
     pub fn merged_with(&self, patch: &Value) -> Result<Self, String> {

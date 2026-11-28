@@ -1,3 +1,5 @@
+import { LANGUAGES, setLanguage } from "./i18n.js";
+
 const ICONS = {
   ai: '<path d="M12 3.5 13.8 8l4.5 1.8-4.5 1.8L12 16l-1.8-4.4L5.7 9.8 10.2 8 12 3.5Z"/><path d="M18.5 15.5 19.4 17.7l2.2.9-2.2.9-.9 2.2-.9-2.2-2.2-.9 2.2-.9.9-2.2Z"/><path d="M5 15.5 5.7 17l1.5.6-1.5.6L5 19.7l-.6-1.5-1.5-.6 1.5-.6.6-1.5Z"/>',
   mcp: '<path d="M8.5 4.5v5m0 0a2 2 0 1 0 0 4v5m7-14v5m0 0a2 2 0 1 1 0 4v5"/><path d="M6 7.5h5m2 0h5M6 16.5h5m2 0h5"/>',
@@ -54,6 +56,27 @@ export function installStudio({ root, invoke }) {
     scroll.append(section);
     sections[page.id] = section;
   }
+
+  const languagePicker = el("div", "language-picker");
+  const languageLabel = el("label", "", "Language");
+  languageLabel.htmlFor = "catz-language";
+  const languageSelect = el("select", "language-select");
+  languageSelect.id = "catz-language";
+  for (const language of LANGUAGES) {
+    languageSelect.append(new Option(language.label, language.id));
+  }
+  languagePicker.append(languageLabel, languageSelect);
+  const sidebar = settingsPanel.querySelector(".panel-sidebar");
+  const footer = sidebar?.querySelector(".panel-footer");
+  if (sidebar && footer) sidebar.insertBefore(languagePicker, footer);
+  languageSelect.addEventListener("change", async () => {
+    try {
+      await invoke("update_settings", { patch: { language: languageSelect.value } });
+      setLanguage(languageSelect.value);
+    } catch (error) {
+      toast(String(error?.message ?? error));
+    }
+  });
 
   function showStudio(id) {
     for (const button of builtInButtons) button.removeAttribute("aria-current");
@@ -169,6 +192,7 @@ export function installStudio({ root, invoke }) {
     const settings = state.settings;
     ai.base.value = settings.aiBaseUrl || "https://api.openai.com/v1";
     ai.model.value = settings.aiModel || "gpt-4o-mini";
+    languageSelect.value = settings.language || "en";
     return state;
   }
 

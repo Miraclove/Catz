@@ -94,6 +94,14 @@ jobs:
           find . -maxdepth 1 -type f ! -name SHA256SUMS.txt -printf '%f\n' | sort | xargs -r sha256sum > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
+      - name: Remove superseded releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for tag in v0.1.0 v0.2.0 v0.2.1; do
+            gh release delete "$tag" --yes || true
+          done
+
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:

@@ -4,6 +4,7 @@ mod ai;
 mod commands;
 mod desktop;
 mod input;
+mod labels;
 mod mcp;
 mod notify;
 mod platform;

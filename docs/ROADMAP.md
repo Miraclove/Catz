@@ -53,7 +53,18 @@ See [PLUGINS.md](PLUGINS.md).
 
 See [AGENTS.md](AGENTS.md).
 
-## 0.3.0 — Ecosystem
+## 0.3.0 — Multilingual, MIT and product site (shipped)
+
+- MIT license across the source, package metadata and release.
+- Eight-language settings UI: English, 简体中文, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil).
+- Native language picker with immediate switching; language persisted in `settings.json`.
+- Localized tray and pet context menus.
+- Full product homepage at <https://miraclove.github.io/Catz/> with features, downloads, docs and live CI/release badges.
+- `CI` workflow for syntax, translation and repository checks.
+- Combined release workflow: Windows and macOS build in parallel, then one publish job uploads both installers and `SHA256SUMS.txt`.
+- Repository history cleaned: descriptive audio filenames and MIT license applied through every commit.
+
+## 0.4.0 — Ecosystem
 
 - Signed plugin marketplace and version ranges.
 - Worker/iframe sandbox with an RPC bridge and a network broker.
@@ -62,7 +73,7 @@ See [AGENTS.md](AGENTS.md).
 - Multiple cat rosters, per-app rules and scheduling.
 - Optional encrypted sync of cat profiles; photos remain opt-in only.
 
-## 0.4.0 — Deeper MCP
+## 0.5.0 — Deeper MCP
 
 - Persistent MCP client sessions and server-sent notifications (not only polling).
 - Streamable HTTP MCP transport.

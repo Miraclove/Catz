@@ -2,9 +2,11 @@
 
 Catz is a desktop pet: a tiny cat that sits at a keyboard, watches your pointer, reacts to real key presses and performs a full handover when you switch breeds.
 
-The product UI is English-first. Other languages can be added once the English build is finished.
+The product UI ships in English, 简体中文, 日本語, 한국어, Español, Français, Deutsch and Português (Brasil); English is the default.
 
-0.2.1 adds the plugin host, AI Cat Studio and MCP notifications. See [docs/ROADMAP.md](docs/ROADMAP.md), [docs/PLUGINS.md](docs/PLUGINS.md) and [docs/AGENTS.md](docs/AGENTS.md).
+0.3.0 adds MIT licensing, multilingual UI, a GitHub Pages homepage and a combined Windows/macOS release pipeline. 0.2.0 introduced the plugin host, AI Cat Studio and MCP notifications. See [docs/ROADMAP.md](docs/ROADMAP.md), [docs/PLUGINS.md](docs/PLUGINS.md) and [docs/AGENTS.md](docs/AGENTS.md).
+
+**Homepage:** <https://miraclove.github.io/Catz/>
 
 ![Catz browser preview](docs/preview.png)
 
@@ -12,10 +14,22 @@ The product UI is English-first. Other languages can be added once the English b
 
 - Browser preview: complete, zero-dependency static server.
 - Tauri 2 desktop shell: transparent always-on-top pet window, global input, hit-region passthrough, tray, settings window, persistence and single instance.
-- Windows: NSIS installer built locally with the portable LLVM-MinGW toolchain.
-- macOS: unsigned Universal `.app` / `.dmg` built by GitHub Actions on a macOS runner.
-- Installers: [Catz 0.2.1 release](https://github.com/Miraclove/Catz/releases/tag/v0.2.1).
+- Windows and macOS: installers built by GitHub Actions; Windows uses the NSIS bundle, macOS a Universal DMG.
+- Installers: [Catz 0.3.0 release](https://github.com/Miraclove/Catz/releases/tag/v0.3.0).
+- License: MIT.
 - No code signing yet. Windows SmartScreen and macOS Gatekeeper will warn on first launch.
+
+[![CI](https://github.com/Miraclove/Catz/actions/workflows/ci.yml/badge.svg)](https://github.com/Miraclove/Catz/actions/workflows/ci.yml)
+[![Installers](https://github.com/Miraclove/Catz/actions/workflows/build.yml/badge.svg)](https://github.com/Miraclove/Catz/actions/workflows/build.yml)
+[![Pages](https://github.com/Miraclove/Catz/actions/workflows/pages.yml/badge.svg)](https://github.com/Miraclove/Catz/actions/workflows/pages.yml)
+
+## What's new in 0.3.0
+
+- **MIT license** across the project.
+- **Multilingual UI** — eight languages, a native language picker, translated settings, AI Cat Studio, MCP, plugins, notification status and tray/context menus.
+- **Homepage** — a full product page at <https://miraclove.github.io/Catz/> with feature sections, live CI/release badges, download links and docs.
+- **CI/CD** — `CI` verifies syntax, translations and repository hygiene; `Build installers` builds both platforms and publishes one release with Windows, macOS, app zip and `SHA256SUMS.txt`; `Pages` deploys the homepage.
+
 
 ## What's new in 0.2.0
 
