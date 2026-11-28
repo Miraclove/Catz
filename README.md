@@ -4,7 +4,7 @@ Catz is a desktop pet: a tiny cat that sits at a keyboard, watches your pointer,
 
 The product UI is English-first. Other languages can be added once the English build is finished.
 
-0.2.0 adds a plugin host, AI Cat Studio and MCP notifications. See [docs/ROADMAP.md](docs/ROADMAP.md), [docs/PLUGINS.md](docs/PLUGINS.md) and [docs/AGENTS.md](docs/AGENTS.md).
+0.2.1 adds the plugin host, AI Cat Studio and MCP notifications. See [docs/ROADMAP.md](docs/ROADMAP.md), [docs/PLUGINS.md](docs/PLUGINS.md) and [docs/AGENTS.md](docs/AGENTS.md).
 
 ![Catz browser preview](docs/preview.png)
 
@@ -14,7 +14,7 @@ The product UI is English-first. Other languages can be added once the English b
 - Tauri 2 desktop shell: transparent always-on-top pet window, global input, hit-region passthrough, tray, settings window, persistence and single instance.
 - Windows: NSIS installer built locally with the portable LLVM-MinGW toolchain.
 - macOS: unsigned Universal `.app` / `.dmg` built by GitHub Actions on a macOS runner.
-- Installers: [Catz 0.2.0 release](https://github.com/Miraclove/Catz/releases/tag/v0.2.0).
+- Installers: [Catz 0.2.1 release](https://github.com/Miraclove/Catz/releases/tag/v0.2.1).
 - No code signing yet. Windows SmartScreen and macOS Gatekeeper will warn on first launch.
 
 ## What's new in 0.2.0

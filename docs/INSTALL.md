@@ -5,13 +5,13 @@
 Installer:
 
 ```text
-artifacts/windows/Catz_0.2.0_x64-setup.exe
+artifacts/windows/Catz_0.2.1_x64-setup.exe
 ```
 
 SHA-256:
 
 ```text
-BBBD3403D5D738B80588F6579747ABA790351AB34B5F9C6648727C9450B82103
+CE4556B23E3C0C31248F7CB897E7C4B7CDF760F5881437CA1AABBE5B9433023A
 ```
 
 The installer is unsigned, so Windows SmartScreen may show "Windows protected your PC". Choose **More info → Run anyway**. The app is installed per-user under `%LOCALAPPDATA%\Catz`; no administrator rights are needed. WebView2 is installed by the bootstrapper if the machine does not already have it.
@@ -35,18 +35,18 @@ Tauri macOS bundles must be produced on macOS. The included GitHub Actions workf
 The workflow uploads:
 
 ```text
-catz-macos-universal/Catz_0.2.0_universal.dmg
+catz-macos-universal/Catz_0.2.1_universal.dmg
 catz-macos-universal/Catz-universal.app.zip
 ```
 
 Local copies of those artifacts are in `artifacts/macos/`. SHA-256:
 
 ```text
-1CFEF684A5A1732A37CB734F33A670DC1B9CC7D67E8FC622DEF81E0A38D38B0E  Catz_0.2.0_universal.dmg
+1CFEF684A5A1732A37CB734F33A670DC1B9CC7D67E8FC622DEF81E0A38D38B0E  Catz_0.2.1_universal.dmg
 3FF2B03E40A14B5F1F10DB90BBE39F155EEBE71B512A9FF89C9DE68CE3F2BF9E  Catz-universal.app.zip
 ```
 
-Release: <https://github.com/Miraclove/Catz/releases/tag/v0.2.0>
+Release: <https://github.com/Miraclove/Catz/releases/tag/v0.2.1>
 
 If building on a Mac:
 

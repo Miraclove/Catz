@@ -19,7 +19,7 @@ Catz is a desktop cat that reacts to real input. 0.1.0 established the pet, hand
 - Windows NSIS and macOS Universal builds.
 - English-only UI.
 
-## 0.2.0 — Plugin host, AI Cat Studio and MCP (shipped)
+## 0.2.x — Plugin host, AI Cat Studio and MCP (shipped)
 
 ### Plugin host
 
