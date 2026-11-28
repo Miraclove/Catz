@@ -1,0 +1,645 @@
+(function(){
+  const t=document.createElement("link").relList;
+  if(t&&t.supports&&t.supports("modulepreload"))return;
+  for(const i of document.querySelectorAll('link[rel="modulepreload"]'))o(i);
+  new MutationObserver(i=>{
+    for(const a of i)if(a.type==="childList")for(const l of a.addedNodes)l.tagName==="LINK"&&l.rel==="modulepreload"&&o(l)
+  }).observe(document, {
+    childList:!0, subtree:!0
+  });
+  function e(i){
+    const a={
+      
+    };
+    return i.integrity&&(a.integrity=i.integrity), i.referrerPolicy&&(a.referrerPolicy=i.referrerPolicy), i.crossOrigin==="use-credentials"?a.credentials="include":i.crossOrigin==="anonymous"?a.credentials="omit":a.credentials="same-origin", a
+  }
+  function o(i){
+    if(i.ep)return;
+    i.ep=!0;
+    const a=e(i);
+    fetch(i.href, a)
+  }
+  
+})();
+const m="Catz", V={
+  windows:[{
+    label:"main", title:"Catz", width:564, height:480, resizable:!1, decorations:!1, transparent:!0, shadow:!1, alwaysOnTop:!0, skipTaskbar:!0, focus:!1, focusable:!1, backgroundThrottling:"disabled", backgroundColor:"#00000000"
+  }]
+};
+function te(s, t, e, o){
+  if(typeof t=="function"?s!==t||!o:!t.has(s))throw new TypeError("Cannot read private member from an object whose class did not declare it");
+  return e==="m"?o:e==="a"?o.call(s):o?o.value:t.get(s)
+}
+function se(s, t, e, o, i){
+  if(typeof t=="function"?s!==t||!0:!t.has(s))throw new TypeError("Cannot write private member to an object whose class did not declare it");
+  return t.set(s, e), e
+}
+var S;
+const fe="__TAURI_TO_IPC_KEY__";
+function ie(s, t=!1){
+  return window.__TAURI_INTERNALS__.transformCallback(s, t)
+}
+async function b(s, t={
+  
+}, e){
+  return window.__TAURI_INTERNALS__.invoke(s, t, e)
+}
+class be{
+  get rid(){
+    return te(this, S, "f")
+  }
+  constructor(t){
+    S.set(this, void 0), se(this, S, t)
+  }
+  async close(){
+    return b("plugin:resources|close", {
+      rid:this.rid
+    })
+  }
+  async[(S=new WeakMap, Symbol.asyncDispose)](){
+    await this.close()
+  }
+  
+}
+var q;
+(function(s){
+  s.WINDOW_RESIZED="tauri://resize", s.WINDOW_MOVED="tauri://move", s.WINDOW_CLOSE_REQUESTED="tauri://close-requested", s.WINDOW_DESTROYED="tauri://destroyed", s.WINDOW_FOCUS="tauri://focus", s.WINDOW_BLUR="tauri://blur", s.WINDOW_SCALE_FACTOR_CHANGED="tauri://scale-change", s.WINDOW_THEME_CHANGED="tauri://theme-changed", s.WINDOW_CREATED="tauri://window-created", s.WINDOW_SUSPENDED="tauri://suspended", s.WINDOW_RESUMED="tauri://resumed", s.WEBVIEW_CREATED="tauri://webview-created", s.DRAG_ENTER="tauri://drag-enter", s.DRAG_OVER="tauri://drag-over", s.DRAG_DROP="tauri://drag-drop", s.DRAG_LEAVE="tauri://drag-leave"
+})(q||(q={
+  
+}));
+async function Z(s, t){
+  window.__TAURI_EVENT_PLUGIN_INTERNALS__.unregisterListener(s, t), await b("plugin:event|unlisten", {
+    event:s, eventId:t
+  })
+}
+async function E(s, t, e){
+  var o;
+  const i=typeof e?.target=="string"?{
+    kind:"AnyLabel", label:e.target
+  }:(o=e?.target)!==null&&o!==void 0?o:{
+    kind:"Any"
+  };
+  return b("plugin:event|listen", {
+    event:s, target:i, handler:ie(t)
+  }).then(a=>async()=>Z(s, a))
+}
+async function ye(s, t, e){
+  return E(s, o=>{
+    Z(s, o.id), t(o)
+  }, e)
+}
+async function ge(s, t){
+  await b("plugin:event|emit", {
+    event:s, payload:t
+  })
+}
+async function ve(s, t, e){
+  await b("plugin:event|emit_to", {
+    target:typeof s=="string"?{
+      kind:"AnyLabel", label:s
+    }:s, event:t, payload:e
+  })
+}
+const B={
+  width:V.windows[0].width, height:V.windows[0].height, anchorX:230, anchorY:405
+}, Y={
+  black:"Black Cat", siamese:"Siamese", huangzongzi:"Orange Tabby"
+}, z={
+  "mx-clear":"MX Clear · Tactile", "mx-blue":"MX Blue · Clicky"
+}, H={
+  crisp:"Crisp Click", g502:"Logitech G502"
+}, X={
+  keyboardSound:!1, mouseSound:!1, keyboardTone:"mx-clear", mouseTone:"crisp", keyboardVolume:50, mouseVolume:50, breed:"black", handoverAnimation:!0, duelVoice:!0, scale:1, showKeyLabels:!1, showKeyBubbles:!0, privacyMode:!1, paused:!1, clickThrough:!1, alwaysOnTop:!0, reducedMotion:!1
+}, J="0.1.0", U="catz.preview.breed", j=["handoverAnimation", "duelVoice", "keyboardSound", "mouseSound"], f="__TAURI_INTERNALS__"in window, L=f&&navigator.platform.startsWith("Win");
+class oe{
+  cleanups=[];
+  async start(t, e, o){
+    return this.cleanups.push(await E("pet-input", i=>t(i.payload), {
+      target:"main"
+    })), this.cleanups.push(await E("pet-settings", i=>e(i.payload))), this.cleanups.push(await E("pet-action", i=>o(i.payload))), b("get_state")
+  }
+  updateSettings(t){
+    return b("update_settings", {
+      patch:t
+    })
+  }
+  hitRegions(t){
+    return b("set_hit_regions", {
+      regions:t
+    })
+  }
+  async permission(t, e=!1){
+    return b(e?"open_privacy_settings":"request_permission", {
+      kind:t
+    })
+  }
+  drag(){
+    return b("begin_drag")
+  }
+  reset(){
+    return b("reset_position")
+  }
+  resetWindowBounds(t, e){
+    return b("reset_window_bounds", {
+      width:t, height:e
+    })
+  }
+  quit(){
+    return b("quit_app")
+  }
+  demo(){
+    
+  }
+  openMenu(t){
+    return b("open_pet_menu", {
+      x: t?.x ?? null, y: t?.y ?? null
+    })
+  }
+  dispose(){
+    this.cleanups.forEach(t=>t()), this.cleanups=[]
+  }
+  
+}
+const G=()=>({
+  inputMonitoring:!1, accessibility:!1, supported:!1, listenerRunning:!1, message:"Browser preview only reacts to input on this page. Install the desktop app for global sync."
+});
+class ne{
+  settings={
+    ...X
+  };
+  keys=new Set;
+  buttons=new Set;
+  pulses=[];
+  cursor={
+    x:345, y:135
+  };
+  seq=0;
+  pulseId=0;
+  onInput=null;
+  onSettings=null;
+  cleanups=[];
+  timers=[];
+  interval=null;
+  anonymousUntil=0;
+  frame(){
+    this.pulses=this.pulses.filter(e=>Date.now()-e.atMs<1500).slice(-48);
+    const t=this.settings.paused||this.settings.privacyMode;
+    return{
+      seq:++this.seq, keys:t?[]:[...this.keys], buttons:t?[]:[...this.buttons], cursor:{
+        ...this.cursor
+      }, pulses:t?[]:[...this.pulses], privacy:this.settings.privacyMode, typingActive:this.settings.privacyMode&&!this.settings.paused&&Date.now()<this.anonymousUntil, systemPrivacy:!1, paused:this.settings.paused, permissions:G()
+    }
+    
+  }
+  pulse(t){
+    !this.settings.paused&&!this.settings.privacyMode&&this.pulses.push({
+      id:++this.pulseId, code:t, atMs:Date.now()
+    })
+  }
+  async start(t, e){
+    this.onInput=t, this.onSettings=e;
+    try{
+      const i=localStorage.getItem(U);
+      i&&Object.hasOwn(Y, i)&&(this.settings.breed=i);
+      const a=d=>localStorage.getItem("catz.preview."+d), l=a("keyboardTone"), h=a("mouseTone");
+      l&&Object.hasOwn(z, l)&&(this.settings.keyboardTone=l), h&&Object.hasOwn(H, h)&&(this.settings.mouseTone=h);
+      for(const d of["keyboardVolume", "mouseVolume"]){
+        const u=a(d), g=Number(u);
+        u&&Number.isInteger(g)&&g>=0&&g<=100&&(this.settings[d]=g)
+      }
+      for(const d of j){
+        const u=localStorage.getItem("catz.preview."+d);
+        u!==null&&(this.settings[d]=u!=="false")
+      }
+      
+    }
+    catch{
+      
+    }
+    const o=(i, a)=>{
+      window.addEventListener(i, a), this.cleanups.push(()=>window.removeEventListener(i, a))
+    };
+    return o("keydown", i=>{
+      if(!i.target?.closest('input,button,[role="dialog"]')&&!this.settings.paused){
+        if(this.settings.privacyMode){
+          this.anonymousUntil=Date.now()+400;
+          return
+        }
+        this.keys.has(i.code)||this.pulse(i.code), this.keys.add(i.code), ["Space", "ArrowDown", "ArrowUp"].includes(i.code)&&i.preventDefault()
+      }
+      
+    }), o("keyup", i=>{
+      this.keys.delete(i.code)
+    }), o("blur", ()=>{
+      this.keys.clear(), this.buttons.clear(), this.pulses=[]
+    }), o("pointermove", i=>{
+      const a=document.querySelector("canvas");
+      if(!a)return;
+      const l=a.getBoundingClientRect();
+      this.cursor={
+        x:(i.clientX-l.left)*B.width/l.width, y:(i.clientY-l.top)*B.height/l.height
+      }
+      
+    }), o("pointerdown", i=>{
+      if(i.target?.closest('button,input,[role="dialog"]')||this.settings.paused||this.settings.privacyMode)return;
+      const a=["MouseLeft", "MouseMiddle", "MouseRight"][i.button];
+      a&&(this.buttons.has(a)||this.pulse(a), this.buttons.add(a))
+    }), o("pointerup", i=>{
+      const a=["MouseLeft", "MouseMiddle", "MouseRight"][i.button];
+      a&&this.buttons.delete(a)
+    }), o("wheel", i=>{
+      i.target?.closest('[role="dialog"]')||this.pulse(i.deltaY<0?"WheelUp":"WheelDown")
+    }), this.interval=setInterval(()=>this.onInput?.(this.frame()), 33), {
+      settings:this.settings, input:this.frame(), version:J
+    }
+    
+  }
+  async updateSettings(t){
+    this.settings={
+      ...this.settings, ...t
+    };
+    try{
+      t.breed&&localStorage.setItem(U, t.breed);
+      for(const e of[...j, "keyboardTone", "mouseTone", "keyboardVolume", "mouseVolume"])t[e]!==void 0&&localStorage.setItem("catz.preview."+e, String(t[e]))
+    }
+    catch{
+      
+    }
+    return this.anonymousUntil=0, (this.settings.paused||this.settings.privacyMode)&&(this.keys.clear(), this.buttons.clear(), this.pulses=[]), this.onSettings?.(this.settings), this.settings
+  }
+  async hitRegions(){
+    
+  }
+  async permission(){
+    return G()
+  }
+  async drag(){
+    
+  }
+  async reset(){
+    this.cursor={
+      x:345, y:135
+    }
+    
+  }
+  async resetWindowBounds(){
+    return""
+  }
+  async quit(){
+    
+  }
+  demo(t){
+    if(this.timers.forEach(clearTimeout), this.timers=[], this.keys.clear(), this.buttons.clear(), t==="typing")["KeyM", "KeyO", "KeyS", "KeyS", "KeyL", "KeyI", "KeyN", "KeyG", "Space", "KeyA", "KeyS", "KeyD"].forEach((o, i)=>{
+      this.timers.push(setTimeout(()=>{
+        if(!this.settings.paused){
+          if(this.settings.privacyMode){
+            this.anonymousUntil=Date.now()+400;
+            return
+          }
+          this.keys.add(o), this.pulse(o)
+        }
+        
+      }, i*165)), this.timers.push(setTimeout(()=>this.keys.delete(o), i*165+120))
+    });
+    else if(t==="hold")this.keys=new Set(["ShiftLeft", "KeyA", "KeyL"]), this.keys.forEach(e=>this.pulse(e)), this.timers.push(setTimeout(()=>this.keys.clear(), 4e3));
+    else if(t==="mouse")for(let e=0;
+    e<70;
+    e++)this.timers.push(setTimeout(()=>{
+      this.cursor={
+        x:230+Math.cos(e/12)*170, y:185+Math.sin(e/10)*120
+      }, e%14===0&&(this.buttons.add("MouseLeft"), this.pulse("MouseLeft")), e%14===7&&this.buttons.delete("MouseLeft")
+    }, e*35));
+    else if(t==="petting")for(let e=0;
+    e<90;
+    e++)this.timers.push(setTimeout(()=>{
+      this.cursor={
+        x:230+Math.sin(e*.4)*48, y:153+Math.cos(e*.3)*10
+      }
+      
+    }, e*33))
+  }
+  dispose(){
+    this.cleanups.forEach(t=>t()), this.timers.forEach(clearTimeout), this.interval&&clearInterval(this.interval)
+  }
+  
+}
+const w=f?new oe:new ne, ae="/assets/keyboard-mx-clear.wav", re="/assets/keyboard-mx-blue.wav", ce="/assets/mouse-crisp.wav", le="/assets/mouse-g502.wav", ue={
+  "mx-clear":ae, "mx-blue":re, crisp:ce, g502:le
+};
+class A{
+  context;
+  buffers=new Map;
+  sources=new Set;
+  revision=0;
+  async play(t, e){
+    if(e<=0)return;
+    const o=this.context??=new AudioContext, i=this.revision, a=performance.now();
+    this.buffers.has(t)||this.buffers.set(t, fetch(ue[t]).then(u=>{
+      if(!u.ok)throw new Error("Could not load keyboard or mouse sound");
+      return u.arrayBuffer()
+    }).then(u=>o.decodeAudioData(u)).catch(u=>{
+      throw this.buffers.delete(t), u
+    }));
+    const[l]=await Promise.all([this.buffers.get(t), o.state==="running"?void 0:o.resume()]);
+    if(i!==this.revision||performance.now()-a>200)return;
+    const h=o.createGain();
+    h.gain.value=e/100;
+    const d=o.createBufferSource();
+    d.buffer=l, d.connect(h).connect(o.destination), this.sources.add(d), d.onended=()=>{
+      this.sources.delete(d), d.disconnect(), h.disconnect()
+    }, d.start()
+  }
+  stop(){
+    this.revision++;
+    for(const t of this.sources)t.stop();
+    this.sources.clear()
+  }
+  dispose(){
+    this.stop(), this.context&&this.context.close(), this.context=void 0, this.buffers.clear()
+  }
+  
+}
+class me{
+  players={
+    keyboard:new A, mouse:new A
+  };
+  lastPulse=0;
+  blocked=!1;
+  configure(t, e){
+    for(const o of["keyboard", "mouse"])(e.paused||e.privacyMode||t[`${o}Sound`]!==e[`${o}Sound`]||t[`${o}Tone`]!==e[`${o}Tone`]||t[`${o}Volume`]!==e[`${o}Volume`])&&this.players[o].stop()
+  }
+  receive(t, e, o){
+    const i=!o||t.privacy||t.systemPrivacy||t.paused||e.paused||e.privacyMode;
+    i&&!this.blocked&&(this.players.keyboard.stop(), this.players.mouse.stop()), this.blocked=!!i;
+    const a=Date.now();
+    for(const l of t.pulses){
+      if(l.id<=this.lastPulse||(this.lastPulse=l.id, i||a-l.atMs>200||l.code.startsWith("Wheel")))continue;
+      const h=l.code.startsWith("Mouse")?"mouse":"keyboard";
+      e[`${h}Sound`]&&this.players[h].play(e[`${h}Tone`], e[`${h}Volume`]).catch(d=>console.warn("Keyboard or mouse sound failed to play", d))
+    }
+    
+  }
+  dispose(){
+    this.players.keyboard.dispose(), this.players.mouse.dispose()
+  }
+  
+}
+const we='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19.5 4.5C11 2 4 7 5 13c.6 3.9 4.9 6.1 8.5 4.2C18 14.9 19.5 9.9 19.5 4.5Z" fill="currentColor" opacity=".22"/><path d="M5 20c2-5 5-8 10-11M19.5 4.5C11 2 4 7 5 13c.6 3.9 4.9 6.1 8.5 4.2C18 14.9 19.5 9.9 19.5 4.5Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>', de='<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>', D=[{
+  id:"general", title:"General", path:"M4 6h6m4 0h6M4 12h10m4 0h2M4 18h2m4 0h10 M10 3.5v5m4 1v5m-8 1v5"
+}, {
+  id:"input", title:"Input Sync", path:"M4 6.5h16a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 16V8A1.5 1.5 0 0 1 4 6.5Z M6.5 10h.1m3.5 0h.1m3.5 0h.1m3.5 0h.1M7 14h.1m3 0h6"
+}, {
+  id:"privacy", title:"Privacy & Permissions", path:"M12 2.8c2.8 2 5.6 3.2 8 3.6v5.3c0 4.9-3.6 8.1-8 10.2-4.4-2.1-8-5.3-8-10.2V6.4c2.4-.4 5.2-1.6 8-3.6Z M8.7 11.9l2.2 2.2 4.6-4.6"
+}], pe={
+  handoverAnimation:["Handover animation", "Plays the meet, duel and handover sequence when switching breeds."], keyboardSound:["Keyboard clicks", "Plays once on key down; holding a key does not repeat."], mouseSound:["Mouse clicks", "Plays on left, right and middle clicks."], duelVoice:["Duel voice", "Plays a meow while the cats face off during a handover."], alwaysOnTop:["Always on top", "Keeps the cat above other windows."], clickThrough:["Mouse passthrough", "Lets the mouse reach windows behind the cat. Click the leaf to restore interaction."], reducedMotion:["Reduce motion", "Softens body movement and bounce while keeping key feedback."], paused:["Pause input sync", "The cat stops following the keyboard and mouse."], showKeyBubbles:["Key bubbles", "Shows the key name above the cat keyboard."], showKeyLabels:["Keycap labels", "Prints key characters on the cat keyboard."], privacyMode:["Privacy mode", "Shows only anonymous paw taps while hiding key names and positions."]
+};
+function F(s){
+  return`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${s}"/></svg>`
+}
+function y(s){
+  const[t, e]=pe[s];
+  return`<div class="pref-row">
+    <div><span class="pref-label" id="label-${s}">${t}</span><p id="note-${s}">${e}</p></div>
+    <button class="switch" type="button" role="switch" aria-checked="false"
+      aria-labelledby="label-${s}" aria-describedby="note-${s}" data-setting="${s}"><span></span></button>
+  </div>`
+}
+const I=["keyboard", "mouse"];
+function he(s){
+  const t=s==="keyboard"?"Keyboard":"Mouse", e=s==="keyboard"?z:H;
+  return`<div class="pref-group">
+    ${y(`${s}Sound`)}
+    <div class="pref-row">
+      <label class="pref-label" for="${s}-tone">${t} tone</label>
+      <div class="sound-options">
+        <select class="breed-select" id="${s}-tone">
+          ${Object.entries(e).map(([o,i])=>`<option value="${o}">${
+    i
+  }
+  </option>`).join("")}
+        </select><button class="secondary-button"id="${s}-preview"type="button"aria-label="Preview ${t} tone">Preview</button>
+      </div></div>
+    <div class="pref-row">
+      <label class="pref-label" for="${s}-volume">${t} volume</label><div class="scale-control"><input id="${s}-volume"type="range"min="0"max="100"step="1"><output id="${s}-value"for="${s}-volume"></output>
+      </div></div>
+  </div>`}function ke(s,t){const e=n=>s.querySelector(n);let o={...X};const i=new A;let a,l=0,h;s.innerHTML=`<section class="settings-panel"id="settings"role="dialog"aria-label="${m} settings"><div class="panel-titlebar"data-tauri-drag-region><button class="icon-button"id="close-settings"type="button"aria-label="Close settings">${
+    de
+  }
+  </button>
+      </div><div class="panel-layout"><aside class="panel-sidebar"><h2>Settings</h2>
+          <nav aria-label="Settings sections">${D.map(({id:n,title:c,path:r})=>`
+            <button type="button" data-page="${n}" aria-controls="page-${n}" ${n==="general"?'aria-current="page"':""}>
+              ${F(r)}<span>${c}</span></button>`).join("")}
+          </nav><footer class="panel-footer"><div><strong>${
+    m
+  }
+  </strong><span>${J}</span></div>
+            <button class="icon-button" id="quit" type="button" aria-label="Quit ${m}" title="Quit ${m}">${F("M12 3v8m-4.5-6a8 8 0 1 0 9 0")}</button></footer>
+        </aside><div class="panel-scroll"><section id="page-general"aria-labelledby="title-general"><h1 id="title-general">General</h1>
+            <h3>Appearance &amp; motion</h3><div class="pref-group"><div class="pref-row"><label class="pref-label"for="breed">Cat breed</label>
+                <select id="breed" class="breed-select">
+                  ${Object.entries(Y).map(([n,c])=>`<option value="${n}">${c}</option>`).join("")}
+                </select>
+              </div>
+              ${y("handoverAnimation")}
+              ${y("duelVoice")}
+              <div class="pref-row scale-row">
+                <label class="pref-label" for="scale">Desktop pet size</label>
+                <div class="scale-control">
+                  <input id="scale" type="range" min="65" max="140" step="5" value="100"/>
+                  <output id="scale-value" for="scale">100%</output>
+                </div>
+              </div>
+              ${y("reducedMotion")}
+            </div>
+            <h3>Desktop window</h3>
+            <div class="pref-group">
+              ${y("alwaysOnTop")}
+              ${y("clickThrough")}
+              <div class="pref-row">
+                <div><span class="pref-label">Cat position</span><p>Move the cat back to a visible area.</p></div>
+                <button class="secondary-button" id="reset-position" type="button">Find my cat</button>
+              </div>
+            </div>
+          </section>
+          <section id="page-input" aria-labelledby="title-input" hidden>
+            <h1 id="title-input">Input Sync</h1>
+            <h3>Connection</h3>
+            <div class="pref-group">
+              <div class="pref-row">
+                <div><span class="pref-label">Global keyboard &amp; mouse</span><p id="permission-description">Checking connection…</p></div>
+                <span class="connection-status" id="permission-badge" role="status">Checking</span>
+              </div>
+              <div class="pref-row connection-help" id="connection-help" hidden>
+                <p>Open System Settings → Privacy &amp; Security → Input Monitoring and enable ${m}.</p>
+                <button type="button" class="secondary-button" data-open-privacy>Open permissions</button>
+              </div>
+              ${y("paused")}
+            </div>
+            <h3>Keyboard feedback</h3>
+            <div class="pref-group">${y("showKeyBubbles")}${y("showKeyLabels")}</div>
+            <h3>Keyboard &amp; mouse sounds</h3>
+            ${I.map(he).join("")}
+          </section>
+          <section id="page-privacy" aria-labelledby="title-privacy" hidden>
+            <h1 id="title-privacy">Privacy &amp; Permissions</h1>
+            <h3>Privacy</h3>
+            <div class="pref-group">${y("privacyMode")}</div>
+            <p class="pref-note">Keyboard and mouse state is processed in memory only. When secure input is active, the cat pauses keyboard feedback.</p>
+            <h3>System permissions</h3>
+            ${L?'<p class="pref-note">Windows connects to keyboard and mouse at launch. Pause it under Input Sync, or turn on privacy mode at any time.</p>':""}
+            <div class="pref-group" ${L?"hidden":""}>
+              <div class="pref-row permission-row">
+                <div><span class="pref-label">Input Monitoring</span><p id="input-permission-note">Allows the cat to follow keyboard and mouse in other apps.</p></div>
+                <div class="permission-actions">
+                  <button class="primary-button" id="request-input" type="button">Enable Input Monitoring</button>
+                  <button class="secondary-button" id="open-input-settings" type="button">System Settings ↗</button>
+                </div>
+              </div>
+              <div class="pref-row permission-row">
+                <div><span class="pref-label">Accessibility</span><p>Helps detect some password fields. Turn on privacy mode when entering sensitive information.</p></div>
+                <button class="secondary-button" id="request-accessibility" type="button">Grant Accessibility</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+      <div class="toast" id="panel-toast" role="status" hidden></div>
+    </section>`;
+  const d=e("#settings"), u=e("#scale"), g=e("#breed"), Q=[...d.querySelectorAll("[data-setting]")];
+  function C(n){
+    for(const{
+      id:c
+    }
+    of D){
+      const r=c===n, p=e(`[data-page="${c}"]`);
+      r?p.setAttribute("aria-current", "page"):p.removeAttribute("aria-current"), e(`#page-${c}`).hidden=!r
+    }
+    e(".panel-scroll").scrollTop=0
+  }
+  for(const{
+    id:n
+  }
+  of D)e(`[data-page="${n}"]`).addEventListener("click", ()=>C(n));
+  e("[data-open-privacy]").addEventListener("click", ()=>{
+    C("privacy"), e('[data-page="privacy"]').focus()
+  });
+  function N(n){
+    e("#scale-value").textContent=`${n}%`, u.setAttribute("aria-valuetext", `${n}%`);
+    const c=(n-Number(u.min))/(Number(u.max)-Number(u.min));
+    u.style.setProperty("--filled", `${100*c}%`)
+  }
+  function O(n, c){
+    const r=e(`#${n}-volume`);
+    e(`#${n}-value`).textContent=`${c}%`, r.setAttribute("aria-valuetext", `${c}%`), r.style.setProperty("--filled", `${c}%`)
+  }
+  function k(n){
+    const c=e("#panel-toast");
+    c.textContent=n, c.hidden=!1, clearTimeout(h), h=setTimeout(()=>{
+      c.hidden=!0
+    }, 4500)
+  }
+  function v(n){
+    console.error(n), k(typeof n=="string"?n:"That action did not complete. Try again from the menu bar.")
+  }
+  function M(n){
+    o={
+      ...n
+    }, g.value=o.breed;
+    for(const r of I){
+      e(`#${r}-tone`).value=o[`${r}Tone`];
+      const p=o[`${r}Volume`];
+      e(`#${r}-volume`).value=String(p), O(r, p)
+    }
+    for(const r of Q){
+      const p=r.dataset.setting;
+      r.setAttribute("aria-checked", String(o[p]))
+    }
+    const c=Math.round(o.scale*100);
+    u.value=String(c), N(c), a&&R(a)
+  }
+  async function $(n){
+    const c=++l;
+    try{
+      const r=await w.updateSettings(n);
+      c===l&&M(r)
+    }
+    catch(r){
+      v(r), M(o)
+    }
+    
+  }
+  function R(n){
+    const c=n.permissions, r=c.listenerRunning, p=n.paused||o.paused?"Sync is paused. The cat will not react to input.":n.systemPrivacy?"Secure input is active. Keyboard feedback is paused.":o.privacyMode?"Privacy mode is on. Typing shows only anonymous paw taps.":"The cat is following your keyboard and mouse.";
+    e("#permission-description").textContent=f?r?p:L?"Connecting to keyboard and mouse. If it stays disconnected, quit and reopen the app.":c.message||"Waiting for Input Monitoring.":"Browser preview only reacts to this page.";
+    const _=e("#permission-badge");
+    _.textContent=f?r?"Connected":c.inputMonitoring?"Connecting":"Needs permission":"Preview", _.classList.toggle("is-ready", f&&r), e("#connection-help").hidden=!f||r||c.inputMonitoring;
+    const P=c.inputMonitoring||r;
+    e("#input-permission-note").textContent=f?P?"The cat can listen to keyboard and mouse in other apps.":`Open Privacy & Security → Input Monitoring, enable ${m}, then reopen as prompted.`:"The desktop app can enable global listening.", e("#request-input").hidden=!f||P, e("#open-input-settings").disabled=!f;
+    const K=e("#request-accessibility");
+    K.disabled=!f||c.accessibility, K.textContent=c.accessibility?"Granted":"Grant Accessibility"
+  }
+  function ee(n){
+    a=n, R(n)
+  }
+  for(const n of I){
+    const c=e(`#${n}-tone`), r=e(`#${n}-volume`), p=()=>{
+      i.stop(), i.play(c.value, Number(r.value)).catch(v)
+    };
+    c.addEventListener("change", ()=>{
+      p(), $({
+        [`${n}Tone`]:c.value
+      })
+    }), r.addEventListener("input", ()=>O(n, Number(r.value))), r.addEventListener("change", ()=>{
+      p(), $({
+        [`${n}Volume`]:Number(r.value)
+      })
+    }), e(`#${n}-preview`).addEventListener("click", p)
+  }
+  function W(){
+    i.dispose(), t()
+  }
+  e("#close-settings").addEventListener("click", W), s.addEventListener("keydown", n=>{
+    if(n.key==="Escape"&&(n.preventDefault(), W()), n.key==="Tab"&&!f){
+      const c=[...d.querySelectorAll("button:enabled, input:enabled, select:enabled")].filter(_=>_.getClientRects().length>0), r=c[0], p=c.at(-1);
+      n.shiftKey&&document.activeElement===r?(n.preventDefault(), p?.focus()):!n.shiftKey&&document.activeElement===p&&(n.preventDefault(), r?.focus())
+    }
+    
+  }), d.addEventListener("click", n=>{
+    const r=n.target.closest("[data-setting]")?.dataset.setting;
+    r&&$({
+      [r]:!o[r]
+    })
+  });
+  let T;
+  function x(){
+    clearTimeout(T);
+    const n=Number(u.value)/100;
+    n!==o.scale&&$({
+      scale:n
+    })
+  }
+  return u.addEventListener("input", ()=>{
+    N(Number(u.value)), clearTimeout(T), T=setTimeout(x, 120)
+  }), u.addEventListener("change", x), g.addEventListener("change", ()=>{
+    $({
+      breed:g.value
+    })
+  }), e("#request-input").addEventListener("click", ()=>{
+    w.permission("inputMonitoring").then(()=>k(`Enable ${m} in the system prompt or under Privacy & Security → Input Monitoring.`)).catch(v)
+  }), e("#open-input-settings").addEventListener("click", ()=>{
+    w.permission("inputMonitoring", !0).catch(v)
+  }), e("#request-accessibility").addEventListener("click", ()=>{
+    w.permission("accessibility").then(()=>k(`Enable Accessibility for ${m} in System Settings.`)).catch(v)
+  }), e("#reset-position").addEventListener("click", ()=>{
+    w.reset().then(()=>k(f?"The cat is back in a visible desktop position.":"The desktop app can recover the window position.")).catch(v)
+  }), e("#quit").addEventListener("click", ()=>{
+    f?w.quit().catch(v):k("You can close this tab to leave the browser preview.")
+  }), {
+    setSettings:M, setStatus:ee, report:v
+  }
+  
+}
+export{
+  Y as B, X as D, f as I, be as R, B as S, q as T, me as a, w as b, fe as c, E as d, ge as e, ve as f, b as i, we as l, ke as m, ye as o, m as p
+};

@@ -1,0 +1,584 @@
+use std::fs;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use serde::Serialize;
+use serde_json::{json, Value};
+use tauri::{AppHandle, Emitter, Manager};
+
+use crate::input::{self, InputState, Pulse, RawInput};
+use crate::platform;
+use crate::settings::{self, Settings, WindowPos};
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Permissions {
+    pub input_monitoring: bool,
+    pub accessibility: bool,
+    pub supported: bool,
+    pub listener_running: bool,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Status {
+    pub permissions: Permissions,
+    pub paused: bool,
+    pub system_privacy: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Cursor {
+    pub x: f64,
+    pub y: f64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Frame {
+    pub seq: u64,
+    pub keys: Vec<String>,
+    pub buttons: Vec<String>,
+    pub cursor: Cursor,
+    pub pulses: Vec<Pulse>,
+    pub privacy: bool,
+    pub typing_active: bool,
+    pub system_privacy: bool,
+    pub paused: bool,
+    pub permissions: Permissions,
+}
+
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HitRegion {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+    #[serde(default)]
+    pub recovery: bool,
+}
+
+impl HitRegion {
+    fn contains(&self, x: f64, y: f64) -> bool {
+        x >= self.x
+            && y >= self.y
+            && x <= self.x + self.width.max(0.0)
+            && y <= self.y + self.height.max(0.0)
+    }
+}
+
+struct Inner {
+    app: AppHandle,
+    store_path: PathBuf,
+    settings: Mutex<Settings>,
+    window_pos: Mutex<Option<WindowPos>>,
+    input: Mutex<InputState>,
+    regions: Mutex<Vec<HitRegion>>,
+    permissions: Mutex<Permissions>,
+    ignored: AtomicBool,
+    dragging: AtomicBool,
+    seq: AtomicU64,
+    last_save: Mutex<Instant>,
+}
+
+#[derive(Clone)]
+pub struct Runtime {
+    inner: Arc<Inner>,
+}
+
+impl Runtime {
+    pub fn new(app: AppHandle) -> Result<Self, String> {
+        let data_dir = app
+            .path()
+            .app_data_dir()
+            .map_err(|error| error.to_string())?;
+        fs::create_dir_all(&data_dir).map_err(|error| error.to_string())?;
+        let store_path = settings::store_path(&data_dir);
+        let loaded = settings::load(&store_path);
+        let granted = platform::input_monitoring_granted();
+        let supported = platform::supported();
+        let message = if !supported {
+            "Global keyboard and mouse are not supported on this system.".to_string()
+        } else if !granted {
+            "Open System Settings → Privacy & Security → Input Monitoring, enable Catz, then restart the app."
+                .to_string()
+        } else {
+            "Connecting to keyboard and mouse…".to_string()
+        };
+
+        Ok(Self {
+            inner: Arc::new(Inner {
+                app,
+                store_path,
+                settings: Mutex::new(loaded.settings),
+                window_pos: Mutex::new(loaded.window),
+                input: Mutex::new(InputState::default()),
+                regions: Mutex::new(Vec::new()),
+                permissions: Mutex::new(Permissions {
+                    input_monitoring: granted,
+                    accessibility: platform::accessibility_granted(),
+                    supported,
+                    listener_running: false,
+                    message,
+                }),
+                ignored: AtomicBool::new(true),
+                dragging: AtomicBool::new(false),
+                seq: AtomicU64::new(0),
+                last_save: Mutex::new(Instant::now() - Duration::from_secs(5)),
+            }),
+        })
+    }
+
+    pub fn settings(&self) -> Settings {
+        self.inner
+            .settings
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    pub fn permissions(&self) -> Permissions {
+        self.inner
+            .permissions
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    pub fn status(&self) -> Status {
+        let settings = self.settings();
+        Status {
+            permissions: self.permissions(),
+            paused: settings.paused,
+            system_privacy: false,
+        }
+    }
+
+    pub fn frame(&self) -> Frame {
+        let settings = self.settings();
+        let (cursor_x, cursor_y) = self.cursor_scene().unwrap_or((0.0, 0.0));
+        let input = self
+            .inner
+            .input
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let paused = settings.paused;
+        let privacy = settings.privacy_mode;
+        let typing_active = privacy && input.typing_active();
+        Frame {
+            seq: self.inner.seq.fetch_add(1, Ordering::Relaxed) + 1,
+            keys: if paused || privacy {
+                Vec::new()
+            } else {
+                input.sorted_keys()
+            },
+            buttons: if paused || privacy {
+                Vec::new()
+            } else {
+                input.sorted_buttons()
+            },
+            cursor: Cursor {
+                x: cursor_x,
+                y: cursor_y,
+            },
+            pulses: if paused || privacy {
+                Vec::new()
+            } else {
+                input.pulses()
+            },
+            privacy,
+            typing_active,
+            system_privacy: false,
+            paused,
+            permissions: self.permissions(),
+        }
+    }
+
+    pub fn emit_frame(&self) {
+        let frame = self.frame();
+        let _ = self.inner.app.emit_to("main", "pet-input", frame);
+    }
+
+    pub fn emit_settings(&self) {
+        let _ = self.inner.app.emit("pet-settings", self.settings());
+    }
+
+    pub fn emit_status(&self) {
+        let _ = self.inner.app.emit("panel-status", self.status());
+    }
+
+    pub fn emit_action(&self, action: &str) {
+        let _ = self.inner.app.emit_to("main", "pet-action", action);
+    }
+
+    pub fn start(&self) {
+        self.start_input();
+        self.start_ticker();
+    }
+
+    fn start_input(&self) {
+        if !platform::supported() {
+            self.set_listener_state(false, "Global keyboard and mouse are not supported on this system.");
+            return;
+        }
+        if !platform::input_monitoring_granted() {
+            self.set_listener_state(false, "Grant Input Monitoring, then restart the app.");
+            return;
+        }
+
+        let receiver = input::start_listener();
+        self.set_listener_state(true, "Listening for keyboard and mouse.");
+        let runtime = self.clone();
+        std::thread::Builder::new()
+            .name("catz-input-events".into())
+            .spawn(move || {
+                for raw in receiver {
+                    if let RawInput::Error(error) = raw {
+                        runtime.set_listener_state(
+                            false,
+                            format!("Input sync disconnected: {error}"),
+                        );
+                        continue;
+                    }
+                    if let RawInput::Button {
+                        code,
+                        pressed: false,
+                    } = &raw
+                    {
+                        if code == "MouseLeft" && runtime.is_dragging() {
+                            runtime.set_dragging(false);
+                        }
+                    }
+                    runtime
+                        .inner
+                        .input
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .handle(raw);
+                    runtime.refresh_hit_test();
+                    runtime.emit_frame();
+                }
+            })
+            .expect("failed to spawn input event thread");
+    }
+
+    fn start_ticker(&self) {
+        let runtime = self.clone();
+        std::thread::Builder::new()
+            .name("catz-frame-ticker".into())
+            .spawn(move || {
+                let mut last_emit = Instant::now() - Duration::from_secs(1);
+                loop {
+                    std::thread::sleep(Duration::from_millis(16));
+                    runtime.refresh_hit_test();
+                    if last_emit.elapsed() >= Duration::from_millis(33)
+                        && runtime.main_visible()
+                    {
+                        runtime.emit_frame();
+                        last_emit = Instant::now();
+                    }
+                }
+            })
+            .expect("failed to spawn frame ticker");
+    }
+
+    fn main_window(&self) -> Option<tauri::WebviewWindow> {
+        self.inner.app.get_webview_window("main")
+    }
+
+    fn main_visible(&self) -> bool {
+        self.main_window()
+            .and_then(|window| window.is_visible().ok())
+            .unwrap_or(false)
+    }
+
+    pub fn cursor_scene(&self) -> Option<(f64, f64)> {
+        let window = self.main_window()?;
+        let scale = window.scale_factor().ok().filter(|s| *s > 0.0)?;
+        let position = window.outer_position().ok()?;
+        let (x, y) = platform::cursor_position(scale)?;
+        Some(((x - position.x as f64) / scale, (y - position.y as f64) / scale))
+    }
+
+    pub fn set_hit_regions(&self, regions: Vec<HitRegion>) {
+        *self
+            .inner
+            .regions
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = regions;
+        self.refresh_hit_test();
+    }
+
+    pub fn refresh_hit_test(&self) {
+        let Some(window) = self.main_window() else {
+            return;
+        };
+        if !window.is_visible().unwrap_or(false) {
+            return;
+        }
+        let dragging = self.inner.dragging.load(Ordering::Relaxed);
+        let ignore = if dragging {
+            false
+        } else {
+            let settings = self.settings();
+            let Some((x, y)) = self.cursor_scene() else {
+                return;
+            };
+            let regions = self
+                .inner
+                .regions
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            let inside = if settings.click_through {
+                regions
+                    .iter()
+                    .any(|region| region.recovery && region.contains(x, y))
+            } else {
+                regions.iter().any(|region| region.contains(x, y))
+            };
+            !inside
+        };
+
+        if self
+            .inner
+            .ignored
+            .swap(ignore, Ordering::Relaxed)
+            != ignore
+        {
+            let _ = window.set_ignore_cursor_events(ignore);
+        }
+    }
+
+    pub fn set_dragging(&self, dragging: bool) {
+        self.inner.dragging.store(dragging, Ordering::Relaxed);
+        self.refresh_hit_test();
+        if !dragging {
+            self.save_window_position();
+        }
+    }
+
+    pub fn is_dragging(&self) -> bool {
+        self.inner.dragging.load(Ordering::Relaxed)
+    }
+
+    pub fn update_settings(&self, patch: &Value) -> Result<Settings, String> {
+        let old = self.settings();
+        let next = old.merged_with(patch)?;
+        if next == old {
+            return Ok(next);
+        }
+        {
+            let mut settings = self
+                .inner
+                .settings
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            *settings = next.clone();
+        }
+        if next.paused || next.privacy_mode {
+            self.inner
+                .input
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clear();
+        }
+        self.apply_window_settings(&next);
+        self.save_now();
+        self.emit_settings();
+        self.emit_status();
+        self.emit_frame();
+        Ok(next)
+    }
+
+    pub fn apply_window_settings(&self, settings: &Settings) {
+        let Some(window) = self.main_window() else {
+            return;
+        };
+        let _ = window.set_always_on_top(settings.always_on_top);
+        #[cfg(target_os = "windows")]
+        {
+            if let Ok(hwnd) = window.hwnd() {
+                platform::set_capture_excluded(hwnd.0 as isize, settings.privacy_mode);
+            }
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            let _ = settings;
+        }
+        self.refresh_hit_test();
+    }
+
+    pub fn set_listener_state(&self, running: bool, message: impl Into<String>) {
+        {
+            let mut permissions = self
+                .inner
+                .permissions
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            permissions.listener_running = running;
+            permissions.input_monitoring = platform::input_monitoring_granted();
+            permissions.accessibility = platform::accessibility_granted();
+            permissions.message = message.into();
+        }
+        self.emit_status();
+    }
+
+    pub fn refresh_permissions(&self) {
+        let mut permissions = self
+            .inner
+            .permissions
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        permissions.input_monitoring = platform::input_monitoring_granted();
+        permissions.accessibility = platform::accessibility_granted();
+        permissions.supported = platform::supported();
+        if !permissions.input_monitoring {
+            permissions.listener_running = false;
+            permissions.message =
+                "Grant Input Monitoring in System Settings, then restart the app.".to_string();
+        }
+    }
+
+    pub fn request_permission(&self, kind: &str) -> bool {
+        let granted = match kind {
+            "inputMonitoring" => platform::request_input_monitoring(),
+            "accessibility" => platform::request_accessibility(),
+            _ => false,
+        };
+        self.refresh_permissions();
+        if kind == "inputMonitoring" {
+            let message = if granted || platform::input_monitoring_granted() {
+                "Input Monitoring granted. Restart the app to connect."
+            } else {
+                "Input Monitoring was not granted."
+            };
+            let mut permissions = self
+                .inner
+                .permissions
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            permissions.listener_running = false;
+            permissions.message = message.to_string();
+        }
+        self.emit_status();
+        granted || platform::input_monitoring_granted()
+    }
+
+    pub fn open_privacy_settings(&self, kind: &str) {
+        if kind == "accessibility" {
+            platform::open_accessibility_settings();
+        } else {
+            platform::open_input_monitoring_settings();
+        }
+    }
+
+    pub fn toggle_pause(&self) {
+        let paused = self.settings().paused;
+        let _ = self.update_settings(&json!({ "paused": !paused }));
+    }
+
+    pub fn toggle_privacy(&self) {
+        let privacy = self.settings().privacy_mode;
+        let _ = self.update_settings(&json!({ "privacyMode": !privacy }));
+    }
+
+    pub fn toggle_visible(&self) {
+        let Some(window) = self.main_window() else {
+            return;
+        };
+        let visible = window.is_visible().unwrap_or(false);
+        if visible {
+            let _ = window.hide();
+            self.emit_action("hide");
+        } else {
+            let _ = window.show();
+            self.inner.ignored.store(true, Ordering::Relaxed);
+            let _ = window.set_ignore_cursor_events(true);
+            self.emit_action("show");
+            self.refresh_hit_test();
+            self.emit_frame();
+        }
+    }
+
+    pub fn show_main(&self) {
+        if let Some(window) = self.main_window() {
+            let _ = window.show();
+            self.emit_action("show");
+            self.refresh_hit_test();
+            self.emit_frame();
+        }
+    }
+
+    pub fn hide_main(&self) {
+        if let Some(window) = self.main_window() {
+            let _ = window.hide();
+            self.emit_action("hide");
+        }
+    }
+
+    pub fn saved_window_position(&self) -> Option<WindowPos> {
+        *self
+            .inner
+            .window_pos
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn remember_window_position(&self, x: i32, y: i32) {
+        {
+            let mut position = self
+                .inner
+                .window_pos
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            *position = Some(WindowPos { x, y });
+        }
+        let should_save = {
+            let last = self
+                .inner
+                .last_save
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            last.elapsed() >= Duration::from_millis(500)
+        };
+        if should_save {
+            self.save_now();
+        }
+    }
+
+    pub fn save_window_position(&self) {
+        if let Some(window) = self.main_window() {
+            if let Ok(position) = window.outer_position() {
+                let mut saved = self
+                    .inner
+                    .window_pos
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner());
+                *saved = Some(WindowPos {
+                    x: position.x,
+                    y: position.y,
+                });
+            }
+        }
+        self.save_now();
+    }
+
+    pub fn save_now(&self) {
+        let settings = self.settings();
+        let position = self.saved_window_position();
+        if let Err(error) = settings::save(&self.inner.store_path, &settings, position) {
+            eprintln!("failed to save settings: {error}");
+            return;
+        }
+        *self
+            .inner
+            .last_save
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = Instant::now();
+    }
+}

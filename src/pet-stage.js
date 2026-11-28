@@ -1,0 +1,1511 @@
+import{
+  S as C, D as $e, I as F, l as Me, p as vt, b as Z, a as An, m as zn, B as Dn
+}
+from "./settings-panel.js";
+const D={
+  x:118, y:331, width:276, height:72
+}, Vt=8, se=11.8, zt=D.x+D.width/2, Xe=D.y+D.height, it=520, Ge=.68, Fe=340;
+function Q(t, e, n=0){
+  const s=it/(it+Xe-e), o=(t-zt)*s;
+  return{
+    x:zt+o, y:Fe+(e-D.y)*Ge*s-n*s
+  }
+  
+}
+function Wn(t){
+  const e=t.y-Fe, n=D.y+e*(it+D.height)/(it*Ge+e);
+  return{
+    x:zt+(t.x-zt)*(it+Xe-n)/it, y:n
+  }
+  
+}
+function dt(t, e, n, s, o){
+  return[Q(t, e, o), Q(t+n, e, o), Q(t+n, e+s, o), Q(t, e+s, o)]
+}
+const In=[[["Escape", "esc"], ..."1234567890".split("").map(t=>[`Digit${t}`, t]), ["Minus", "−"], ["Equal", "+"], ["Backspace", "⌫", 1.8]], [["Tab", "⇥", 1.35], ..."QWERTYUIOP".split("").map(t=>[`Key${t}`, t]), ["BracketLeft", "["], ["BracketRight", "]"], ["Backslash", "\\", 1.45]], [["CapsLock", "⇪", 1.7], ..."ASDFGHJKL".split("").map(t=>[`Key${t}`, t]), ["Semicolon", ";"], ["Quote", "'"], ["Enter", "↵", 2.1]], [["ShiftLeft", "⇧", 2.15], ..."ZXCVBNM".split("").map(t=>[`Key${t}`, t]), ["Comma", ","], ["Period", "."], ["Slash", "/"], ["ShiftRight", "⇧", 2.65]], [["ControlLeft", "ctrl", 1.35], ["AltLeft", "⌥", 1.2], ["MetaLeft", "⌘", 1.35], ["Space", "", 5.5], ["MetaRight", "⌘", 1.3], ["AltRight", "⌥", 1.2], ["ControlRight", "ctrl"], ["ArrowLeft", "←"], ["ArrowDown", "↓"], ["ArrowRight", "→"]]], Ue=In.flatMap((t, e)=>{
+  const n=t.reduce((i, r)=>i+(r[2]??1), 0), s=(D.width-12)/n;
+  let o=0;
+  return t.flatMap(([i, r, a=1])=>{
+    const l=a*s-2, h={
+      code:i, label:r, x:D.x+D.width-6-o*s-l, y:D.y+D.height-6-e*12-10, width:l, height:10, side:o+a/2<n/2?"right":"left"
+    };
+    return o+=a, i==="ArrowDown"?[{
+      ...h, height:4.5
+    }, {
+      ...h, code:"ArrowUp", label:"↑", y:h.y+5.5, height:4.5
+    }]:[h]
+  })
+}), Yn=new Map(Ue.map(t=>[t.code, t]));
+function Ke(t){
+  return Yn.get(t)
+}
+function qn(t){
+  return t==="Space"?"Space":{
+    MouseLeft:"Left click", MouseRight:"Right click", MouseMiddle:"Middle click", WheelUp:"↑ Scroll", WheelDown:"↓ Scroll"
+  }
+  [t]??Ke(t)?.label??t.replace(/^(Key|Digit)/, "").replace(/Left|Right/g, "")
+}
+function _t(t){
+  const e=Ke(t);
+  return e?{
+    ...Q(e.x+e.width/2, e.y+e.height/2, se), side:e.side
+  }:void 0
+}
+function _e(t, e){
+  const n=Math.cos(t), s=Math.sin(t), o=Math.cos(e), i=Math.sin(e), r=Math.hypot(n, .76*s), a=(h, u, d)=>[h*n+d*s, u*o+(d*n-h*s)*i], l=(h, u, d)=>[h*r+d*s, u*o+(d*n-h*s)*i];
+  return{
+    project:a, contour:l, crownControl:l(0, -38, -9), cy:n, cp:o
+  }
+  
+}
+function oe(t){
+  return t.turn*.008+t.headLean.x*35e-5
+}
+function Jt(t, e, n){
+  const s=(a, l, h=0)=>{
+    const u=Math.max(0, (-36-l)/23)*n, d=-5-(a-34)*.5+(l+28)*.22+h;
+    return t(e*a+.38*u, l, d-e*.4*u)
+  }, o=s(50, -14), i=t(e*57, 2, -3), r=[o[0]+(o[0]-i[0])*.75, o[1]+(o[1]-i[1])*.75];
+  return{
+    side:e, point:s, outer:o, outerBase:r, outerTip:s(47, -57), temple:i, inner:s(16, -34), innerBase:s(20, -36), innerTip:s(36, -61), tip:s(41, -59)
+  }
+  
+}
+function Yt(t){
+  const{
+    project:e
+  }
+  =_e(t.headYaw, t.headPitch), n=oe(t), s=Math.cos(n), o=Math.sin(n), i=([r, a])=>[231+r*s-a*o, 126+t.breath+r*o+a*s];
+  return[-1, 1].map(r=>{
+    const a=Jt(e, r, r<0?t.earLeft:t.earRight), [l, h]=i(a.tip), [u, d]=i(a.outer), [c]=i(a.inner), f=Math.abs(u-c)+2, p=d-h+5;
+    return{
+      x:(l+(u+c)/2)/2-f/2, y:h-1, width:f, height:p, kind:"ellipse"
+    }
+    
+  })
+}
+const ut=.84, Qt={
+  x:96, y:344
+}, K={
+  left:73, right:106, top:329, bottom:361
+}, Hn=450, Te=.12, $n=440, Oe=1e3;
+function Ne(t){
+  return t.startsWith("Wheel")?Oe:1150
+}
+const O={
+  left:{
+    x:209, y:322
+  }, right:{
+    x:250, y:323
+  }
+  
+};
+function we(t, e, n){
+  const s=n?0:16*Math.max(0, Math.min(1, 1-(e-t.at)/55));
+  return{
+    x:t.x, y:t.y-s
+  }
+  
+}
+function Mt(t){
+  const e=Math.max(0, Math.min(1, (312-t)/186));
+  return e*(.8+.2*e)
+}
+function kt(t){
+  return{
+    x:t.headLean.x+t.turn*1.35, y:t.headLean.y+t.gaze.y*.65
+  }
+  
+}
+function Ve(t, e){
+  const n=Mt(211);
+  return{
+    x:(e==="left"?200:265)+t.trunk.x*n, y:211+(t.trunk.y+t.breath)*n
+  }
+  
+}
+function Se(t, e){
+  const n=O[e], s=t.keyboardReady;
+  return{
+    x:n.x+s*((e==="left"?5:1)+t.trunk.x*Mt(257)), y:n.y+s*(258+t.trunk.y*Mt(257)-n.y)
+  }
+  
+}
+function mt(t, e){
+  const n=e*ut;
+  return{
+    x:(t.x-C.anchorX)/n+C.anchorX, y:(t.y-C.anchorY)/n+C.anchorY
+  }
+  
+}
+function Xn(t, e){
+  const n=e*ut;
+  return{
+    x:(t.x-C.anchorX)*n+C.anchorX, y:(t.y-C.anchorY)*n+C.anchorY
+  }
+  
+}
+function ke(t, e, n, s, o=!1){
+  if(s){
+    t.x=e.x, t.y=e.y, t.vx=t.vy=0;
+    return
+  }
+  const i=Math.max(1, Math.ceil(n/(1/120))), r=Math.min(n/i, 1/120), a=o?3600:330, l=o?112:29;
+  for(let h=0;
+  h<i;
+  h++)t.vx+=((e.x-t.x)*a-t.vx*l)*r, t.vy+=((e.y-t.y)*a-t.vy*l)*r, t.x+=t.vx*r, t.y+=t.vy*r
+}
+const Ot={
+  x:173, y:84, width:116, height:100, kind:"ellipse"
+}, Gn=[{
+  x:175, y:154, width:111, height:100, kind:"ellipse"
+}, {
+  x:163, y:193, width:135, height:108, kind:"ellipse"
+}, {
+  x:162, y:239, width:138, height:93, kind:"ellipse"
+}];
+function Fn(t, e){
+  const n=Mt(t.y+t.height/2);
+  return{
+    ...t, x:t.x+e.x*n, y:t.y+e.y*n
+  }
+  
+}
+function Un(t, e){
+  return((t.x-e.x)/e.width*2-1)**2+((t.y-e.y)/e.height*2-1)**2<=1
+}
+function Pe(t, e){
+  return ie(kt(e), e.trunk, e.tail, e.tailTip, Yt(e)).some(n=>Un(t, n))
+}
+const Kn=Array.from({
+  length:6
+}, (t, e)=>{
+  const n=D.height/6, s=D.y+e*n, o=[0, se].flatMap(a=>dt(D.x, s, D.width, n, a)), i=Math.min(...o.map(a=>a.x)), r=Math.min(...o.map(a=>a.y));
+  return{
+    x:i, y:r, width:Math.max(...o.map(a=>a.x))-i, height:Math.max(...o.map(a=>a.y))-r, kind:"rect"
+  }
+  
+}), _n=Yt({
+  headYaw:0, headPitch:0, turn:0, headLean:{
+    x:0
+  }, breath:0, earLeft:0, earRight:0
+});
+function ie(t, e, n, s, o){
+  return[{
+    ...Ot, x:Ot.x+t.x, y:Ot.y+t.y
+  }, ...Gn.map(i=>Fn(i, e)), ...o.map(i=>({
+    ...i, x:i.x+t.x, y:i.y+t.y
+  })), {
+    x:277, y:279, width:46, height:18, kind:"ellipse"
+  }, {
+    x:311, y:260+n*.28, width:30, height:31, kind:"ellipse"
+  }, {
+    x:330, y:243+s*.38, width:43, height:26, kind:"ellipse"
+  }]
+}
+function On(t, e=Qt, n=0, s=0, o={
+  x:0, y:0
+}, i={
+  x:0, y:0
+}, r=_n, a=ie(o, i, n, s, r)){
+  return[...a, ...Kn, {
+    x:e.x-20, y:e.y-16, width:40, height:41, kind:"ellipse"
+  }].map(h=>({
+    ...h, ...Xn(h, t), width:h.width*t*ut, height:h.height*t*ut
+  }))
+}
+class Je{
+  pose={
+    mouse:{
+      ...Qt
+    }, mouseReach:0, headYaw:0, headPitch:0, left:{
+      ...O.left, vx:0, vy:0
+    }, right:{
+      ...O.right, vx:0, vy:0
+    }, trunk:{
+      x:0, y:0
+    }, headLean:{
+      x:0, y:0
+    }, keyboardReady:0, gaze:{
+      x:0, y:0
+    }, turn:0, breath:0, closed:0, petting:0, tail:0, tailTip:0, earLeft:0, earRight:0, time:0, active:!1, sleeping:!1, privacy:!1, paused:!1, anonymousTyping:!1, pressed:new Set, buttons:new Set, flashes:new Map, bubbles:[]
+  };
+  frame=null;
+  settings;
+  seenPulse=0;
+  scrollBubble=null;
+  latestPress=new Map;
+  lastAction=Date.now();
+  previousCursor=null;
+  mouseSample=null;
+  mouseTarget={
+    ...Qt
+  };
+  gripUntil=0;
+  graspStart=null;
+  graspTime=0;
+  readyUntil=0;
+  keyDirection=0;
+  lastSeq=-1;
+  breathPhase=0;
+  tailPhase=0;
+  nextBlink=2.4;
+  blinkIndex=0;
+  constructor(e){
+    this.settings={
+      ...e
+    }
+    
+  }
+  configure(e){
+    this.settings={
+      ...e
+    }, e.paused||e.privacyMode?this.resetInput(!0):e.showKeyBubbles||(this.pose.bubbles=[], this.scrollBubble=null)
+  }
+  receive(e, n=Date.now()){
+    if(e.seq<=this.lastSeq)return;
+    this.lastSeq=e.seq, this.frame=e, this.sampleMouse(e, n);
+    const s=e.privacy||e.systemPrivacy||e.paused||this.settings.privacyMode||this.settings.paused;
+    if(this.pose.privacy=!!(e.privacy||e.systemPrivacy||this.settings.privacyMode), this.pose.paused=e.paused||this.settings.paused, s){
+      this.resetInput(!0);
+      return
+    }
+    this.pose.pressed=new Set(e.keys), this.pose.buttons=new Set(e.buttons);
+    const o=e.pulses.at(-1);
+    this.scrollBubble&&!(o&&o.id>this.seenPulse&&o.code.startsWith("Wheel"))&&Math.hypot(e.cursor.x-this.scrollBubble.cursor.x, e.cursor.y-this.scrollBubble.cursor.y)>6&&(this.scrollBubble=null);
+    for(const i of e.pulses){
+      if(i.id<=this.seenPulse)continue;
+      this.seenPulse=i.id, this.latestPress.set(i.code, i.atMs), this.pose.flashes.set(i.code, i.atMs), this.lastAction=n;
+      const r=i.code.startsWith("Wheel");
+      if(r||(this.scrollBubble=null), this.settings.showKeyBubbles&&n-i.atMs<1e3){
+        if(r){
+          if(this.scrollBubble&&i.atMs-this.scrollBubble.atMs<Oe){
+            this.scrollBubble.cursor=e.cursor;
+            continue
+          }
+          this.scrollBubble={
+            atMs:i.atMs, cursor:e.cursor
+          }
+          
+        }
+        const l=i.code.startsWith("Mouse")||r?this.pose.mouse:_t(i.code)??{
+          x:248, y:D.y
+        };
+        this.pose.bubbles.push({
+          ...i, x:l.x, y:Math.min(l.y-35, D.y-26)
+        }), this.pose.bubbles=this.pose.bubbles.slice(-7)
+      }
+      
+    }
+    (e.keys.length||e.buttons.length)&&(this.lastAction=n)
+  }
+  sampleMouse(e, n){
+    const{
+      cursor:s
+    }
+    =e;
+    if(e.paused||this.settings.paused||e.systemPrivacy||!Number.isFinite(s.x)||!Number.isFinite(s.y)||s.x===-1e4&&s.y===-1e4){
+      this.mouseSample=null, this.gripUntil=0, this.mouseTarget={
+        ...this.pose.mouse
+      };
+      return
+    }
+    const o=this.mouseSample;
+    if(this.mouseSample=s, !o)return;
+    const i=s.x-o.x, r=s.y-o.y;
+    if(!i&&!r)return;
+    const a=mt(s, this.settings.scale);
+    Pe(a, this.pose)&&e.buttons.length===0||(this.mouseTarget.x=Math.max(K.left, Math.min(K.right, this.mouseTarget.x+i*.16)), this.mouseTarget.y=Math.max(K.top, Math.min(K.bottom, this.mouseTarget.y+r*.16)), this.gripUntil=n+Hn)
+  }
+  resetInput(e=!1){
+    if(this.scrollBubble=null, this.pose.pressed.clear(), this.pose.buttons.clear(), this.pose.flashes.clear(), this.pose.bubbles=[], this.latestPress.clear(), this.readyUntil||!e){
+      this.pose.keyboardReady=0, this.pose.trunk={
+        x:0, y:0
+      }, this.pose.headLean={
+        x:0, y:0
+      }, this.pose.gaze={
+        x:0, y:0
+      }, this.pose.turn=0, this.pose.headYaw=this.pose.headPitch=0, this.graspStart=null;
+      for(const n of["left", "right"])Object.assign(this.pose[n], O[n], {
+        vx:0, vy:0
+      })
+    }
+    this.readyUntil=0, this.keyDirection=0, e||(this.previousCursor=this.mouseSample=null, this.gripUntil=0, this.mouseTarget={
+      ...this.pose.mouse
+    }), this.frame&&(this.seenPulse=Math.max(this.seenPulse, ...this.frame.pulses.map(n=>n.id)))
+  }
+  update(e, n){
+    e=Math.min(Math.max(e, 0), .06);
+    const s=this.pose;
+    s.time+=e, s.privacy=!!(this.frame?.privacy||this.frame?.systemPrivacy||this.settings.privacyMode), s.paused=!!(this.frame?.paused||this.settings.paused), (s.privacy||s.paused)&&this.resetInput(!0), s.anonymousTyping=!!(this.settings.privacyMode&&this.frame?.typingActive&&!this.frame?.systemPrivacy&&!s.paused);
+    const o=this.mouseSample?mt(this.mouseSample, this.settings.scale):{
+      x:230, y:172
+    }, i=this.previousCursor?Math.hypot(o.x-this.previousCursor.x, o.y-this.previousCursor.y):0, r=this.mouseSample!==null&&Pe(o, s);
+    r&&i>.15&&i<110&&!s.paused&&(s.petting=Math.min(1, s.petting+i*.014), this.lastAction=n), this.previousCursor=o, s.petting=Math.max(0, s.petting-e*.6), (i>.2||s.anonymousTyping||r)&&!s.paused&&!this.frame?.systemPrivacy&&(this.lastAction=n), s.sleeping=n-this.lastAction>25e3&&!s.paused;
+    const a=s.time-this.nextBlink, l=Math.max(0, Math.min(1, a/.09, (.29-a)/.16));
+    a>=.29&&(this.nextBlink+=[4.1, 5.7, 3.3][this.blinkIndex++%3]);
+    const h=s.privacy||s.sleeping?1:this.settings.reducedMotion?0:l, u=r?0:h;
+    s.closed+=(u-s.closed)*(1-Math.exp(-32*e));
+    const d={
+      left:null, right:null
+    };
+    for(const S of s.pressed){
+      const k=_t(S);
+      if(!k)continue;
+      const E=this.latestPress.get(S)??0;
+      (!d[k.side]||E>=d[k.side].at)&&(d[k.side]={
+        x:k.x, y:k.y-2, at:E
+      })
+    }
+    const c={
+      left:!!d.left, right:!!d.right
+    };
+    for(const[S, k]of s.flashes){
+      if(n-k>120){
+        n-k>500&&s.flashes.delete(S);
+        continue
+      }
+      const E=_t(S);
+      E&&!c[E.side]&&k>=(d[E.side]?.at??0)&&(d[E.side]={
+        x:E.x, y:E.y-2, at:k
+      })
+    }
+    const f=["MouseLeft", "MouseRight", "MouseMiddle", "WheelUp", "WheelDown"].some(S=>n-(s.flashes.get(S)??0)<180), p=s.buttons.size>0||f||n<this.gripUntil, g=this.settings.reducedMotion?1:1-Math.exp(-24*e);
+    s.mouse.x+=(this.mouseTarget.x-s.mouse.x)*g, s.mouse.y+=(this.mouseTarget.y-s.mouse.y)*g;
+    const x=s.paused||!!this.frame?.systemPrivacy, y=p&&!x&&!s.anonymousTyping, b=this.settings.reducedMotion?1:1-Math.exp(-18*e);
+    if(s.mouseReach+=(Number(y)-s.mouseReach)*b, d.left||d.right){
+      this.readyUntil=n+$n;
+      const S=d.left&&d.right?(d.left.x+d.right.x)/2:(d.left??d.right).x;
+      this.keyDirection=Math.max(-1, Math.min(1, (S-235)/115))
+    }
+    const m=n<this.readyUntil||s.anonymousTyping;
+    this.updatePosture(e, m, o, x), s.active=m||y||s.pressed.size>0||s.keyboardReady>.02||Math.abs(s.headLean.x)>.5||s.petting>.03||i>.2, this.updateIdleMotion(e);
+    const T=y&&d.left&&(!d.right||d.left.at>d.right.at)?d.left:d.right;
+    let w=d.left?we(d.left, n, this.settings.reducedMotion):Se(s, "left"), P=T?we(T, n, this.settings.reducedMotion):Se(s, "right");
+    if(s.anonymousTyping){
+      const S=this.settings.reducedMotion?0:Math.sin(s.time*14)*3;
+      w={
+        x:201, y:348+S
+      }, P={
+        x:272, y:350+S
+      }
+      
+    }else x&&(w=O.left, P=O.right);
+    return y?this.moveToGrip(e):(this.graspStart=null, ke(s.left, w, e, this.settings.reducedMotion||x, !!d.left)), ke(s.right, P, e, this.settings.reducedMotion||x, !!T), s.bubbles=s.bubbles.filter(S=>n-S.atMs<Ne(S.code)), s
+  }
+  moveToGrip(e){
+    const{
+      left:n, mouse:s
+    }
+    =this.pose;
+    if(this.graspStart||(this.graspStart={
+      x:n.x, y:n.y
+    }, this.graspTime=0), this.graspTime+=e, n.vx=n.vy=0, this.settings.reducedMotion||this.graspTime>=Te){
+      n.x=s.x, n.y=s.y-5;
+      return
+    }
+    const o=this.graspTime/Te, i=o*o*(3-2*o);
+    n.x=this.graspStart.x+(s.x-this.graspStart.x)*i, n.y=this.graspStart.y+(s.y-5-this.graspStart.y)*i-5*Math.sin(Math.PI*o)**2
+  }
+  updatePosture(e, n, s, o){
+    const i=this.pose;
+    if(this.settings.reducedMotion||o)i.keyboardReady=0, i.trunk.x=i.trunk.y=i.headLean.x=i.headLean.y=0, i.headYaw=i.headPitch=0;
+    else{
+      const u=1-Math.exp(-(n?14:5)*e);
+      i.keyboardReady+=(Number(n)-i.keyboardReady)*u;
+      const d=i.keyboardReady, c=i.mouseReach, f=(i.mouse.x-230)*.53*c*(1-.48*d)+23*this.keyDirection*d*(1-.65*c), p=13*c+24*d-10*c*d, g=1-Math.exp(-7.4*e), x=1-Math.exp(-14*e);
+      i.trunk.x+=(f-i.trunk.x)*g, i.trunk.y+=(p-i.trunk.y)*g, i.headLean.x+=(i.trunk.x-i.headLean.x)*x, i.headLean.y+=(i.trunk.y-i.headLean.y)*x;
+      const y=c*.32, b=2*(i.mouse.x-K.left)/(K.right-K.left)-1, m=2*(i.mouse.y-K.top)/(K.bottom-K.top)-1, T=Math.tanh((s.x-231-i.headLean.x)/165), w=Math.tanh((s.y-126-i.headLean.y)/165), P=this.mouseSample&&!i.sleeping?1-.82*d*(1-c):0, S=.44*P*(T*(1-y)+b*y), k=.23*P*(w*(1-y)+m*y), E=1-Math.exp(-8*e);
+      i.headYaw+=(S-i.headYaw)*E, i.headPitch+=(k-i.headPitch)*E
+    }
+    const r=i.keyboardReady*(1-i.mouseReach)*.85, a=Math.tanh((s.x-230)/170)*7*(1-r)+6*this.keyDirection*r, l=Math.tanh((s.y-172)/170)*5*(1-r)+5*r, h=1-Math.exp(-13*e);
+    i.gaze.x+=(a-i.gaze.x)*h, i.gaze.y+=(l-i.gaze.y)*h, i.turn+=(i.gaze.x*.7-i.turn)*(1-Math.exp(-6*e)), !n&&i.keyboardReady<.002&&(this.keyDirection=0, this.readyUntil=0)
+  }
+  updateIdleMotion(e){
+    const n=this.pose;
+    if(this.settings.reducedMotion){
+      n.breath=n.tail=n.tailTip=n.earLeft=n.earRight=0;
+      return
+    }
+    this.breathPhase+=e*(n.sleeping?1.25:2), this.tailPhase+=e*(n.sleeping?.72:n.active?2.35:1.45), n.breath=Math.sin(this.breathPhase)*1.35;
+    const s=n.sleeping?2:n.active?7:5;
+    n.tail+=(s*Math.sin(this.tailPhase)-n.tail)*(1-Math.exp(-5*e)), n.tailTip+=(n.tail*1.85-n.tailTip)*(1-Math.exp(-3*e));
+    const o=(n.time+4.3)%7.6, i=!n.sleeping&&o<.42?Math.sin(Math.PI*o/.42)**2*9:0, r=n.sleeping?5:3*n.petting, a=n.sleeping?0:n.gaze.x*.65, l=1-Math.exp(-12*e);
+    n.earLeft+=(a-r-i-n.earLeft)*l, n.earRight+=(a+r-n.earRight)*l
+  }
+  
+}
+function at(t, e){
+  const n=new Path2D, s=(i, r)=>({
+    x:(i.x+r.x)/2, y:(i.y+r.y)/2
+  }), o=s(t[t.length-1], t[0]);
+  n.moveTo(o.x, o.y);
+  for(let i=0;
+  i<t.length;
+  i++){
+    const r=t[i], a=s(r, t[(i+1)%t.length]);
+    n.arcTo(r.x, r.y, a.x, a.y, e), n.lineTo(a.x, a.y)
+  }
+  return n.closePath(), n
+}
+function et(t, e, n){
+  t.fillStyle=n, t.fill(e)
+}
+function Nn(t, e, n, s, o, i, r){
+  const a=dt(t, e, n, s, i), l=dt(t, e, n, s, o);
+  return{
+    edge:at([a[0], a[1], a[2], l[2], l[3], a[3]], r), top:at(a, r)
+  }
+  
+}
+function Ce(t, e){
+  const n=se-(e?1.9:0), s=1.15, o=Math.min(1.05, t.height*.12), i=dt(t.x, t.y, t.width, t.height, Vt), r=dt(t.x+s, t.y+o, t.width-2*s, t.height-2*o, n), a=t.x+t.width/2, l=t.y+t.height/2, h=Q(a, l, n), u=Q(a+1, l, n), d=Q(a, l+1, n);
+  return{
+    skirt:at([r[0], r[1], i[1], i[2], i[3], i[0]], .75), front:at([r[3], r[2], i[2], i[3]], .55), top:at(r, .85), center:h, xx:h.x-u.x, xy:h.y-u.y, yx:h.x-d.x, yy:h.y-d.y
+  }
+  
+}
+function Vn(){
+  const t=D;
+  return{
+    board:Nn(t.x, t.y, t.width, t.height, 0, Vt, 3.1), plate:at(dt(t.x+5, t.y+5, t.width-10, t.height-10, Vt), 2), caps:[...Ue].sort((e, n)=>e.y-n.y).map(e=>({
+      key:e, up:Ce(e, !1), down:Ce(e, !0)
+    }))
+  }
+  
+}
+let Jn;
+function Qn(t, e, n, s){
+  const{
+    board:o, plate:i, caps:r
+  }
+  =Jn??=Vn();
+  et(t, o.edge, "#232226"), et(t, o.top, "#39373b"), et(t, i, "#aba69d");
+  for(const{
+    key:a, up:l, down:h
+  }
+  of r){
+    const u=!e.privacy&&!e.paused&&(e.pressed.has(a.code)||s-(e.flashes.get(a.code)??0)<135), d=u?h:l, c=a.code==="Escape"||a.code==="Enter";
+    et(t, d.skirt, u?"#b6c36b":c?"#d8a358":"#d3cdbf"), et(t, d.front, u?"#98a454":c?"#b88948":"#b7b0a4"), et(t, d.top, u?"#d8ea82":c?"#f6bf60":"#faf8f1"), n.showKeyLabels&&(t.save(), t.transform(d.xx, d.xy, d.yx, d.yy, d.center.x, d.center.y), t.fillStyle="#5c5752", t.textAlign="center", t.textBaseline="middle", t.font=(a.height<6?"4px":"6px")+" -apple-system, sans-serif", t.fillText(a.label, 0, 0), t.restore())
+  }
+  
+}
+function Zn(t, e, n){
+  const s=Wn({
+    x:e.mouse.x, y:e.mouse.y+7
+  }), o=(y, b, m=0)=>Q(s.x+y, s.y+b, m), i=(y, b, m, T)=>y.bezierCurveTo(b.x, b.y, m.x, m.y, T.x, T.y), r=new Path2D, a=o(0, -23, 10), l=o(0, 27, 3);
+  r.moveTo(a.x, a.y), i(r, o(12, -23, 11), o(21, -14, 11), o(21, -1, 8)), i(r, o(21, 6, 7), o(19, 13, 5), o(17, 17, 4)), i(r, o(14, 24, 3), o(7, 27, 3), l), i(r, o(-7, 27, 3), o(-14, 24, 3), o(-17, 17, 4)), i(r, o(-19, 13, 5), o(-21, 6, 7), o(-21, -1, 8)), i(r, o(-21, -14, 11), o(-12, -23, 11), a), r.closePath(), t.save(), t.translate(0, 2.7), et(t, r, "#a69e96"), t.lineWidth=1.1, t.strokeStyle="#625d5b", t.stroke(r), t.restore();
+  const h=o(-8, -12, 12), u=t.createRadialGradient(h.x, h.y, 1, h.x, h.y, l.y-a.y);
+  u.addColorStop(0, "#fffdf6"), u.addColorStop(.55, "#f5f1e8"), u.addColorStop(1, "#dad4ca"), t.fillStyle=u, t.fill(r);
+  const d=y=>e.buttons.has(y)||n-(e.flashes.get(y)??0)<135, c=o(0, 0, 10);
+  t.save(), t.clip(r);
+  for(const[y, b]of[["MouseLeft", 1], ["MouseRight", -1]]){
+    const m=new Path2D;
+    m.moveTo(c.x, c.y), i(m, o(b*6, 0, 10), o(b*13, 3, 8), o(b*24, 4, 6));
+    const T=new Path2D(m), w=o(b*26, 32), P=o(0, 32);
+    T.lineTo(w.x, w.y), T.lineTo(P.x, P.y), T.lineTo(l.x, l.y), i(T, o(0, 20, 5), o(0, 8, 10), c), T.closePath(), et(t, T, d(y)?"#d8e58e":"rgba(255,253,247,0.38)"), t.strokeStyle="#cec7bb", t.lineWidth=.8, t.stroke(m)
+  }
+  const f=new Path2D;
+  f.moveTo(c.x, c.y), i(f, o(0, 8, 10), o(0, 20, 5), l), t.strokeStyle="#b6aea3", t.lineWidth=1.05, t.stroke(f);
+  const p=o(0, 15, 7.5), g=o(0, 18, 6.5), x=o(1, 15, 7.5).x-p.x;
+  t.translate(p.x, p.y), t.rotate(Math.atan2(p.x-g.x, g.y-p.y)), t.scale(x, x), t.beginPath(), t.roundRect(-3, -5.2, 6, 10.4, 3), t.fillStyle="#756b60", t.fill(), t.beginPath(), t.roundRect(-2.05, -4.45, 4.1, 8.4, 2.05), t.fillStyle=["MouseMiddle", "WheelUp", "WheelDown"].some(d)?"#b58a3d":"#e0b56b", t.fill(), t.beginPath(), t.moveTo(-1.2, -.7), t.lineTo(1.2, -.7), t.strokeStyle="#a17e4f", t.lineWidth=.8, t.stroke(), t.restore(), t.strokeStyle="#7d766e", t.lineWidth=.95, t.stroke(r)
+}
+const Pt="#fff4df", Zt="#aa632f", Qe="#d79754";
+function _(t, e, n){
+  if(n===0||t===e)return t;
+  if(n===1)return e;
+  const s=parseInt(t.slice(1), 16), o=parseInt(e.slice(1), 16), i=r=>{
+    const a=s>>r&255, l=o>>r&255;
+    return Math.round(a+(l-a)*n)
+  };
+  return`rgb(${i(16)},${i(8)},${i(0)})`
+}
+function re(t, e, n, s, o=0){
+  const i=t.createLinearGradient(...e, ...n), r=_(Qe, "#be8046", o), a=_("#bf7c40", "#a66d39", o), l=s?.71:.8;
+  for(const[h, u]of[[0, r], [.31, r], [.33, a], [.38, a], [.4, r], [.52, r], [.54, a], [.58, a], [.6, r], [l, r], [l+.018, _(Pt, "#eddec6", o)]])i.addColorStop(h, u);
+  return i
+}
+function Ze(t, e, n, s, o, i){
+  const r=a=>{
+    const l=1-a;
+    return[0, 1].map(h=>l*l*l*e[h]+3*l*l*a*n[h]+3*l*a*a*s[h]+a*a*a*o[h])
+  };
+  t.save(), t.lineWidth=i, t.lineCap="butt";
+  for(const[a, l, h]of[[.08, .24, Zt], [.46, .64, Zt], [.82, 1, "#efc394"]]){
+    t.beginPath(), t.moveTo(...r(a));
+    for(let u=1;
+    u<=8;
+    u++)t.lineTo(...r(a+(l-a)*u/8));
+    t.strokeStyle=h, t.stroke()
+  }
+  t.fillStyle="#efc394", t.beginPath(), t.arc(...o, i/2, 0, 2*Math.PI), t.fill(), t.restore()
+}
+function je(t, e, n){
+  const s=(o, i, r, a)=>n(o+(r-o)*e, i+(a-i)*e);
+  t.fillStyle=Pt, t.beginPath(), t.moveTo(...s(-46, -190, 64, -141)), t.bezierCurveTo(...s(-32, -155, 67, -122), ...s(-16, -145, 62, -107), ...s(-13, -109, 60, -98)), t.bezierCurveTo(...s(-12, -41, 58, -92), ...s(-26, -18, 57, -83), ...s(-38, 3, 58, -75)), t.lineTo(...s(37, 3, 80, -73)), t.lineTo(...s(13, -109, 97, -79)), t.quadraticCurveTo(...s(16, -144, 106, -98), ...s(48, -190, 86, -143)), t.closePath(), t.fill(), t.save(), t.rect(-2048, -2048, 4096, 4096), t.clip("evenodd"), t.fillStyle="#bf8046";
+  for(const o of[-1, 1])for(let i=0;
+  i<3;
+  i++){
+    const r=-130+23*i, a=-65+27*i+(o+1)*7;
+    t.beginPath(), t.moveTo(...s(o*72, r, a, -192)), t.quadraticCurveTo(...s(o*53, r+15, a-6, -148), ...s(o*38, r+12, a+7, -124+i%2*11)), t.quadraticCurveTo(...s(o*55, r+24, a+10, -152), ...s(o*73, r+9, a+13, -192)), t.fill()
+  }
+  t.restore()
+}
+function jn(t, e){
+  t.fillStyle=Pt, t.beginPath(), t.moveTo(...e(-52, 42, 3)), t.bezierCurveTo(...e(-35, 36, 12), ...e(-15, 37, 24), ...e(0, 31, 28)), t.bezierCurveTo(...e(14, 37, 24), ...e(36, 36, 12), ...e(52, 42, 3)), t.lineTo(...e(65, 73, 0)), t.lineTo(...e(-65, 73, 0)), t.fill(), t.fillStyle=Zt;
+  for(const n of[-15, -5, 5, 15]){
+    const s=Math.abs(n)<10;
+    t.beginPath(), t.moveTo(...e(n, -41, 2)), t.quadraticCurveTo(...e(n-5, -24, 16), ...e(n*.85, s?-11:-18, 21)), t.quadraticCurveTo(...e(n+4, -23, 16), ...e(n+3, -41, 2)), t.fill()
+  }
+  for(const n of[-1, 1])for(const s of[8, 18])t.beginPath(), t.moveTo(...e(n*57, s-8, 0)), t.quadraticCurveTo(...e(n*44, s+3, 10), ...e(n*32, s+4, 21)), t.quadraticCurveTo(...e(n*42, s+10, 12), ...e(n*57, s, 0)), t.fill();
+  t.fillStyle="#af6d57", t.beginPath(), t.moveTo(...e(-4, 17, 26)), t.quadraticCurveTo(...e(0, 15, 27), ...e(4, 17, 26)), t.quadraticCurveTo(...e(0, 25, 28), ...e(-4, 17, 26)), t.fill()
+}
+const Dt={
+  black:{
+    fur:"#19171b", edge:"#333036", iris:"#e5f672", whisker:"#b4aead"
+  }, huangzongzi:{
+    fur:Qe, edge:"#8c603d", iris:"#b7be73", whisker:"#fff5df", tabby:!0
+  }, siamese:{
+    fur:"#eee2cf", edge:"#6c594a", iris:"#69d1ff", whisker:"#675044", point:"#3d2c22"
+  }
+  
+};
+function ct(t, e, n, s, o, i, r=0){
+  t.beginPath(), t.ellipse(e, n, s, o, r, 0, Math.PI*2), t.fillStyle=i, t.fill()
+}
+function ts(t, e, n){
+  const s=e.tail*.28, o=e.tailTip*.38;
+  t.beginPath(), t.moveTo(282, 288), t.bezierCurveTo(304, 289, 314, 297, 325, 279+s), t.bezierCurveTo(335, 262+s, 343, 252+o, 363, 252+o), t.strokeStyle=n.edge, t.lineWidth=18.5, t.stroke(), t.strokeStyle=n.point??n.fur, t.lineWidth=17, t.stroke(), n.tabby&&Ze(t, [325, 279+s], [335, 262+s], [343, 252+o], [363, 252+o], 17)
+}
+function Ee(t, e, n, s, o, i, r){
+  const a=[...ae(t, e, n, s), W(s, o, .6666666666666666), W(i, o, .6666666666666666), i];
+  return{
+    start:t, toe:s, end:i, curves:a, marking:r
+  }
+  
+}
+const N={
+  left:Ee([175, 314], [169, 325], [178, 333], [188, 330], [195, 329], [194, 322], [183, 325]), right:Ee([265, 322], [264, 332], [276, 334], [283, 327], [288, 323], [284, 315], [277, 325])
+};
+function Re(t, e, n){
+  for(let s=0;
+  s<e.length;
+  s+=3)t.bezierCurveTo(...n(...e[s]), ...n(...e[s+1]), ...n(...e[s+2]))
+}
+function jt(t, e, n, s){
+  if(e.tabby){
+    ct(t, n, s, 14, 14, Pt);
+    return
+  }
+  if(!e.point)return;
+  const o=t.createLinearGradient(0, s-12, 0, s+2);
+  o.addColorStop(0, e.fur), o.addColorStop(.6, "#765e4c"), o.addColorStop(1, e.point), ct(t, n, s, 12, 10, o)
+}
+function tn(t){
+  return[t(...N.left.end), t(209, 326, !0), t(249, 326, !0), t(...N.right.start)]
+}
+function en(t, e, n, s=(o, i)=>[o, i]){
+  const o=(u, d)=>{
+    const c=Mt(d);
+    return s(u+c*e.trunk.x, d+c*(e.trunk.y+e.breath))
+  }, i=kt(e);
+  t.beginPath(), t.moveTo(...s(190+i.x, 148+i.y+e.breath)), t.bezierCurveTo(...o(185, 183), ...o(169, 216), ...o(163, 254));
+  const r=N;
+  t.bezierCurveTo(...o(158, 277), ...o(161, 302), ...s(...r.left.start)), Re(t, r.left.curves, s);
+  const[, a, l, h]=tn(s);
+  t.bezierCurveTo(...a, ...l, ...h), Re(t, r.right.curves, s), t.bezierCurveTo(...o(304, 295), ...o(304, 260), ...o(294, 229)), t.bezierCurveTo(...o(288, 209), ...o(277, 176), ...s(271+i.x, 148+i.y+e.breath)), t.closePath(), t.fillStyle=n.fur, t.fill(), t.strokeStyle=n.edge, t.lineWidth=1, t.stroke(), (n.point||n.tabby)&&(t.save(), t.clip(), n.tabby&&je(t, 0, (u, d)=>o(231+u, 330+d)), jt(t, n, ...r.left.marking), jt(t, n, ...r.right.marking), t.restore())
+}
+function es(t, e, n, s, o, i, r, a, l){
+  t.save(), t.translate(...s), t.scale(o, i), t.rotate((n<0?.12:-.1)*(1-l));
+  const h=1-e.closed;
+  if(h<.08)t.beginPath(), t.moveTo(-13, 2), t.quadraticCurveTo(0, 7.5, 13, 1), t.strokeStyle=r, t.lineWidth=1.35, t.stroke();
+  else{
+    t.scale(1, h);
+    const u=-23+20*a, d=n*(11+4*l)*a;
+    a>0&&(t.beginPath(), t.moveTo(-21, u+d), t.lineTo(21, u-d), t.lineTo(21, 20), t.lineTo(-21, 20), t.closePath(), t.clip()), ct(t, 0, 0, 16.4, 14.7, r), t.save(), t.clip(), ct(t, e.gaze.x*1.05, e.gaze.y*1.05, 5.3, 10.1, "#151518"), a>0&&(t.beginPath(), t.moveTo(-21, u+d), t.lineTo(21, u-d), t.strokeStyle="#2e2422", t.lineWidth=3*a, t.stroke()), t.restore()
+  }
+  t.restore()
+}
+function bt(t, e, n){
+  const{
+    outerBase:s, outerTip:o, outer:i, innerBase:r, innerTip:a, inner:l, tip:h
+  }
+  =e;
+  n?(t.bezierCurveTo(...s, ...o, ...h), t.bezierCurveTo(...a, ...r, ...l)):(t.bezierCurveTo(...r, ...a, ...h), t.bezierCurveTo(...o, ...s, ...i))
+}
+function nn(t, e, n, s=0, o=0, i){
+  t.save();
+  const r=kt(e);
+  t.translate(231+r.x, 126+r.y+e.breath), t.rotate(oe(e));
+  const{
+    project:a, contour:l, crownControl:h, cy:u, cp:d
+  }
+  =_e(e.headYaw, e.headPitch), c=(v, L, B)=>o===0?v:[v[0]+(L-v[0])*o, v[1]+(B-v[1])*o], f=Jt(a, -1, e.earLeft), p=Jt(a, 1, e.earRight);
+  o>0&&(f.temple=c(f.temple, -46, 9), f.outer=c(f.outer, -35, -7), f.outerBase=c(f.outerBase, -37, -17), f.outerTip=c(f.outerTip, -40, -51), f.tip=c(f.tip, -34, -55), f.innerTip=c(f.innerTip, -29, -59), f.innerBase=c(f.innerBase, -10, -43), f.inner=c(f.inner, 1, -32), p.inner=c(p.inner, -7, -42), p.innerBase=c(p.innerBase, -4, -52), p.innerTip=c(p.innerTip, 1, -66), p.tip=c(p.tip, 9, -62), p.outerTip=c(p.outerTip, 15, -60), p.outerBase=c(p.outerBase, 27, -42), p.outer=c(p.outer, 30, -32), p.temple=c(p.temple, 44, -22));
+  const g=new Path2D, x=c(l(-49, 42, 5), -34, 47);
+  g.moveTo(...x), g.bezierCurveTo(...c(l(-62, 26, 0), -52, 37), ...f.temple, ...f.outer), t.strokeStyle=n.edge;
+  const y=new Path2D;
+  y.moveTo(...f.outer), bt(y, f, !0), y.quadraticCurveTo(...c(h, -2, -38), ...p.inner), bt(y, p, !1);
+  const b=c(l(49, 40, 5), 39, 24), m=c(l(61, 23, 0), 46, -4);
+  y.bezierCurveTo(...p.temple, ...m, ...b), bt(g, f, !0), g.quadraticCurveTo(...c(h, -2, -38), ...p.inner), bt(g, p, !1), g.bezierCurveTo(...p.temple, ...m, ...b), o<1&&(t.save(), t.globalAlpha*=1-o, t.lineWidth=.85, t.stroke(g), t.restore());
+  const T=c(l(36, 56, 12), 33, 48), w=c(l(-34, 58, 12), -13, 51);
+  if(g.bezierCurveTo(...T, ...w, ...x), g.closePath(), t.fillStyle=n.fur, t.fill(g), o>0){
+    if(t.save(), t.globalAlpha*=o, i){
+      const L=new Path2D;
+      L.rect(-350, -350, 700, 700), L.addPath(i.path, t.getTransform().inverse().multiply(i.transform)), t.clip(L, "evenodd")
+    }
+    const v=new Path2D;
+    v.moveTo(...b), v.bezierCurveTo(...T, ...w, ...x), t.lineWidth=1.9, t.stroke(v), t.restore()
+  }
+  o>0&&(t.save(), t.globalAlpha*=o, t.lineWidth=1.9, t.stroke(y), t.restore());
+  const P=e.gaze.y*.55+6*e.keyboardReady, S=Math.sin(e.headYaw);
+  if(n.point){
+    t.save(), t.clip(g), t.save(), t.translate(...c(a(0, P+6, 17), 31, 18)), t.scale(54*u+(47-54*u)*o, 38*d);
+    const v=t.createRadialGradient(0, 0, 0, 0, 0, 1);
+    v.addColorStop(0, n.point), v.addColorStop(.48, "#453126"), v.addColorStop(.72, "#846b58"), v.addColorStop(1, "rgba(238,226,207,0)"), ct(t, 0, 0, 1, 1, v);
+    const[L, B]=c(a(0, P+14, 24), 38, 26);
+    t.restore(), t.save(), t.beginPath(), t.moveTo(L-3.1*u, B), t.quadraticCurveTo(L, B-2, L+3.1*u, B), t.quadraticCurveTo(L, B+5, L-3.1*u, B), t.fillStyle="#f6e9d8", t.fill(), t.restore();
+    const Y=new Path2D;
+    for(const A of[f, p]){
+      if(o>0){
+        Y.moveTo(...A.outer), bt(Y, A, !0);
+        const V=A.side<0;
+        Y.bezierCurveTo(...c(A.point(24, -33), V?-25:0, V?-40:-42), ...c(A.point(40, -25), V?-43:13, V?-25:-40), ...A.outer), Y.closePath();
+        continue
+      }
+      const gt=Math.max(0, A.side*S)*(9-12*e.headPitch);
+      Y.moveTo(...A.tip), Y.bezierCurveTo(...A.innerTip, ...A.innerBase, ...A.inner), Y.bezierCurveTo(...A.point(24, -33), ...A.point(40, -25-gt), ...A.point(50, -14-gt)), Y.lineTo(...A.point(74, -10-gt)), Y.lineTo(...A.point(74, -76)), Y.lineTo(...A.point(41, -76)), Y.closePath()
+    }
+    t.fillStyle=n.point, t.fill(Y), t.restore()
+  }
+  if(n.tabby){
+    t.save(), t.clip(g), jn(t, (v, L, B)=>c(a(v, L, B), 17+v*.65+B*.45, L*.91+7));
+    for(const v of[f, p]){
+      const L=A=>W(v.tip, A, .7), B=L(v.outer), Y=L(v.inner);
+      t.beginPath(), t.moveTo(...W(v.tip, B, .2)), t.lineTo(...B), t.lineTo(...Y), t.fillStyle="#e9ac83", t.fill()
+    }
+    t.restore()
+  }
+  const k=new Path2D, E=new Path2D, G=c(a(0, P+20, 26), 26, 38), Rt=s*(u+(1.12-u)*o), ue=s*d, U=(v, L)=>[v*(1+(v<0?.07:-.46)*o), L*(v>0?1-.18*o:1)-.14*v*o], Xt=Math.min(1, s*8), En=Xt*Xt*(3-2*Xt), ce=14, fe=36, ye=8+8*s, Gt=s>0&&o>0?t.getTransform():void 0, Rn=Gt?s*(fe-ce)*Gt.b/Gt.d:0;
+  for(const v of[-1, 1]){
+    const L=Math.max(0, v*S), B=v<0, Y=c(a(v*23+e.turn*.35, P, 16-24*L), B?ce:fe, B?ye:ye-Rn), A=Math.cos(e.headYaw+v*.29)/Math.cos(.29)*(1-.12*L), gt=B?1.02+.1*s:.32;
+    if(es(t, e, v, Y, A+(gt-A)*o, d, n.iris, s, o), !B&&o===1)continue;
+    const V=B?k:E;
+    for(let $=0;
+    $<3;
+    $++){
+      const Ft=25+$*5+6*e.keyboardReady, pe=-.6+$*3.4, ge=c(a(v*(29+$*.5), Ft, 31), B?0:38, 26+$*5), be=c(a(v*38, Ft+pe*.5-.45, 40), B?-11:38, 26+$*5), xe=c(a(v*($===1?48:46.5), Ft+pe, 50), B?-24:38, B?22+$*8:26+$*5);
+      if(s>0){
+        const[Ln, Bn]=U(v*($===1?9:7), $*2.3-2), Ut=G[0]+Ln*Rt, Kt=G[1]+Bn*ue, me=($===1?34:31)*(B?1-.15*o:1-.78*o), ve=($-1)*7;
+        V.moveTo(...W(ge, [Ut, Kt], En)), V.quadraticCurveTo(...W(be, [Ut+v*me*.5, Kt+ve*.35-1], s), ...W(xe, [Ut+v*me, Kt+ve], s))
+      }else V.moveTo(...ge), V.quadraticCurveTo(...be, ...xe)
+    }
+    
+  }
+  s>0&&(t.save(), t.translate(...G), t.scale(Rt, ue), t.beginPath(), t.moveTo(...U(-14, -2)), t.quadraticCurveTo(...U(-10, -9), ...U(0, -4)), t.quadraticCurveTo(...U(11, -9), ...U(14, -1)), t.bezierCurveTo(...U(15, 8), ...U(6, 11), ...U(0, 4)), t.bezierCurveTo(...U(-7, 12), ...U(-17, 8), ...U(-14, -2)), t.fillStyle=n.point?"#eedcca":"#ded4c4", t.fill(), t.strokeStyle=n.edge, t.lineWidth=1.8, t.stroke(), t.restore()), t.lineWidth=1.35;
+  for(const[v, L]of[[E, 1-o*o], [k, 1]])L!==0&&(t.save(), t.globalAlpha*=L, t.strokeStyle=n.tabby?"#f2e4cd":"#676269", t.stroke(v), t.clip(g), t.strokeStyle=n.whisker, t.stroke(v), t.restore());
+  t.restore()
+}
+function W(t, e, n){
+  return[t[0]+(e[0]-t[0])*n, t[1]+(e[1]-t[1])*n]
+}
+function ae(t, e, n, s){
+  const o=W(t, e, .5), i=W(e, n, .5), r=W(n, s, .5), a=W(o, i, .5), l=W(i, r, .5);
+  return[o, a, W(a, l, .5), l, r, s]
+}
+function sn(t, e, n, s=0, o=0){
+  const i=Math.hypot(e.x-t.x, e.y-t.y)||1, r=Math.hypot(n.x-e.x, n.y-e.y)||1, a={
+    x:(e.x-t.x)/i, y:(e.y-t.y)/i
+  }, l={
+    x:(n.x-e.x)/r, y:(n.y-e.y)/r
+  }, h=10.2-2.4*o, u=15+7*s, d=6.5+1.2*s, c=[t.x-a.y*u, t.y+a.x*u], f=[t.x+a.y*u, t.y-a.x*u], p=[e.x-(a.y+l.y)*d, e.y+(a.x+l.x)*d], g=[2*e.x-p[0], 2*e.y-p[1]], x=[n.x-l.y*h, n.y+l.x*h], y=[n.x+l.y*h, n.y-l.x*h], b=[x[0]+l.x*14, x[1]+l.y*14], m=[y[0]+l.x*14, y[1]+l.y*14];
+  return{
+    left:c, curveLeft:p, wristLeft:x, tipLeft:b, tipRight:m, wristRight:y, curveRight:g, right:f, width:h, direction:l
+  }
+  
+}
+function on(t, e, n){
+  const{
+    left:s, curveLeft:o, wristLeft:i, tipLeft:r, tipRight:a, wristRight:l, curveRight:h, right:u, width:d
+  }
+  =sn(t, e, n);
+  return{
+    contour:[s, W(s, o, 2/3), W(i, o, 2/3), i, ...ae(i, r, a, l), W(l, h, 2/3), W(u, h, 2/3), u], width:d
+  }
+  
+}
+function ns(t, e, n, s, o, i, r=0, a=!1){
+  const{
+    left:l, curveLeft:h, wristLeft:u, tipLeft:d, tipRight:c, wristRight:f, curveRight:p, right:g, width:x, direction:y
+  }
+  =sn(e, n, s, o, r), b=new Path2D;
+  if(b.moveTo(...l), b.quadraticCurveTo(...h, ...u), b.bezierCurveTo(...d, ...c, ...f), b.quadraticCurveTo(...p, ...g), o>0){
+    const m=x+2*o, T=new Path2D;
+    T.moveTo(-31, 8), T.bezierCurveTo(-18, 8, -13, m, -5, m), T.lineTo(0, m), T.bezierCurveTo(14, m, 14, -m, 0, -m), T.lineTo(-5, -m), T.bezierCurveTo(-13, -m, -18, -8, -31, -8), T.closePath(), b.addPath(T, {
+      a:y.x, b:y.y, c:-y.y, d:y.x, e:s.x, f:s.y
+    })
+  }
+  rn(t, b, e, n, s, x, i, r, void 0, a)
+}
+function ss(t, e, n, s, o){
+  const i=o?.amount??0;
+  if(!e.point&&(!o?.far||i===0))return e.fur;
+  const r=o?.far, a=(h, u)=>h+(u-h)*i, l=t.createLinearGradient(a(n.x, s.x), a(n.y, o?.top??n.y), s.x, a(s.y, o?.bottom??s.y));
+  if(e.point){
+    const h=r?Math.max(0, (i-.9)*10):0;
+    l.addColorStop(0, _(e.fur, "#b49a81", h)), l.addColorStop(a(.22, .2), _(e.fur, "#b1987e", h)), l.addColorStop(a(.49, .57), _("#d4c2ac", r?"#ac9178":e.fur, i)), l.addColorStop(a(.76, .85), _("#856a55", r?"#705945":"#b8a18a", i)), l.addColorStop(a(.98, 1), _(e.point, r?"#584333":"#79614c", i))
+  }else l.addColorStop(0, _(e.fur, "#211f22", i)), l.addColorStop(1, _(e.fur, "#171619", i));
+  return l
+}
+function rn(t, e, n, s, o, i, r, a=0, l, h=!1){
+  const u=l?.amount??0, d=1-u, c=new Path2D;
+  c.moveTo(n.x, n.y), c.quadraticCurveTo(s.x, s.y, o.x, o.y);
+  const f=t.createLinearGradient(n.x, n.y, o.x, o.y), p=r.tabby?"142,96,62":r.point?"104,84,68":"234,232,227";
+  f.addColorStop(.28, `rgba(${p},0)`), f.addColorStop(.55, `rgba(${p},0.65)`), f.addColorStop(1, r.point||r.tabby?r.edge:"#eeece6"), t.save(), t.globalAlpha*=d*(1-.83*a), t.strokeStyle=f, t.lineWidth=3.6, t.stroke(e), d>0&&(t.lineWidth=(i*2+3.6)*d, t.stroke(c)), t.restore();
+  const g=l?.bottom??o.y, x=r.tabby?re(t, W([n.x, n.y], [o.x, g-66], u), [o.x, o.y+(g-o.y)*u], h, l?.far?u:0):ss(t, r, n, o, l);
+  if(t.fillStyle=x, t.fill(e), d>0&&(t.strokeStyle=x, t.lineWidth=i*2*d, t.stroke(c)), l&&u>0){
+    const y=t.createLinearGradient(n.x, n.y, o.x, o.y), b=Math.max(0, (u-.83)/.17);
+    y.addColorStop(0, r.edge+Math.round(255*b).toString(16).padStart(2, "0")), y.addColorStop(.18+.42*d, r.edge), t.save(), t.globalAlpha*=u, t.strokeStyle=y, t.lineWidth=l.far?1.7:1.9, t.stroke(e), t.restore()
+  }
+  if(a>0)for(const y of[-1, 0, 1])ct(t, o.x+y*5.4*a, o.y+(y===0?5.5:4)*a, a*4.8, a*5.1, r.tabby?Pt:r.point??r.fur)
+}
+const Tt={
+  approachEnd:1550, braceEnd:2420, duelEnd:5420, turnEnd:6e3, exitEnd:7920, watchEnd:8150, walkEnd:9250, sitEnd:10200, end:10580
+};
+function M(t, e, n){
+  return t+(e-t)*n
+}
+function q(t){
+  return t*t*(3-2*t)
+}
+function I(t, e, n){
+  return Math.max(0, Math.min(1, (t-e)/(n-e)))
+}
+function Le(t, e, n, s){
+  const o=Tt, i=q(I(n, 0, o.approachEnd)), r=q(I(n, o.approachEnd, o.braceEnd)), a=q(I(n, o.approachEnd+190, o.braceEnd)), l=q(I(n, o.duelEnd+40, o.duelEnd+365)), h=q(I(n, o.duelEnd+140, o.turnEnd)), u=I(n, o.turnEnd, o.exitEnd), d=q(I(n, o.duelEnd+100, o.duelEnd+680)), c=q(I(n, o.watchEnd, o.walkEnd)), f=q(I(n, o.walkEnd+280, o.sitEnd)), p=Math.max(-52, mt({
+    x:4, y:0
+  }, s).x), g=Math.min(518, mt({
+    x:C.width-6, y:0
+  }, s).x), x=p-140, y=q(I(n, o.walkEnd-80, o.walkEnd+420)), b=Math.max(0, mt({
+    x:5, y:0
+  }, s).x-4), m=M(M(M(x, 54, i), 115+b, r), 231, c), T=I(n, o.braceEnd, o.duelEnd), w=1.55*q(I(T, 0, .16))+.3*Math.sin(T*Math.PI*4), P=Math.sin(Math.PI*i)+.5*Math.sin(Math.PI*r)+Math.sin(Math.PI*c), S={
+    breed:e, x:m, y:M(324, 330, c), settlingAtKeys:y>0, stand:1-f, heading:1-y, look:(.53+a*.12+d*.09-c*.21)*(1-y)*(1-f), pitch:-.035*d*(1-c), tension:a*(1-d), lean:w*a*(1-d), stride:P, step:(m-x)/86*2*Math.PI, crouch:q(I(n, o.walkEnd+130, o.walkEnd+350))*(1-f), working:q(I(n, o.sitEnd, o.end))
+  }, k=344+b, E=u<.16?u*u/.32:u-.08, G=(g+136-k)*E/.92, Rt={
+    breed:t, x:M(231, k, r)+G, y:M(330, 324, r), stand:r, turningToExit:h>0&&h<1, heading:M(-1, 1, h), look:M(-.53-.12*a, .6, l)*q(I(n, 470, o.approachEnd)), pitch:0, tension:a*(1-l), lean:w*a*(1-l), stride:.75*Math.sin(Math.PI*r)+.38*Math.sin(Math.PI*h)+q(I(u, 0, .16)), step:r*Math.PI*2.5+h*Math.PI+G/118*2*Math.PI, crouch:Math.sin(Math.PI*r)+.22*Math.sin(Math.PI*h), working:1-q(I(n, 540, o.approachEnd))
+  };
+  return{
+    resident:n<o.exitEnd?Rt:null, visitor:S, leftEdge:p, rightEdge:g
+  }
+  
+}
+class os{
+  chosen;
+  play;
+  get playing(){
+    return this.play!==void 0
+  }
+  get duelStart(){
+    return this.play?this.play.start+Tt.braceEnd:null
+  }
+  select(e, n, s){
+    const o=this.chosen;
+    this.chosen=e, s?o&&o!==e&&!this.play&&(this.play={
+      from:o, to:e, start:n
+    }):this.play=void 0
+  }
+  frame(e, n){
+    const s=this.play;
+    return s?e-s.start<Tt.end?Le(s.from, s.to, e-s.start, n):(this.play=void 0, this.chosen&&this.chosen!==s.to?(this.play={
+      from:s.to, to:this.chosen, start:e
+    }, Le(s.to, this.chosen, 0, n)):null):null
+  }
+  
+}
+const wt=new Je($e).pose;
+function an(t, e){
+  const n=t.working;
+  if(n===1)return e;
+  const s=(o, i)=>({
+    x:M(o.x, i.x, n), y:M(o.y, i.y, n)
+  });
+  return{
+    ...e, headYaw:M(t.look, e.headYaw, n), headPitch:M(t.pitch, e.headPitch, n), gaze:s({
+      x:t.look*9, y:t.pitch*12
+    }, e.gaze), turn:e.turn*n, headLean:s(wt.headLean, e.headLean), trunk:s(wt.trunk, e.trunk), left:{
+      ...e.left, ...s(O.left, e.left)
+    }, right:{
+      ...e.right, ...s(O.right, e.right)
+    }, closed:e.closed*n, breath:e.breath*n, tail:e.tail*n, tailTip:e.tailTip*n, earLeft:e.earLeft*n, earRight:e.earRight*n, keyboardReady:e.keyboardReady*n, mouseReach:e.mouseReach*n
+  }
+  
+}
+function Lt(t, e, n){
+  const s=t.step+(n?0:Math.PI)+(e?0:Math.PI);
+  return{
+    x:t.stride*24*Math.sin(s), y:-t.stride*19*Math.max(0, Math.cos(s))
+  }
+  
+}
+function ln(t){
+  const e=t.stand, n=-2.4*t.stride*Math.sin(t.step)**2, s=12*t.crouch+n, o=e*t.heading*(69+t.lean), i=M(-147, -111, t.tension), r=t.settlingAtKeys?-211:-134, a=M(-204, M(r, i, Math.abs(t.heading)), e)+s, l=e*Math.min(1, Math.abs(t.look)/.49), h=t.settlingAtKeys||t.turningToExit&&Dt[t.breed].tabby, u=.035*t.tension+.56*t.pitch;
+  return{
+    bob:s, headX:o, headY:a, profile:l, nod:u, landingArms:h?fs.map(d=>ys(t, d)):void 0, landingBelly:h?cs(t):void 0, fore:Lt(t, !0, !0), hind:Lt(t, !1, !0), farFore:Lt(t, !0, !1), farHind:Lt(t, !1, !1)
+  }
+  
+}
+const lt={
+  seated:[[40, -182], [34, -207, -34, -193, -43, -166], [-52, -139, -61, -115, -68, -76], [-72, -57, -70, -36, -56, -16], [-61, -11, -60, -4, -55, -1], [-52, 3, -47, 3, -43, 0], [-40, 0, -37, -3, -37, -8], [-36, -8, -34, -7, -33, -7], [-32, -7, -30, -7, -29, -8], [-29, -8, -29, -8, -29, -7], [-29, -1, -25, 3, -19, 3], [-13, 3, -9, 0, -9, -7], [26, -15, 73, -62, 63, -101], [54, -127, 46, -157, 40, -182]], walking:[[51, -159], [21, -143, -1, -170, -39, -161], [-69, -156, -84, -128, -83, -100], [-82, -71, -92, -54, -90, -18], [-91, -12, -95, -2, -85, 0], [-80, 1, -73, 1, -68, 0], [-62, -1, -63, -11, -69, -15], [-67, -38, -44, -58, -25, -83], [-11, -77, 10, -73, 18, -76], [15, -56, 23, -31, 25, -13], [21, 0, 29, 2, 40, 1], [50, 2, 55, -7, 46, -15], [48, -34, 65, -65, 75, -84], [106, -96, 89, -139, 51, -159]], braced:[[55, -148], [27, -182, 6, -197, -22, -190], [-57, -189, -82, -160, -90, -120], [-94, -95, -90, -59, -96, -16], [-99, -11, -101, -2, -91, 0], [-84, 1, -78, 1, -73, 0], [-66, -2, -69, -13, -76, -16], [-72, -42, -54, -68, -35, -83], [-18, -84, 0, -75, 12, -68], [22, -47, 32, -27, 36, -14], [34, -2, 42, 2, 52, 0], [64, 2, 70, -10, 58, -17], [53, -32, 44, -51, 46, -67], [100, -49, 96, -115, 55, -148]]
+}, is=[[26, -135], [9, -148, -9, -146, -28, -136], [-47, -126, -57, -90, -52, -61], [-50, -44, -45, -23, -44, -13], [-48, -6, -46, 0, -39, 1], [-34, 2, -29, 2, -24, 0], [-17, -3, -19, -10, -24, -13], [-25, -25, -27, -33, -25, -39], [-23, -43, -17, -46, -19, -51], [-21, -37, -23, -20, -25, -13], [-29, -5, -27, 1, -18, 1], [-11, 2, -6, 0, -7, -10], [16, -18, 44, -58, 46, -83], [45, -108, 41, -124, 26, -135]], rs=[[-67, -156, -64, -142, -64, -122], [-62, -91, -59, -48, -59, -15], [-62, -10, -62, -1, -55, 0], [-50, 1, -42, 1, -38, 0], [-32, -2, -34, -12, -40, -15], [-41, -47, -39, -88, -34, -119]], as=[[22, -116, 25, -110, 26, -101], [30, -79, 34, -30, 34, -9], [32, -3, 35, 2, 41, 2], [48, 3, 54, 1, 55, -4], [56, -9, 55, -13, 53, -15], [68, -36, 73, -70, 63, -101]], ls=[[20, -117, 20, -119, 19, -119], [15, -84, 9, -36, 9, -7], [9, -1, 13, 3, 19, 3], [25, 3, 29, 0, 29, -7], [29, -39, 46, -85, 49, -119]], qt=([t, e])=>[t-231, e-330];
+function hn(t){
+  return[0, 3, 6].map(e=>t.slice(e, e+3).flatMap(qt))
+}
+const hs=[[40, -182], [28, -200, -36, -208, -41, -182], [-46, -147, -62, -114, -68, -76], [-73, -53, -70, -28, ...qt(N.left.start)], ...hn(N.left.curves)], te=[73, -35, 73, -70, 63, -101], ds=[57, -121, 46, -154, 40, -182], us=[[28, -89, 28, -82, 26, -76], [31, -56, 35, -24, ...qt(N.right.start)], ...hn(N.right.curves), [57, -31, 56, -56, 48, -77]];
+function ot(t, e, n, s=!1){
+  const o=t.stand, i=s?12*Math.max(0, 1-(e/37)**2):0;
+  if(t.turningToExit){
+    const l=s?32*Math.max(0, 1-(e/45)**2):0;
+    return[e*.9, n*.67-l]
+  }
+  const r=Math.max(0, Math.min(1, (-n-16)/60)), a=Math.min(1, Math.max(0, (Math.abs(e)-30)/30))*Math.max(0, 1-Math.abs(n+65)/65);
+  return[e*(1-.09*o*r), n+o*(Math.max(0, Math.min(1, (-n-16)/166))*(12*t.crouch-7)-15*a*r-i)]
+}
+function At([t, e]){
+  return{
+    x:t, y:e
+  }
+  
+}
+function cs(t){
+  const e=tn((n, s, o)=>ot(t, n-231, s-330, o));
+  return ae(...e)
+}
+const fs=["left", "right"].map(t=>{
+  const e=Ve(wt, t), n=O[t], s=[e.x-231, e.y-330], o=[n.x-231, n.y-330], i=[(s[0]+o[0])/2+(t==="left"?-4:4), (s[1]+o[1])/2+9], r=on(At(s), At(i), At(o)).contour[6];
+  return{
+    start:s, control:i, end:o, toe:r
+  }
+  
+});
+function ys(t, e){
+  const n=r=>At(ot(t, ...r)), s=on(n(e.start), n(e.control), n(e.end)), o=e.toe[0]-s.contour[6][0], i=e.toe[1]-s.contour[6][1];
+  for(const r of s.contour)r[0]+=o, r[1]+=i;
+  return s
+}
+function z(t, e, n, s, o=!1, i=!1){
+  const r=t.stand, a=Math.abs(t.heading), l=lt.seated[n], h=lt.walking[n], u=lt.braced[n], d=is[n], c=o&&n>=2&&n<=7, f=c?rs[n-2]:u;
+  let p=M(h[s], f[s], t.tension), g=M(h[s+1], f[s+1], t.tension);
+  const x=g, y=n>=8, b=o?y?e.farFore:e.farHind:y?e.fore:e.hind, m=Math.max(0, Math.min(1, (x+82)/69));
+  if(p+=b.x*m, g+=b.y*m, o&&(p+=(y?17:35)*(.2+.8*m)*(c?1-t.tension:1), g-=8*m), g+=(1-m)*e.bob, e.landingArms){
+    const k=y&&(o||i||n>=9&&n<=11);
+    let E;
+    if(k){
+      const G=n===8?0:1+(n-9)*3+s/2;
+      E=e.landingArms[o?1:0].contour[G]
+    }else if(!o&&(n===7||n===8))E=e.landingBelly[(n-7)*3+s/2];
+    else{
+      const G=o?us[n-2]:n===12?te:n===13?ds:hs[n];
+      E=ot(t, G[s], G[s+1])
+    }
+    return[M(E[0], p, a), M(E[1], g, a)]
+  }
+  let T=l[s], w=l[s+1], P=d[s], S=d[s+1];
+  if(o&&!y){
+    const k=as[n-2];
+    T=k[s], w=k[s+1], P+=64+16*m, S-=6*m
+  }else if(y&&(o||i)){
+    const k=ls[n-8];
+    w=k[s+1];
+    const E=Math.max(0, Math.min(1, (-w-16)/100));
+    T=k[s]-(o?0:38+26*E), P+=T-l[s], S+=w-l[s+1], o&&(S-=4*m)
+  }
+  return[M(T, M(P, p, a), r), M(w, M(S+(1-m)*e.bob, g, a), r)]
+}
+function ht(t, e, n=!1){
+  return{
+    fore:z(t, e, 10, 4, n), hind:z(t, e, 5, 4, n)
+  }
+  
+}
+function Be(t, e, n=!1){
+  const s=new Path2D;
+  s.moveTo(...z(t, e, 0, 0));
+  for(let o=1;
+  o<lt.seated.length;
+  o++){
+    if(n&&o===3){
+      const i=z(t, e, 2, 4), r=z(t, e, 7, 4);
+      s.quadraticCurveTo(i[0], r[1], ...r), o=7;
+      continue
+    }
+    if(n&&o===9){
+      const i=z(t, e, 8, 4), r=z(t, e, 12, 4), a=18*t.stand*Math.abs(t.heading);
+      s.bezierCurveTo(i[0], i[1]-a, r[0], r[1]-a, ...r), o=12;
+      continue
+    }
+    s.bezierCurveTo(...z(t, e, o, 0), ...z(t, e, o, 2), ...z(t, e, o, 4))
+  }
+  return s.closePath(), s
+}
+function Wt(t, e, n, s, o){
+  if(e.tabby)return re(t, [0, s-66], [0, s], o, o?1:0);
+  const i=t.createLinearGradient(0, n, 0, Math.max(n+1, s));
+  return e.point?(i.addColorStop(0, o?"#b49a81":e.fur), i.addColorStop(.57, o?"#ac9178":e.fur), i.addColorStop(.85, o?"#705945":"#b8a18a"), i.addColorStop(1, o?"#584333":"#79614c")):(i.addColorStop(0, o?"#211f22":e.fur), i.addColorStop(1, o?"#171619":e.fur)), i
+}
+function nt(t, e, n, s){
+  const o=n?9:3, i=n?12:7, r=(h, u)=>z(t, e, h, u, s, n), a=new Path2D, l=r(o-1, 4);
+  a.moveTo(...l);
+  for(let h=o;
+  h<=i;
+  h++)a.bezierCurveTo(...r(h, 0), ...r(h, 2), ...r(h, 4));
+  return a.quadraticCurveTo(l[0], Math.min(l[1]-5, -98), ...l), a.closePath(), a
+}
+function Ae(t, e, n, s){
+  t.fillStyle=Wt(t, n, -137, s, !0), t.fill(e), t.strokeStyle=n.edge, t.lineWidth=1.7, t.stroke(e)
+}
+function dn(t, e, n){
+  const s=new Path2D;
+  s.rect(-350, -350, 700, 700), s.addPath(e, new DOMMatrix().translate(0, -240*n)), t.clip(s, "evenodd")
+}
+function ps(t, e, n, s){
+  const o=un(e, s);
+  t.beginPath(), t.moveTo(...o[0]), t.bezierCurveTo(...o[1], ...o[2], ...o[3]), t.bezierCurveTo(...o[4], ...o[5], ...o[6]), t.strokeStyle=n.edge, t.lineWidth=M(18.5, 22, e.stand), t.stroke(), t.strokeStyle=n.point??n.fur, t.lineWidth=M(17, 20, e.stand), t.stroke(), n.tabby&&Ze(t, o[3], o[4], o[5], o[6], t.lineWidth)
+}
+function un(t, e){
+  const n=[[-67, -112], [-91, -131], [-102, -162], [-99, -193], [-98, -215], [-86, -234], [-70, -239]];
+  return[[51, -42], [73, -41], [83, -33], [94, -51], [104, -68], [112, -78], [132, -78]].map(([o, i], r)=>{
+    const a=r/6, l=Math.abs(t.heading), h=t.heading<0?-1:1, u=n[r][1]+(1-t.tension)*21*a, d=a*4*t.stride*Math.sin(t.step-a), c=M(o*h, n[r][0], l);
+    return[M(o*h, c, t.stand), M(i, M(i, u, l)+d+e.bob, t.stand)]
+  })
+}
+function xt(t, e, n, s, o){
+  const i=Math.abs(e.heading), r=n.landingArms[o?1:0], a=(y, b)=>z(e, n, y, b, o, !0), l=new Path2D, h=a(8, 4);
+  l.moveTo(...h);
+  for(let y=9;
+  y<=12;
+  y++)l.bezierCurveTo(...a(y, 0), ...a(y, 2), ...a(y, 4));
+  const u=(y, b)=>({
+    x:(y[0]+b[0])/2, y:(y[1]+b[1])/2
+  }), d=u(h, a(12, 4)), c=u(a(9, 4), a(11, 4)), f=u(a(9, 0), a(12, 2)), p={
+    x:1.5*f.x-.5*d.x, y:1.5*f.y-.5*d.y
+  }, g=Math.round(i*255)/255, x=g>0?{
+    amount:g, far:o, top:o?-137:-148+n.bob, bottom:a(10, 4)[1]
+  }:void 0;
+  rn(t, l, d, p, c, r.width, s, 0, x, o)
+}
+function cn(t, e, n, s){
+  const o=n.stand*Math.abs(n.heading);
+  t.save(), t.clip(e), je(t, o, (i, r)=>{
+    const a=s.landingArms?ot(n, i, r):[i, r], l=Math.min(1, Math.max(0, -r/120));
+    return[M(a[0], i, o), M(a[1], r+s.bob*l+(1-n.tension)*18*l, o)]
+  }), t.restore()
+}
+function gs(t, e, n, s){
+  const o=Math.abs(e.heading), i=1-o;
+  if(o===0){
+    t.save(), t.translate(-231, -330), en(t, wt, s, (P, S, k=!1)=>{
+      const[E, G]=ot(e, P-231, S-330, k);
+      return[231+E, 330+G]
+    }), t.restore(), xt(t, e, n, s, !0), xt(t, e, n, s, !1);
+    return
+  }
+  const r=(w, P)=>z(e, n, w, P), a=new Path2D;
+  a.moveTo(...r(0, 0));
+  for(let w=1;
+  w<=8;
+  w++)a.bezierCurveTo(...r(w, 0), ...r(w, 2), ...r(w, 4));
+  const l=new Path2D(a), h=ot(e, ...qt(N.right.end)), u=lt.walking[8], d=lt.walking[12], c=[M(h[0], u[4], o), M(h[1], u[5]+n.bob, o)];
+  a.lineTo(...c);
+  const f=(w, P)=>{
+    const S=ot(e, te[w], te[w+1]);
+    return[M(S[0], M(u[4], d[4], P), o), M(S[1], M(u[5], d[5], P)+n.bob, o)]
+  }, p=f(0, 1/3), g=f(2, 2/3), x=new Path2D;
+  x.moveTo(...c), x.bezierCurveTo(...p, ...g, ...r(12, 4)), a.bezierCurveTo(...p, ...g, ...r(12, 4)), l.moveTo(...r(12, 4));
+  for(const w of[a, l])w.bezierCurveTo(...r(13, 0), ...r(13, 2), ...r(13, 4));
+  a.closePath();
+  const y=nt(e, n, !1, !0), b=ht(e, n), m=ht(e, n, !0);
+  t.strokeStyle=s.edge, t.lineWidth=M(1, 1.9, o), t.fillStyle=s.fur, t.fill(y), t.save(), t.globalAlpha*=o, t.fillStyle=Wt(t, s, -137, m.hind[1], !0), t.fill(y), t.restore(), t.stroke(y);
+  const T=Math.min(1, i/.5);
+  if(!s.tabby&&T<1&&(t.save(), xt(t, e, n, s, !0), t.restore()), t.fillStyle=s.fur, t.fill(a), t.save(), t.globalAlpha*=o, s.tabby&&t.clip(nt(e, n, !1, !1)), t.fillStyle=Wt(t, s, -148+n.bob, b.hind[1], !1), t.fill(a), t.restore(), s.tabby&&cn(t, a, e, n), t.stroke(l), t.save(), t.globalAlpha*=i, t.stroke(x), t.restore(), (s.point||s.tabby)&&i>0){
+    const w=new Path2D(a);
+    w.addPath(y), t.save(), t.clip(w), t.globalAlpha*=i;
+    for(const[P, S]of[[N.left, b.hind], [N.right, m.hind]]){
+      const k=P.toe;
+      jt(t, s, S[0]+(P.marking[0]-k[0]), S[1]+(P.marking[1]-k[1]))
+    }
+    t.restore()
+  }
+  return t.save(), s.tabby?dn(t, a, T):T<1&&(t.clip(a), t.globalAlpha*=T*T*(3-2*T)), xt(t, e, n, s, !0), t.restore(), xt(t, e, n, s, !1), a
+}
+function bs(t, e){
+  const n=ln(e), s=Dt[e.breed], o=e.heading<0?-1:1;
+  t.save(), t.translate(e.x, e.y), t.scale(o, 1), ps(t, e, s, n);
+  const i=n.landingArms?gs(t, e, n, s):xs(t, e, n, s), r=i&&{
+    path:i, transform:t.getTransform()
+  };
+  t.translate(o*n.headX, n.headY);
+  const a=(e.look<0?-1:1)*o;
+  t.scale(a, 1), t.rotate(n.nod), t.translate(-231, -126), nn(t, {
+    ...wt, headYaw:Math.abs(e.look), headPitch:e.pitch, gaze:{
+      x:Math.abs(e.look)*10, y:e.pitch*10
+    }
+    
+  }, s, e.tension, n.profile, r), t.restore()
+}
+function xs(t, e, n, s){
+  const o=nt(e, n, !0, !0), i=ht(e, n, !0);
+  Ae(t, nt(e, n, !1, !0), s, i.hind[1]), Ae(t, o, s, i.fore[1]);
+  const r=Be(e, n), a=e.stand*Math.abs(e.heading), l=Math.max(0, 1-a/.7);
+  if(s.tabby){
+    const h=Be(e, n, !0), u=ht(e, n), d=nt(e, n, !1, !1), c=nt(e, n, !0, !1), f=(p, g, x)=>{
+      const y=[g[0], M(g[1]-66, -118, l)];
+      t.fillStyle=re(t, y, g, x), t.fill(p);
+      const b=t.createLinearGradient(...y, ...g);
+      b.addColorStop(0, "transparent"), b.addColorStop(.65, s.edge), t.strokeStyle=b, t.lineWidth=1.7, t.stroke(p)
+    };
+    t.fillStyle=s.fur, t.fill(r), t.save(), t.clip(r), f(d, u.hind, !1), f(c, u.fore, !1), t.restore(), t.fillStyle=s.fur, t.fill(h), t.save(), t.clip(r), cn(t, h, e, n), t.restore(), t.strokeStyle=s.edge, t.lineWidth=M(1, 1.9, e.stand), t.stroke(r), l>0&&(t.save(), t.clip(r), dn(t, r, l), f(o, i.fore, !0), f(c, u.fore, !1), t.restore())
+  }else{
+    if(t.fillStyle=s.fur, t.fill(r), e.stand>0){
+      t.save(), t.clip(r);
+      const h=z(e, n, 8, 2)[0];
+      for(const u of[!1, !0]){
+        const d=z(e, n, u?10:5, 4);
+        t.fillStyle=Wt(t, s, M(-17, -148+n.bob, e.stand), d[1], !1), u?t.fillRect(h, -300, 320, 410):t.fillRect(-300, -300, h+300, 410)
+      }
+      t.restore()
+    }
+    t.strokeStyle=s.edge, t.lineWidth=M(1, 1.9, e.stand), t.stroke(r)
+  }
+  if(e.tension*e.stand>.03){
+    const h=z(e, n, 1, 4), u=e.tension*e.stand;
+    t.save(), t.translate(...h), t.scale(u, u);
+    const d=new Path2D;
+    d.moveTo(-14, 4), d.quadraticCurveTo(-8, 0, -3, 0), d.lineTo(-8, -3), d.quadraticCurveTo(0, -3, 5, 0), d.lineTo(1, -4), d.quadraticCurveTo(10, -2, 17, 4);
+    const c=new Path2D(d);
+    c.lineTo(16, 7), c.lineTo(-14, 7), t.fillStyle=s.fur, t.fill(c), t.strokeStyle=s.edge, t.lineWidth=1.4, t.stroke(d), t.restore()
+  }
+  if(!s.tabby&&l>0){
+    t.save(), t.globalAlpha*=l*l*(3-2*l);
+    for(const h of[!0, !1]){
+      h||t.clip(r);
+      const u=h?o:nt(e, n, !0, !1), d=ht(e, n, h).fore, c=t.createLinearGradient(0, -118, 0, d[1]);
+      c.addColorStop(.22, s.fur), c.addColorStop(.76, s.point?"#856a55":s.fur), c.addColorStop(1, s.point??s.fur), t.fillStyle=c, t.fill(u);
+      const f=t.createLinearGradient(0, -118, 0, d[1]);
+      f.addColorStop(.28, "transparent"), f.addColorStop(1, s.point||s.tabby?s.edge:"#eeece6"), t.strokeStyle=f, t.lineWidth=1.7, t.stroke(u)
+    }
+    t.restore()
+  }
+  return r
+}
+function ms(t, e){
+  const n=[];
+  for(const s of[t.resident, t.visitor]){
+    if(!s)continue;
+    if(s.stand===0){
+      const f=an(s, e);
+      n.push(...ie(kt(f), f.trunk, f.tail, f.tailTip, Yt(f)));
+      continue
+    }
+    const o=ln(s), i=s.heading<0?-1:1, r=(f, p, g, x)=>{
+      const y=Math.max(t.leftEdge, s.x+i*f-g), b=Math.min(t.rightEdge, s.x+i*f+g);
+      b>y&&n.push({
+        kind:"ellipse", x:y, y:s.y+p-x, width:b-y, height:2*x
+      })
+    };
+    r(i*o.headX, o.headY, 48, 44);
+    const a=Math.sign(s.look)*i;
+    for(const f of[-1, 1])r(i*o.headX+M(f*36, f<0?-34:6, o.profile)*a, o.headY-44, 12, 17);
+    const l=z(s, o, 1, 4), h=z(s, o, 2, 4), u=z(s, o, 8, 4);
+    r((h[0]+u[0]+26)/2, (l[1]+u[1])/2, Math.max(35, (u[0]+35-h[0])/2), (u[1]-l[1])/2+3);
+    const d=z(s, o, 12, 4);
+    r((u[0]+d[0])/2, (l[1]+d[1])/2+10, 32, 44);
+    for(const[f, p]of[[3, 5], [9, 10]]){
+      const g=z(s, o, f-1, 4, !1, !!o.landingArms&&p===10), x=z(s, o, p, 4);
+      r((g[0]+x[0])/2, (g[1]+x[1])/2, 15, Math.abs(x[1]-g[1])/2+5), r(x[0], x[1]-4, 13, 8)
+    }
+    for(const f of[!1, !0]){
+      const p=ht(s, o, !0), g=f?p.fore:p.hind;
+      r(g[0], g[1]-4, 12, 10)
+    }
+    const c=un(s, o);
+    for(const f of[0, 3])for(let p=1;
+    p<=4;
+    p++){
+      const g=p/4, x=1-g, y=b=>x**3*c[f][b]+3*x*x*g*c[f+1][b]+3*x*g*g*c[f+2][b]+g**3*c[f+3][b];
+      r(y(0), y(1), 10, 10)
+    }
+    
+  }
+  return n
+}
+function vs(t, e, n){
+  return{
+    x:t.x+(e.x-t.x)*n, y:t.y+(e.y-t.y)*n
+  }
+  
+}
+function Ms(t, e){
+  const n=Ve(t, e), s=t[e], o=t.keyboardReady*Math.max(0, Math.min(1, (O[e].y-s.y)/48)), i={
+    x:(n.x+s.x)/2+(e==="left"?-1:1)*(4+20*o), y:(n.y+s.y)/2+9+27*o
+  }, r=Math.min(1, t.mouseReach/.85)*Math.max(0, Math.min(1, (n.x-s.x-8)/42));
+  if(e==="right"||r===0)return{
+    start:n, control:i, paw:s, grip:0
+  };
+  const a=n.x-s.x, l=n.y-s.y, h=Math.hypot(a, l), u=.13*Math.sqrt(Math.max(0, 98**2-(h/2)**2)), d={
+    x:(n.x+s.x)/2+2*l/h*u, y:(n.y+s.y)/2-2*a/h*u
+  };
+  return{
+    start:n, control:vs(i, d, r), paw:s, grip:r
+  }
+  
+}
+class Ts{
+  canvas;
+  ctx;
+  constructor(e){
+    this.canvas=e;
+    const n=e.getContext("2d");
+    if(!n)throw new Error("Canvas 2D is not available on this system.");
+    this.ctx=n, this.resize()
+  }
+  resize(){
+    const e=Math.min(window.devicePixelRatio||1, 2.5);
+    this.canvas.width=Math.round(C.width*e), this.canvas.height=Math.round(C.height*e), this.canvas.style.width="100%", this.canvas.style.height="100%"
+  }
+  draw(e, n, s, o=null){
+    const i=this.ctx, r=this.canvas.width/C.width;
+    i.setTransform(r, 0, 0, r, 0, 0), i.clearRect(0, 0, C.width, C.height), i.save(), i.translate(C.anchorX, C.anchorY), i.scale(n.scale*ut, n.scale*ut), i.translate(-230, -405), i.lineJoin="round", i.lineCap="round";
+    const a=o?new Path2D:null;
+    if(o&&a){
+      a.rect(o.leftEdge, -480, o.rightEdge-o.leftEdge, 3*C.height), i.save(), i.clip(a);
+      for(const u of[o.resident, o.visitor])u&&this.shadow(u.x, u.y, 75, 6, .23);
+      i.restore()
+    }else this.shadow(229, 330, 75, 6, .23);
+    this.shadow(257, 382, 140, 7, .1), this.shadow(e.mouse.x-4, e.mouse.y+20, 19, 4.3, .2);
+    let l=o?null:e, h=Dt[n.breed];
+    if(o&&a){
+      const{
+        resident:u, visitor:d
+      }
+      =o;
+      i.save(), i.clip(a);
+      const c=u&&u.y>d.y?[d, u]:[u, d];
+      for(const f of c)f&&(f.stand>0?bs(i, f):(l=an(f, e), h=Dt[f.breed]));
+      i.restore()
+    }
+    l&&(ts(i, l, h), en(i, l, h)), Qn(i, e, n, s), Zn(i, e, s), l&&(this.drawArm(l, "left", h), this.drawArm(l, "right", h), nn(i, l, h)), !o&&n.showKeyBubbles&&!e.privacy&&!e.paused&&this.drawBubbles(e, s), !o&&e.sleeping&&this.drawSleep(n.reducedMotion?0:e.time), i.restore()
+  }
+  ellipse(e, n, s, o, i, r, a=0){
+    const l=this.ctx;
+    l.beginPath(), l.ellipse(e, n, s, o, a, 0, Math.PI*2), l.fillStyle=i, l.fill(), r&&(l.strokeStyle=r, l.lineWidth=2, l.stroke())
+  }
+  roundRect(e, n, s, o, i, r, a){
+    const l=this.ctx;
+    l.beginPath(), l.roundRect(e, n, s, o, i), l.fillStyle=r, l.fill(), a&&(l.strokeStyle=a, l.lineWidth=1.5, l.stroke())
+  }
+  shadow(e, n, s, o, i){
+    const r=this.ctx;
+    r.save(), r.translate(e, n), r.scale(s, o);
+    const a=r.createRadialGradient(0, 0, 0, 0, 0, 1);
+    a.addColorStop(0, `rgba(25,23,27,${i})`), a.addColorStop(1, "rgba(25,23,27,0)"), this.ellipse(0, 0, 1, 1, a), r.restore()
+  }
+  drawArm(e, n, s){
+    const{
+      start:o, control:i, paw:r, grip:a
+    }
+    =Ms(e, n);
+    ns(this.ctx, o, i, r, a, s, 0, n==="right")
+  }
+  drawBubbles(e, n){
+    const s=this.ctx;
+    e.bubbles.forEach(o=>{
+      const i=Math.max(0, (n-o.atMs)/1e3), r=Math.min(1, i*10)*Math.min(1, (Ne(o.code)/1e3-i)*3);
+      if(r<=0)return;
+      const a=qn(o.code);
+      s.save(), s.globalAlpha=r, s.font="600 14px -apple-system, sans-serif";
+      const l=Math.max(28, s.measureText(a).width+18), h=o.x+Math.sin(o.id*2.4)*i*9, u=o.y-i*65;
+      this.roundRect(h-l/2, u+3, l, 25, 8, "#595459"), this.roundRect(h-l/2, u, l, 25, 8, "#fffdf6", "#b0aaab"), s.fillStyle="#302d32", s.textAlign="center", s.textBaseline="middle", s.fillText(a, h, u+12), s.restore()
+    })
+  }
+  drawSleep(e){
+    const n=this.ctx;
+    n.save(), n.font="600 15px Georgia, serif", n.fillStyle="#6d9475", n.globalAlpha=.5+Math.sin(e*1.5)*.2, n.fillText("z", 283, 134+Math.sin(e)*3), n.font="600 10px Georgia, serif", n.fillText("z", 295, 118+Math.sin(e+1)*3), n.restore()
+  }
+  
+}
+const ws="/assets/meow-handover.wav", ze=(Tt.duelEnd-Tt.braceEnd)/1e3;
+class Ss{
+  context;
+  recording;
+  source;
+  cue=null;
+  revision=0;
+  sync(e, n){
+    const s=e!==null&&n<e+ze*1e3?e:null;
+    if(s===this.cue)return;
+    this.cue=s;
+    const o=++this.revision;
+    this.source&&(this.source.stop(), this.source.disconnect(), this.source=void 0), s!==null&&this.play(s, o).catch(i=>console.warn("Duel voice failed to play", i))
+  }
+  async play(e, n){
+    const s=this.context??=new AudioContext;
+    this.recording??=fetch(ws).then(h=>{
+      if(!h.ok)throw new Error("Could not load the meow recording");
+      return h.arrayBuffer()
+    }).then(h=>s.decodeAudioData(h)).catch(h=>{
+      throw this.recording=void 0, h
+    });
+    const[o]=await Promise.all([this.recording, s.state==="running"?void 0:s.resume()]);
+    if(n!==this.revision)return;
+    const i=(e-performance.now())/1e3, r=Math.max(0, -i), a=Math.min(ze, o.duration)-r;
+    if(a<=0)return;
+    const l=s.createBufferSource();
+    l.buffer=o, l.connect(s.destination), l.start(s.currentTime+Math.max(0, i), r, a), this.source=l
+  }
+  dispose(){
+    this.sync(null, performance.now()), this.context&&this.context.close()
+  }
+  
+}
+document.body.classList.toggle("preview", !F);
+document.documentElement.classList.toggle("tauri-shell", F);
+const fn=document.querySelector("#app");
+fn.style.setProperty("--stage-width", C.width+"px");
+fn.innerHTML=`
+  <div class="preview-heading"><span class="brand-mark">${Me}</span><div><h1>${vt}</h1><p>A tiny cat who keeps you company while you type.</p></div></div>
+  <div class="stage-shell">
+    <section class="pet-stage" aria-label="${vt} desktop companion">
+      <canvas id="pet" role="img" aria-label="Desktop cat"></canvas>
+      <div class="preview-tag"><span></span>Browser preview · This page only</div>
+      <div class="pet-controls">
+        <span class="status-pill" id="status" hidden><span class="status-dot"></span><span id="status-text"></span></span>
+        <button class="icon-button recover-trigger" id="recover-interaction" aria-label="Turn off passthrough and restore interaction" title="Turn off passthrough and restore interaction" hidden>${Me}<span>Restore</span></button>
+      </div>
+      <div class="toast" id="toast" role="status" hidden></div>
+    </section>
+  </div>
+  <section class="preview-footer" aria-label="Preview controls"><div class="demo-buttons"><button data-demo="typing">Try typing</button><button data-demo="hold">Hold keys</button><button data-demo="mouse">Move mouse</button><button data-demo="petting">Pet the cat</button><button id="preview-prefs">Settings</button></div><p>This is an appearance and interaction preview. Global input sync, transparent overlay and passthrough need the desktop app.</p></section>
+`;
+const X=t=>document.querySelector(t), Ct=X("#pet"), yn=new Ts(Ct);
+let R={
+  ...$e
+};
+const H=new Je(R), ft=new os, le=new An, pn=new Ss;
+let J=null, De=0, yt=null, rt, j, We, Ie="", Ht=performance.now(), St=Ht, Ye="", gn=[], Bt=null, Nt=!1, bn=[];
+const tt=t=>Math.round(t/3)*3;
+function xn(t){
+  const e=kt(t);
+  return[Math.round(t.mouse.x), Math.round(t.mouse.y), tt(t.tail), tt(t.tailTip), tt(e.x), tt(e.y), tt(t.trunk.x), tt(t.trunk.y), Math.round(t.headYaw*16), Math.round(t.headPitch*20), Math.round(oe(t)*45), tt(t.earLeft), tt(t.earRight), Math.round(t.breath)]
+}
+let mn=!1, vn=!1, ee="", pt=!0, qe=0;
+function ks(t){
+  const e=X("#toast");
+  e.textContent=t, e.hidden=!1, clearTimeout(We), We=setTimeout(()=>{
+    e.hidden=!0
+  }, 4500)
+}
+function $t(t){
+  console.error(t), ks(typeof t=="string"?t:"That action did not complete. Try again from the menu bar.")
+}
+function he(t){
+  J=ft.frame(t, R.scale), pn.sync(R.duelVoice?ft.duelStart:null, t)
+}
+function It(t){
+  le.configure(R, t), R={
+    ...t
+  }, H.configure(R);
+  const e=performance.now();
+  ft.select(R.breed, e, R.handoverAnimation&&pt&&(F||!document.hidden)&&!R.reducedMotion&&!R.paused), he(e), de(), rt?.setSettings(t), document.body.classList.toggle("is-private", R.privacyMode), document.body.classList.toggle("is-paused", R.paused), X("#recover-interaction").hidden=!R.clickThrough, Tn(), Et()
+}
+function de(){
+  const t=Dn[R.breed];
+  Ct.setAttribute("aria-label", J?`Switching cats, ${t} selected`:`${t} sits on the floor and reaches for the keyboard and mouse in front`)
+}
+async function Mn(t){
+  const e=++qe;
+  try{
+    const n=await Z.updateSettings(t);
+    e===qe&&It(n)
+  }
+  catch(n){
+    $t(n), It(R)
+  }
+  
+}
+function Tn(){
+  const t=yt?.permissions;
+  let e="The cat is here · Browser preview";
+  if(F){
+    if(e="", t&&!t.listenerRunning){
+      let n=`System Settings → Privacy & Security → Input Monitoring, enable ${vt}`;
+      t.supported?t.inputMonitoring&&(n=`If it stays disconnected, quit and reopen ${vt}`):n="Global input is not supported on this system.", e=`Input sync disconnected
+${n}`
+    }
+    
+  }else R.privacyMode?e=yt?.typingActive?"Secure input · Anonymous paw taps":"Secure input · Privacy mode":R.paused&&(e="Taking a break. The cat is too.");
+  e!==Ie&&(Ie=e, X("#status-text").textContent=e, X("#status").hidden=!e, Et()), X("#status").classList.toggle("needs-permission", F&&!!e), X("#status").classList.toggle("private-status", !F&&R.privacyMode)
+}
+async function Et(){
+  const t=[], e=X(".pet-stage").getBoundingClientRect();
+  if(R.clickThrough){
+    const n=X("#recover-interaction").getBoundingClientRect();
+    e.width>0&&e.height>0&&n.width>0&&t.push({
+      x:(n.left-e.left)*C.width/e.width, y:(n.top-e.top)*C.height/e.height, width:n.width*C.width/e.width, height:n.height*C.height/e.height, kind:"rect", recovery:!0
+    })
+  }
+  gn=t, await wn()
+}
+async function wn(t=xn(H.pose)){
+  bn=t;
+  const[e, n, s, o, i, r, a, l]=t, h=Yt(H.pose), u=J?ms(J, H.pose):void 0;
+  if(Bt=[...On(R.scale, {
+    x:e, y:n
+  }, s, o, {
+    x:i, y:r
+  }, {
+    x:a, y:l
+  }, h, u), ...gn], !Nt){
+    Nt=!0;
+    try{
+      for(;
+      Bt;){
+        const d=Bt;
+        Bt=null;
+        const c=JSON.stringify(d);
+        c!==Ye&&(await Z.hitRegions(d), Ye=c)
+      }
+      
+    }
+    catch(d){
+      $t(d)
+    }
+    finally{
+      Nt=!1
+    }
+    
+  }
+  
+}
+function Sn(){
+  j||(j=document.createElement("div"), j.className="preview-settings", document.body.append(j), rt=zn(j, ()=>{
+    j?.remove(), j=void 0, rt=void 0
+  }), rt.setSettings(R), yt&&rt.setStatus(yt), j.querySelector("#close-settings")?.focus())
+}
+function He(t){
+  le.receive(t, R, pt&&(F||!document.hidden)), yt=t, H.receive(t), Tn(), rt?.setStatus(t);
+  const e=performance.now();
+  F&&pt&&e-Ht>90&&Pn(e)
+}
+async function kn(){
+  if(!F)return;
+  const t=()=>window.innerWidth>=C.width-2&&window.innerHeight>=C.height-2;
+  if(!t()){
+    for(let e=0;
+    e<2&&!t();
+    e++)try{
+      ee=await Z.resetWindowBounds(Math.round(C.width*devicePixelRatio), Math.round(C.height*devicePixelRatio)), await new Promise(n=>setTimeout(n, 300))
+    }
+    catch(n){
+      console.warn("Window size calibration failed", n)
+    }
+    t()||(vn=!0, console.warn("Viewport and scene mismatch", window.innerWidth, window.innerHeight, window.devicePixelRatio))
+  }
+  
+}
+function Ps(){
+  const t=Ct.getContext("2d");
+  if(!t)return;
+  t.save(), t.setTransform(1, 0, 0, 1, 0, 0), t.fillStyle="#b3261e", t.font=`600 ${Math.round(13*devicePixelRatio)}px sans-serif`;
+  const e=`Viewport ${window.innerWidth}×${window.innerHeight} @${devicePixelRatio.toFixed(2)}x${ee?`·${
+    ee
+  }
+  `:""}`;
+  t.fillText(e, 8*devicePixelRatio, 18*devicePixelRatio), t.restore()
+}
+function Pn(t){
+  const e=H.update(Math.min((t-St)/1e3, .06), Date.now()), n=J!==null;
+  he(t), (n||J)&&(e.bubbles.length=0), n&&!J&&de(), yn.draw(e, R, Date.now(), J), St=t, Ht=t, vn&&Ps();
+  const s=xn(e);
+  (J?t-De>=33:n||s.some((o, i)=>o!==bn[i]))&&(De=t, wn(s))
+}
+function ne(t){
+  if(mn)return;
+  if(!F&&document.hidden||!pt){
+    St=t, requestAnimationFrame(ne);
+    return
+  }
+  const n=(H.pose.active||ft.playing)&&!R.paused?1e3/60:1e3/24;
+  t-Ht>=n-1&&Pn(t), requestAnimationFrame(ne)
+}
+X("#recover-interaction").addEventListener("click", ()=>{
+  Mn({
+    clickThrough:!1
+  })
+});
+X(".pet-stage").addEventListener("contextmenu", t=>{
+  t.preventDefault(), F&&Z.openMenu?.({
+    x:t.clientX, y:t.clientY
+  }).catch($t)
+});
+let st=null;
+Ct.addEventListener("pointerdown", t=>{
+  t.button===0&&!t.ctrlKey&&F&&(st={
+    x:t.clientX, y:t.clientY
+  })
+});
+Ct.addEventListener("pointermove", t=>{
+  st&&Math.hypot(t.clientX-st.x, t.clientY-st.y)>5&&(st=null, Z.drag().catch($t))
+});
+window.addEventListener("pointerup", ()=>{
+  st=null
+});
+window.addEventListener("blur", ()=>{
+  st=null, H.resetInput()
+});
+function Cn(){
+  if(!ft.playing)return;
+  const t=performance.now();
+  ft.select(R.breed, t, !1), he(t), de(), Et()
+}
+document.addEventListener("visibilitychange", ()=>{
+  H.resetInput(), St=performance.now(), !F&&document.hidden&&Cn()
+});
+window.addEventListener("resize", ()=>{
+  yn.resize(), Et(), kn()
+});
+for(const t of document.querySelectorAll("[data-demo]"))t.addEventListener("click", ()=>{
+  Z.demo(t.dataset.demo), t.classList.add("playing"), setTimeout(()=>t.classList.remove("playing"), 1400)
+});
+F||X("#preview-prefs").addEventListener("click", Sn);
+async function Cs(){
+  try{
+    let t=!1;
+    const e=await Z.start(He, s=>{
+      t=!0, It(s)
+    }, s=>{
+      s==="hide"?(pt=!1, H.resetInput(), Cn()):s==="show"&&(pt=!0, H.resetInput(), St=performance.now())
+    });
+    t||It(e.settings), He(e.input), await Et(), kn();
+    const n=new URLSearchParams(location.search).get("demo");
+    !F&&n&&setTimeout(()=>Z.demo(n), 600), !F&&new URLSearchParams(location.search).has("settings")&&setTimeout(()=>Sn(), 700), Object.assign(window, {
+      __mosslingDebug:{
+        demo:s=>Z.demo(s), openSettings:Sn, setSettings:s=>Mn(s), snapshot:()=>({
+          settings:R, input:yt, pose:{
+            ...H.pose, pressed:[...H.pose.pressed], buttons:[...H.pose.buttons], flashes:[...H.pose.flashes]
+          }
+          
+        })
+      }
+      
+    })
+  }
+  catch(t){
+    $t(t), X("#status-text").textContent=`Connection incomplete
+Quit and reopen ${vt}`, X("#status").hidden=!1
+  }
+  requestAnimationFrame(ne)
+}
+window.addEventListener("beforeunload", ()=>{
+  mn=!0, le.dispose(), pn.dispose(), Z.dispose()
+});
+Cs();
+

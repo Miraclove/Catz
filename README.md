@@ -1,2 +1,127 @@
 # Catz
-The cat on your desktop
+
+Catz is a desktop pet: a tiny cat that sits at a keyboard, watches your pointer, reacts to real key presses and performs a full handover when you switch breeds.
+
+The product UI is English-first. Other languages can be added once the English build is finished.
+
+![Catz browser preview](docs/preview.png)
+
+## Status
+
+- Browser preview: complete, zero-dependency static server.
+- Tauri 2 desktop shell: transparent always-on-top pet window, global input, hit-region passthrough, tray, settings window, persistence and single instance.
+- Windows: NSIS installer built locally with the portable LLVM-MinGW toolchain.
+- macOS: unsigned Universal `.app` / `.dmg` built by GitHub Actions on a macOS runner.
+- No code signing yet. Windows SmartScreen and macOS Gatekeeper will warn on first launch.
+
+## Run the browser preview
+
+Requires Node.js 20 or newer. The preview itself has no runtime dependencies.
+
+```bash
+npm install
+npm run dev
+```
+
+Open <http://127.0.0.1:5173>. The preview only reacts to keyboard and mouse input on that page, which is enough to inspect the art, poses and handover animation.
+
+Preview shortcuts:
+
+- `?demo=typing`, `?demo=hold`, `?demo=mouse`, `?demo=petting`
+- `?settings=1` opens the settings panel immediately.
+
+## Build the desktop app
+
+### Windows
+
+Prerequisites:
+
+- Rustup with the `x86_64-pc-windows-gnu` target
+- Portable LLVM-MinGW (the script finds the WinGet package automatically, or set `LLVM_MINGW` to its `bin` directory)
+- Node.js
+
+```powershell
+npm install
+powershell -ExecutionPolicy Bypass -File scripts/build-windows.ps1
+```
+
+The NSIS installer is written to:
+
+```text
+src-tauri/target/x86_64-pc-windows-gnu/release/bundle/nsis/
+```
+
+### macOS
+
+Tauri macOS bundles must be built on macOS. The repository includes a GitHub Actions workflow that builds an unsigned Universal `.dmg` on a macOS runner and uploads it as an artifact and release asset. Alternatively, on a Mac:
+
+```bash
+npm install
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+npm run tauri build -- --target universal-apple-darwin
+```
+
+The app bundle and `.dmg` are written to `src-tauri/target/universal-apple-darwin/release/bundle/`.
+
+The macOS build is unsigned/ad-hoc signed. On first launch, use **Control-click → Open** or allow the app under **System Settings → Privacy & Security**. Input monitoring still has to be enabled explicitly.
+
+## Using the desktop app
+
+- The cat window is transparent, always on top and has no taskbar entry.
+- Move the pointer over the cat, keyboard or mouse: only those hit regions accept input. Everywhere else the window is click-through.
+- Left-drag the cat to move the window. The position is persisted.
+- Right-click the cat to open the context menu.
+- The tray menu contains Show/Hide, Settings, Pause/Resume, Privacy mode and Quit.
+- Settings opens a separate always-on-top window. Changes apply immediately and are stored in `settings.json` under the app data directory.
+- On macOS, enable **Input Monitoring** for Catz and restart the app. Windows needs no permission.
+- In privacy mode, key names and positions are hidden and all input sounds are muted. On Windows the pet window is also excluded from screen capture.
+
+## Architecture
+
+```text
+src/                     Canvas art, poses, handover timeline, sound engine, settings UI
+  pet-stage.js           Main pet window entry (Tauri + browser preview)
+  settings-panel.js      Shared settings UI and Tauri/browser bridge
+  settings-main.js       Settings window entry
+  styles.css             Preview, pet window and settings window styling
+src-tauri/               Rust/Tauri backend
+  src/main.rs            Builder, single instance, menu/window events
+  src/desktop.rs         Main + settings windows, tray, context menu, positioning
+  src/runtime.rs         Settings, input frames, hit testing, persistence
+  src/input.rs           Global input bridge and key-code mapping
+  src/platform.rs        Cursor, macOS permission and Windows capture-exclusion FFI
+  src/settings.rs        Versioned settings store with atomic writes
+  vendor/                Minimal local patches for rdev and embed-resource
+assets/                  App icons, tray icons and sound recordings
+scripts/                 Dev server, frontend build, icon and Windows build scripts
+```
+
+The frontend is plain ES modules and is copied into `dist/` by `scripts/build-frontend.mjs`. There is no bundler step.
+
+### Input pipeline
+
+1. `rdev` installs a low-level keyboard/mouse hook.
+2. Raw events are converted to W3C-style codes and sent through a channel.
+3. `Runtime` keeps a 33 ms frame loop with held keys, held buttons, recent pulses and scene-space cursor coordinates.
+4. Frames are emitted to the pet window as `pet-input` events.
+5. The frontend solves the pose, draws the cat and reports hit regions back with `set_hit_regions`.
+6. The backend toggles `ignore_cursor_events` based on the current cursor position and those regions.
+
+## Implementation notes
+
+- The Canvas is fixed at the original 564 × 480 scene in the desktop shell. WebView2 can report an 800 × 600 viewport for a smaller transparent window, so the stage is deliberately not sized with `100vw`/`100vh`.
+- `rdev` 0.5.3's Windows listener returned after a single message. The vendored copy loops the message pump and passes a null hook handle to `CallNextHookEx`.
+- `embed-resource` is vendored for the GNU toolchain and uses `llvm-rc` instead of `windres`.
+- The settings window is pre-created hidden so opening it is instant and does not deadlock a synchronous Tauri command. A short grace period ignores the ghost click that Windows can send when a window appears under the pointer.
+
+## Known limitations
+
+- Builds are unsigned. Windows SmartScreen and macOS Gatekeeper will warn.
+- There is no updater, autostart setting, localization system or Intel-specific macOS build (the CI build is Universal).
+- Global input on macOS requires Input Monitoring and an app restart after granting it.
+- The browser preview cannot read global input; it intentionally only sees events on its own page.
+- The settings window is sized for an 800 × 600 WebView viewport to match the WebView2 behavior on the transparent-window build.
+
+## License
+
+MIT. The Catz artwork, icons and sound recordings are part of this product.
