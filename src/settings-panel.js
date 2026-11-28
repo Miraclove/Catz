@@ -110,13 +110,15 @@ const B={
   crisp:"Crisp Click", g502:"Logitech G502"
 }, X={
   keyboardSound:!1, mouseSound:!1, keyboardTone:"mx-clear", mouseTone:"crisp", keyboardVolume:50, mouseVolume:50, breed:"black", handoverAnimation:!0, duelVoice:!0, scale:1, showKeyLabels:!1, showKeyBubbles:!0, privacyMode:!1, paused:!1, clickThrough:!1, alwaysOnTop:!0, reducedMotion:!1
-}, J="0.1.0", U="catz.preview.breed", j=["handoverAnimation", "duelVoice", "keyboardSound", "mouseSound"], f="__TAURI_INTERNALS__"in window, L=f&&navigator.platform.startsWith("Win");
+}, J="0.2.0", U="catz.preview.breed", j=["handoverAnimation", "duelVoice", "keyboardSound", "mouseSound"], f="__TAURI_INTERNALS__"in window, L=f&&navigator.platform.startsWith("Win");
 class oe{
   cleanups=[];
-  async start(t, e, o){
-    return this.cleanups.push(await E("pet-input", i=>t(i.payload), {
+  async start(t, e, o, i){
+    return this.cleanups.push(await E("pet-input", s=>t(s.payload), {
       target:"main"
-    })), this.cleanups.push(await E("pet-settings", i=>e(i.payload))), this.cleanups.push(await E("pet-action", i=>o(i.payload))), b("get_state")
+    })), this.cleanups.push(await E("pet-settings", s=>e(s.payload))), this.cleanups.push(await E("pet-action", s=>o(s.payload))), this.cleanups.push(await E("pet-notification", s=>i?.(s.payload), {
+      target:"main"
+    })), b("get_state")
   }
   updateSettings(t){
     return b("update_settings", {
@@ -545,7 +547,15 @@ function he(s){
   function M(n){
     o={
       ...n
-    }, g.value=o.breed;
+    };
+    const names={
+      ...Y
+    };
+    for(const c of n.customCats||[])names[c.id]=c.name;
+    g.replaceChildren(...Object.entries(names).map(([c,r])=>{
+      const p=document.createElement("option");
+      return p.value=c, p.textContent=r, p
+    })), g.value=o.breed;
     for(const r of I){
       e(`#${r}-tone`).value=o[`${r}Tone`];
       const p=o[`${r}Volume`];

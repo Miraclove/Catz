@@ -4,7 +4,7 @@ Catz is a desktop pet: a tiny cat that sits at a keyboard, watches your pointer,
 
 The product UI is English-first. Other languages can be added once the English build is finished.
 
-The next release is planned around a plugin host and an AI Cat Studio; see [docs/ROADMAP.md](docs/ROADMAP.md).
+0.2.0 adds a plugin host, AI Cat Studio and MCP notifications. See [docs/ROADMAP.md](docs/ROADMAP.md), [docs/PLUGINS.md](docs/PLUGINS.md) and [docs/AGENTS.md](docs/AGENTS.md).
 
 ![Catz browser preview](docs/preview.png)
 
@@ -14,8 +14,17 @@ The next release is planned around a plugin host and an AI Cat Studio; see [docs
 - Tauri 2 desktop shell: transparent always-on-top pet window, global input, hit-region passthrough, tray, settings window, persistence and single instance.
 - Windows: NSIS installer built locally with the portable LLVM-MinGW toolchain.
 - macOS: unsigned Universal `.app` / `.dmg` built by GitHub Actions on a macOS runner.
-- Installers: [Catz 0.1.0 release](https://github.com/Miraclove/Catz/releases/tag/v0.1.0).
+- Installers: [Catz 0.2.0 release](https://github.com/Miraclove/Catz/releases/tag/v0.2.0).
 - No code signing yet. Windows SmartScreen and macOS Gatekeeper will warn on first launch.
+
+## What's new in 0.2.0
+
+- **AI Cat Studio** — upload one cat photo, configure any OpenAI-compatible vision endpoint, preview the generated palette cat and add it to the handover roster. The API key is stored in the OS keychain. A local palette fallback works without a network or key.
+- **MCP** — Catz is a local stdio MCP server with `catz_notify`, `catz_react` and `catz_status`; `catz --notify "..."` works as a hook command. Catz can also connect to another agent's stdio MCP server, inspect its tools and watch one tool for changes.
+- **Plugins** — a local plugin host with a manifest, effect-scoped lifecycle, `pet:frame` events, notifications, palette breeds and scoped storage. A Paw Counter example installs from Settings.
+- **Notification cards** — task results appear above the cat, with source, status and dismiss controls.
+
+![AI Cat Studio](docs/settings.png)
 
 ## Run the browser preview
 

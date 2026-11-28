@@ -3,6 +3,7 @@ import {
   d as listen,
   i as invoke
 } from "./settings-panel.js";
+import { installStudio } from "./studio.js";
 
 const app = document.querySelector("#app");
 let openedAt = performance.now();
@@ -28,6 +29,7 @@ try {
 
   await listen("pet-settings", (event) => panel.setSettings(event.payload));
   await listen("panel-status", (event) => panel.setStatus(event.payload));
+  installStudio({ root: app, invoke });
 
   app.focus();
   app.querySelector("#settings")?.focus();

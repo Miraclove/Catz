@@ -1,9 +1,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod ai;
 mod commands;
 mod desktop;
 mod input;
+mod mcp;
+mod notify;
 mod platform;
+mod plugins;
 mod runtime;
 mod settings;
 
@@ -15,6 +19,16 @@ use tauri::{Manager, RunEvent};
 use runtime::Runtime;
 
 fn main() {
+    let arguments: Vec<String> = std::env::args().collect();
+    if arguments.iter().any(|argument| argument == "--mcp") {
+        mcp::run_stdio();
+        return;
+    }
+    if let Some(index) = arguments.iter().position(|argument| argument == "--notify") {
+        mcp::run_notify(&arguments[index + 1..]);
+        return;
+    }
+
     std::panic::set_hook(Box::new(|info| {
         let backtrace = std::backtrace::Backtrace::force_capture();
         let text = format!("{info}\n{backtrace}\n");
@@ -48,6 +62,16 @@ fn main() {
             commands::open_settings,
             commands::close_settings,
             commands::open_pet_menu,
+            commands::get_mcp_config,
+            commands::save_ai_key,
+            commands::clear_ai_key,
+            commands::ai_status,
+            commands::ai_generate_cat,
+            commands::mcp_test_server,
+            commands::list_plugins,
+            commands::plugin_source,
+            commands::install_example_plugin,
+            commands::open_plugins_dir,
         ])
         .on_menu_event(|app, event| {
             desktop::handle_menu_event(app, event.id().as_ref());
@@ -60,6 +84,9 @@ fn main() {
                 Box::new(io::Error::new(io::ErrorKind::Other, error)) as Box<dyn Error>
             })?;
             desktop::setup(app, runtime)?;
+            if let Err(error) = notify::start(app.handle().clone()) {
+                eprintln!("failed to start local notification API: {error}");
+            }
             Ok(())
         })
         .build(tauri::generate_context!())

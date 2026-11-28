@@ -2,6 +2,7 @@ import{
   S as C, D as $e, I as F, l as Me, p as vt, b as Z, a as An, m as zn, B as Dn
 }
 from "./settings-panel.js";
+import { CatzPluginHost } from "./plugin-host.js";
 const D={
   x:118, y:331, width:276, height:72
 }, Vt=8, se=11.8, zt=D.x+D.width/2, Xe=D.y+D.height, it=520, Ge=.68, Fe=340;
@@ -1275,6 +1276,7 @@ fn.innerHTML=`
   <div class="stage-shell">
     <section class="pet-stage" aria-label="${vt} desktop companion">
       <canvas id="pet" role="img" aria-label="Desktop cat"></canvas>
+      <div class="notification-stack" id="pet-notifications" aria-live="polite"></div>
       <div class="preview-tag"><span></span>Browser preview · This page only</div>
       <div class="pet-controls">
         <span class="status-pill" id="status" hidden><span class="status-dot"></span><span id="status-text"></span></span>
@@ -1289,6 +1291,30 @@ const X=t=>document.querySelector(t), Ct=X("#pet"), yn=new Ts(Ct);
 let R={
   ...$e
 };
+function registerPluginBreed(e){
+  if(!e?.id)return;
+  Dt[e.id]={
+    fur:e.fur||"#19171b", edge:e.edge||"#333036", iris:e.iris||"#e5f672", whisker:e.whisker||"#b4aead", ...(e.point?{
+      point:e.point
+    }:{})
+    , ...(e.tabby?{
+      tabby:!0
+    }:{})
+  }, Dn[e.id]=e.name||"Plugin cat", R.customCats=[...(R.customCats||[]),e]
+}
+function selectPluginBreed(e){
+  if(Dt[e])R={
+    ...R, breed:e
+  }, It(R)
+}
+const pluginHost=new CatzPluginHost({
+  invoke:F?window.__TAURI_INTERNALS__.invoke.bind(window.__TAURI_INTERNALS__):null,
+  notify:showPetNotification,
+  registerBreed:registerPluginBreed,
+  selectBreed:selectPluginBreed,
+  getSettings:()=>R
+});
+window.__catzPluginHost=pluginHost;
 const H=new Je(R), ft=new os, le=new An, pn=new Ss;
 let J=null, De=0, yt=null, rt, j, We, Ie="", Ht=performance.now(), St=Ht, Ye="", gn=[], Bt=null, Nt=!1, bn=[];
 const tt=t=>Math.round(t/3)*3;
@@ -1297,6 +1323,32 @@ function xn(t){
   return[Math.round(t.mouse.x), Math.round(t.mouse.y), tt(t.tail), tt(t.tailTip), tt(e.x), tt(e.y), tt(t.trunk.x), tt(t.trunk.y), Math.round(t.headYaw*16), Math.round(t.headPitch*20), Math.round(oe(t)*45), tt(t.earLeft), tt(t.earRight), Math.round(t.breath)]
 }
 let mn=!1, vn=!1, ee="", pt=!0, qe=0;
+function showPetNotification(n){
+  const stack=X("#pet-notifications");
+  if(!stack)return;
+  const card=document.createElement("article");
+  card.className="pet-notification";
+  const head=document.createElement("div");
+  head.className="pet-notification-head";
+  const source=document.createElement("span");
+  source.className="pet-notification-source";
+  source.textContent=n?.source||"Agent";
+  const close=document.createElement("button");
+  close.type="button";
+  close.className="pet-notification-close";
+  close.setAttribute("aria-label","Dismiss notification");
+  close.textContent="×";
+  close.addEventListener("click",()=>card.remove());
+  head.append(source,close);
+  const message=document.createElement("p");
+  message.textContent=n?.message||"Task finished";
+  const status=document.createElement("span");
+  status.className="pet-notification-status";
+  status.dataset.status=n?.status||"done";
+  status.textContent=(n?.status||"done").toUpperCase();
+  card.append(head,message,status);
+  stack.append(card), pluginHost.emit("notification", n), setTimeout(()=>card.remove(),9000)
+}
 function ks(t){
   const e=X("#toast");
   e.textContent=t, e.hidden=!1, clearTimeout(We), We=setTimeout(()=>{
@@ -1307,14 +1359,29 @@ function $t(t){
   console.error(t), ks(typeof t=="string"?t:"That action did not complete. Try again from the menu bar.")
 }
 function he(t){
-  J=ft.frame(t, R.scale), pn.sync(R.duelVoice?ft.duelStart:null, t)
+  J=ft.frame(t, R.scale), pn.sync(R.duelVoice?ft.duelStart:null, t), pluginHost.emit("pet:frame", {
+    input:t, settings:R
+  })
 }
 function It(t){
-  le.configure(R, t), R={
+  zc(t), le.configure(R, t), R={
     ...t
   }, H.configure(R);
   const e=performance.now();
-  ft.select(R.breed, e, R.handoverAnimation&&pt&&(F||!document.hidden)&&!R.reducedMotion&&!R.paused), he(e), de(), rt?.setSettings(t), document.body.classList.toggle("is-private", R.privacyMode), document.body.classList.toggle("is-paused", R.paused), X("#recover-interaction").hidden=!R.clickThrough, Tn(), Et()
+  ft.select(R.breed, e, R.handoverAnimation&&pt&&(F||!document.hidden)&&!R.reducedMotion&&!R.paused), he(e), de(), rt?.setSettings(t), document.body.classList.toggle("is-private", R.privacyMode), document.body.classList.toggle("is-paused", R.paused), X("#recover-interaction").hidden=!R.clickThrough, Tn(), Et(), pluginHost.sync(R)
+}
+function zc(t){
+  for(const e of t.customCats||[]){
+    if(!e?.id)continue;
+    Dt[e.id]={
+      fur:e.fur, edge:e.edge, iris:e.iris, whisker:e.whisker, ...(e.point?{
+        point:e.point
+      }:{})
+      , ...(e.tabby?{
+        tabby:!0
+      }:{})
+    }, Dn[e.id]=e.name||"Custom cat"
+  }
 }
 function de(){
   const t=Dn[R.breed];
@@ -1483,8 +1550,8 @@ async function Cs(){
       t=!0, It(s)
     }, s=>{
       s==="hide"?(pt=!1, H.resetInput(), Cn()):s==="show"&&(pt=!0, H.resetInput(), St=performance.now())
-    });
-    t||It(e.settings), He(e.input), await Et(), kn();
+    }, showPetNotification);
+    t||It(e.settings), He(e.input), pluginHost.emit("app:ready", R), await Et(), kn();
     const n=new URLSearchParams(location.search).get("demo");
     !F&&n&&setTimeout(()=>Z.demo(n), 600), !F&&new URLSearchParams(location.search).has("settings")&&setTimeout(()=>Sn(), 700), Object.assign(window, {
       __mosslingDebug:{
@@ -1508,4 +1575,3 @@ window.addEventListener("beforeunload", ()=>{
   mn=!0, le.dispose(), pn.dispose(), Z.dispose()
 });
 Cs();
-

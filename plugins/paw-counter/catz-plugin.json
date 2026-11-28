@@ -1,0 +1,8 @@
+{
+  "id": "paw-counter",
+  "name": "Paw Counter",
+  "version": "0.1.0",
+  "description": "Counts key presses and celebrates every 20 paws on the keyboard.",
+  "entry": "index.js",
+  "permissions": ["input:read", "ui:notify"]
+}

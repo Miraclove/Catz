@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -8,6 +9,68 @@ use serde_json::Value;
 
 pub const DEFAULT_KEYBOARD_TONE: &str = "mx-clear";
 pub const DEFAULT_MOUSE_TONE: &str = "crisp";
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct CustomCat {
+    pub id: String,
+    pub name: String,
+    pub fur: String,
+    pub edge: String,
+    pub iris: String,
+    pub whisker: String,
+    pub point: Option<String>,
+    pub tabby: bool,
+    pub source: String,
+    pub confidence: Option<f64>,
+}
+
+impl Default for CustomCat {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            name: "New cat".into(),
+            fur: "#19171b".into(),
+            edge: "#333036".into(),
+            iris: "#e5f672".into(),
+            whisker: "#b4aead".into(),
+            point: None,
+            tabby: false,
+            source: "local".into(),
+            confidence: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct McpServerConfig {
+    pub id: String,
+    pub name: String,
+    pub command: String,
+    pub args: Vec<String>,
+    pub env: HashMap<String, String>,
+    pub enabled: bool,
+    pub watch_tool: Option<String>,
+    pub watch_args: Value,
+    pub poll_interval_secs: u64,
+}
+
+impl Default for McpServerConfig {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            name: "MCP server".into(),
+            command: String::new(),
+            args: Vec::new(),
+            env: HashMap::new(),
+            enabled: false,
+            watch_tool: None,
+            watch_args: Value::Object(Default::default()),
+            poll_interval_secs: 20,
+        }
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -29,6 +92,11 @@ pub struct Settings {
     pub click_through: bool,
     pub always_on_top: bool,
     pub reduced_motion: bool,
+    pub custom_cats: Vec<CustomCat>,
+    pub ai_base_url: String,
+    pub ai_model: String,
+    pub mcp_servers: Vec<McpServerConfig>,
+    pub enabled_plugins: Vec<String>,
 }
 
 impl Default for Settings {
@@ -51,13 +119,42 @@ impl Default for Settings {
             click_through: false,
             always_on_top: true,
             reduced_motion: false,
+            custom_cats: Vec::new(),
+            ai_base_url: "https://api.openai.com/v1".into(),
+            ai_model: "gpt-4o-mini".into(),
+            mcp_servers: Vec::new(),
+            enabled_plugins: Vec::new(),
         }
     }
 }
 
 impl Settings {
     pub fn sanitize(&mut self) {
-        if !matches!(self.breed.as_str(), "black" | "huangzongzi" | "siamese") {
+        self.custom_cats.retain(|cat| {
+            !cat.id.is_empty()
+                && !matches!(cat.id.as_str(), "black" | "huangzongzi" | "siamese")
+                && cat.id.starts_with("custom-")
+        });
+        for cat in &mut self.custom_cats {
+            cat.name = cat.name.trim().to_string();
+            if cat.name.is_empty() {
+                cat.name = "Custom cat".into();
+            }
+            if cat.name.len() > 40 {
+                cat.name.truncate(40);
+            }
+            cat.fur = clean_color(&cat.fur, "#19171b");
+            cat.edge = clean_color(&cat.edge, "#333036");
+            cat.iris = clean_color(&cat.iris, "#e5f672");
+            cat.whisker = clean_color(&cat.whisker, "#b4aead");
+            cat.point = cat.point.as_ref().map(|color| clean_color(color, "#3d2c22"));
+            cat.source = if cat.source == "ai" { "ai" } else { "local" }.into();
+        }
+        self.custom_cats.dedup_by(|a, b| a.id == b.id);
+
+        if !matches!(self.breed.as_str(), "black" | "huangzongzi" | "siamese")
+            && !self.custom_cats.iter().any(|cat| cat.id == self.breed)
+        {
             self.breed = "black".into();
         }
         if !matches!(self.keyboard_tone.as_str(), "mx-clear" | "mx-blue") {
@@ -72,6 +169,32 @@ impl Settings {
         if !self.scale.is_finite() {
             self.scale = 1.0;
         }
+        if self.ai_base_url.trim().is_empty() {
+            self.ai_base_url = "https://api.openai.com/v1".into();
+        }
+        if self.ai_model.trim().is_empty() {
+            self.ai_model = "gpt-4o-mini".into();
+        }
+        self.mcp_servers.retain(|server| !server.command.trim().is_empty());
+        for server in &mut self.mcp_servers {
+            if server.id.is_empty() {
+                server.id = format!("mcp-{}", now_id());
+            }
+            if server.name.trim().is_empty() {
+                server.name = "MCP server".into();
+            }
+            server.poll_interval_secs = server.poll_interval_secs.clamp(5, 3600);
+        }
+        self.mcp_servers.dedup_by(|a, b| a.id == b.id);
+
+        self.enabled_plugins.retain(|id| {
+            !id.is_empty()
+                && id
+                    .chars()
+                    .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_' || ch == '.')
+        });
+        self.enabled_plugins.sort();
+        self.enabled_plugins.dedup();
     }
 
     pub fn merged_with(&self, patch: &Value) -> Result<Self, String> {
@@ -175,4 +298,25 @@ pub fn save(
     AtomicFile::new(path, AllowOverwrite)
         .write(|file| file.write_all(&bytes))
         .map_err(|e| e.to_string())
+}
+
+fn clean_color(value: &str, fallback: &str) -> String {
+    let value = value.trim();
+    if value.len() == 7
+        && value.starts_with('#')
+        && value[1..].chars().all(|c| c.is_ascii_hexdigit())
+    {
+        value.to_ascii_lowercase()
+    } else {
+        fallback.into()
+    }
+}
+
+pub fn now_id() -> u64 {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    let timestamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|value| value.as_millis() as u64)
+        .unwrap_or(0);
+    timestamp ^ ((rand::random::<u32>() as u64) << 20)
 }

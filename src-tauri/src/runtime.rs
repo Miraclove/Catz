@@ -84,6 +84,7 @@ struct Inner {
     dragging: AtomicBool,
     seq: AtomicU64,
     last_save: Mutex<Instant>,
+    mcp_stops: Mutex<Vec<Arc<AtomicBool>>>,
 }
 
 #[derive(Clone)]
@@ -130,6 +131,7 @@ impl Runtime {
                 dragging: AtomicBool::new(false),
                 seq: AtomicU64::new(0),
                 last_save: Mutex::new(Instant::now() - Duration::from_secs(5)),
+                mcp_stops: Mutex::new(Vec::new()),
             }),
         })
     }
@@ -219,6 +221,7 @@ impl Runtime {
     pub fn start(&self) {
         self.start_input();
         self.start_ticker();
+        self.restart_mcp_watchers();
     }
 
     fn start_input(&self) {
@@ -389,6 +392,7 @@ impl Runtime {
         }
         self.apply_window_settings(&next);
         self.save_now();
+        self.restart_mcp_watchers();
         self.emit_settings();
         self.emit_status();
         self.emit_frame();
@@ -580,5 +584,73 @@ impl Runtime {
             .last_save
             .lock()
             .unwrap_or_else(|e| e.into_inner()) = Instant::now();
+    }
+
+    fn restart_mcp_watchers(&self) {
+        {
+            let mut stops = self
+                .inner
+                .mcp_stops
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            for stop in stops.drain(..) {
+                stop.store(true, Ordering::Relaxed);
+            }
+        }
+
+        let servers = self
+            .settings()
+            .mcp_servers
+            .into_iter()
+            .filter(|server| server.enabled && server.watch_tool.is_some())
+            .collect::<Vec<_>>();
+        for server in servers {
+            let stop = Arc::new(AtomicBool::new(false));
+            let stop_for_thread = stop.clone();
+            self.inner
+                .mcp_stops
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .push(stop);
+            let app = self.inner.app.clone();
+            std::thread::Builder::new()
+                .name(format!("catz-mcp-watch-{}", server.id))
+                .spawn(move || {
+                    let mut last: Option<String> = None;
+                    loop {
+                        if stop_for_thread.load(Ordering::Relaxed) {
+                            break;
+                        }
+                        match crate::mcp::call_watch_tool(&server) {
+                            Ok(value) => {
+                                if last.as_ref().is_some_and(|previous| previous != &value) {
+                                    let tool = server.watch_tool.as_deref().unwrap_or("tool");
+                                    let _ = app.emit_to(
+                                        "main",
+                                        "pet-notification",
+                                        json!({
+                                            "source": server.name,
+                                            "message": format!("{tool} changed"),
+                                            "status": "attention",
+                                            "taskId": server.id,
+                                            "at": crate::input::now_ms(),
+                                        }),
+                                    );
+                                }
+                                last = Some(value);
+                            }
+                            Err(error) => eprintln!("MCP watcher {}: {error}", server.name),
+                        }
+                        let interval = server.poll_interval_secs.max(5);
+                        for _ in 0..interval * 10 {
+                            if stop_for_thread.load(Ordering::Relaxed) {
+                                return;
+                            }
+                            std::thread::sleep(Duration::from_millis(100));
+                        }
+                    }
+                })
+                .ok();
+        }
     }
 }

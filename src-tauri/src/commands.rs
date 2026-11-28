@@ -1,8 +1,13 @@
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager, State};
 
+use crate::ai;
 use crate::desktop;
+use crate::mcp;
+use crate::notify;
+use crate::plugins;
 use crate::runtime::{HitRegion, Runtime};
+use crate::settings::CustomCat;
 
 #[tauri::command]
 pub fn get_state(runtime: State<'_, Runtime>) -> Value {
@@ -99,5 +104,77 @@ pub async fn open_pet_menu(
     y: Option<f64>,
 ) -> Result<(), String> {
     desktop::open_pet_menu(&app, x, y)
+}
+
+#[tauri::command]
+pub fn get_mcp_config() -> Value {
+    let command = std::env::current_exe()
+        .map(|path| path.display().to_string())
+        .unwrap_or_else(|_| "Catz".into());
+    json!({
+        "command": command,
+        "args": ["--mcp"],
+        "runtimeFile": notify::runtime_path().display().to_string(),
+        "tools": ["catz_notify", "catz_react", "catz_status"],
+    })
+}
+
+#[tauri::command]
+pub fn save_ai_key(key: String) -> Result<(), String> {
+    ai::save_key(&key)
+}
+
+#[tauri::command]
+pub fn clear_ai_key() -> Result<(), String> {
+    ai::clear_key()
+}
+
+#[tauri::command]
+pub fn ai_status() -> Value {
+    json!({"configured": ai::key_configured()})
+}
+
+#[tauri::command]
+pub async fn ai_generate_cat(
+    runtime: State<'_, Runtime>,
+    image: String,
+    name: String,
+) -> Result<CustomCat, String> {
+    let settings = runtime.settings();
+    tauri::async_runtime::spawn_blocking(move || ai::generate_cat(&settings, &image, &name))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn mcp_test_server(
+    command: String,
+    args: Vec<String>,
+    env: std::collections::HashMap<String, String>,
+) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || mcp::test_server(&command, &args, &env))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub fn list_plugins() -> Result<Vec<plugins::PluginManifest>, String> {
+    plugins::list()
+}
+
+#[tauri::command]
+pub fn plugin_source(id: String) -> Result<Value, String> {
+    let (manifest, source) = plugins::source(&id)?;
+    Ok(json!({"manifest": manifest, "source": source}))
+}
+
+#[tauri::command]
+pub fn install_example_plugin() -> Result<plugins::PluginManifest, String> {
+    plugins::install_example()
+}
+
+#[tauri::command]
+pub fn open_plugins_dir() -> Result<(), String> {
+    plugins::open_dir()
 }
 
