@@ -4,6 +4,8 @@ Catz is a desktop pet: a tiny cat that sits at a keyboard, watches your pointer,
 
 The product UI is English-first. Other languages can be added once the English build is finished.
 
+The next release is planned around a plugin host and an AI Cat Studio; see [docs/ROADMAP.md](docs/ROADMAP.md).
+
 ![Catz browser preview](docs/preview.png)
 
 ## Status
