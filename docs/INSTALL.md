@@ -11,7 +11,7 @@ https://github.com/Miraclove/Catz/releases/latest/download/Catz_0.3.0_x64-setup.
 SHA-256:
 
 ```text
-3189442D42AF81F08D61C143AA294AB1523F3B4FE009ABF2ADF7DDCEB264CEF9
+6E11B05AB272B1E2CC82AD503DEE6D18685A22B0E9F752D268BB4250E9BB0295
 ```
 
 The installer is unsigned, so Windows SmartScreen may show "Windows protected your PC". Choose **More info → Run anyway**. The app is installed per-user under `%LOCALAPPDATA%\Catz`; no administrator rights are needed. WebView2 is installed by the bootstrapper if the machine does not already have it.
@@ -49,8 +49,8 @@ https://github.com/Miraclove/Catz/releases/latest/download/Catz-universal.app.zi
 SHA-256:
 
 ```text
-E10D8833A279D89D2F3E30BA66C06DF64C26D8661A7B3C423EB032E749FF9A34  Catz-universal.app.zip
-A910829D17A7BA52F917336357793F7D956CC63AFA8738180C2B3C3A540C4DFF  Catz_0.3.0_universal.dmg
+6C62BFD66D60EC244A8C3F43BB9BC33210425594C6B40D7F5FE06A30D6D3092E  Catz-universal.app.zip
+FEA07ED41B2D13702F70289318CC49BA16DD6B61A25820CD872007295197B734  Catz_0.3.0_universal.dmg
 ```
 
 Release: <https://github.com/Miraclove/Catz/releases/tag/v0.3.0>
