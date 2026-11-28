@@ -6,7 +6,9 @@ The product UI ships in English, 简体中文, 日本語, 한국어, Español, F
 
 0.3.0 adds MIT licensing, multilingual UI, a GitHub Pages homepage and a combined Windows/macOS release pipeline. 0.2.0 introduced the plugin host, AI Cat Studio and MCP notifications. See [docs/ROADMAP.md](docs/ROADMAP.md), [docs/PLUGINS.md](docs/PLUGINS.md) and [docs/AGENTS.md](docs/AGENTS.md).
 
-**Homepage:** <https://miraclove.github.io/Catz/>
+**Homepage preview:** <https://raw.githack.com/Miraclove/Catz/gh-pages/>
+
+**GitHub Pages:** <https://miraclove.github.io/Catz/> — the repository inherited an old custom domain (`mariko39.com`) that currently redirects the Pages URL; remove it under **Settings → Pages → Custom domain** to activate this URL. The `Pages` workflow publishes `site/` to `gh-pages` on every push.
 
 ![Catz browser preview](docs/preview.png)
 
