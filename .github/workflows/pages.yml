@@ -34,8 +34,16 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh api --method PUT "repos/${GITHUB_REPOSITORY}/pages" \
-            -f build_type=legacy \
-            -f "source[branch]=gh-pages" \
-            -f "source[path]=/" \
-            -f cname="" || true
+          cat > pages.json <<'JSON'
+          {
+            "build_type": "legacy",
+            "source": { "branch": "gh-pages", "path": "/" },
+            "cname": null
+          }
+          JSON
+          curl --fail-with-body -sS -X PUT \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/pages" \
+            --data @pages.json
