@@ -14,6 +14,7 @@ The next release is planned around a plugin host and an AI Cat Studio; see [docs
 - Tauri 2 desktop shell: transparent always-on-top pet window, global input, hit-region passthrough, tray, settings window, persistence and single instance.
 - Windows: NSIS installer built locally with the portable LLVM-MinGW toolchain.
 - macOS: unsigned Universal `.app` / `.dmg` built by GitHub Actions on a macOS runner.
+- Installers: [Catz 0.1.0 release](https://github.com/Miraclove/Catz/releases/tag/v0.1.0).
 - No code signing yet. Windows SmartScreen and macOS Gatekeeper will warn on first launch.
 
 ## Run the browser preview
