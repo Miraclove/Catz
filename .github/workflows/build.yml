@@ -31,18 +31,18 @@ jobs:
       - name: Build app and dmg
         run: npm run tauri build -- --target universal-apple-darwin
 
-      - name: Package app bundle
+      - name: Stage macOS installers
         run: |
-          APP="src-tauri/target/universal-apple-darwin/release/bundle/macos/Catz.app"
-          ditto -c -k --keepParent "$APP" "Catz-universal.app.zip"
+          bundle=src-tauri/target/universal-apple-darwin/release/bundle
+          mkdir -p release-macos
+          ditto -c -k --keepParent "$bundle/macos/Catz.app" release-macos/Catz-universal.app.zip
+          cp "$bundle"/dmg/*.dmg release-macos/
 
       - name: Upload macOS installers
         uses: actions/upload-artifact@v4
         with:
           name: catz-macos-universal
-          path: |
-            src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
-            Catz-universal.app.zip
+          path: release-macos/
           if-no-files-found: error
   windows:
     name: Windows (x64)
@@ -94,7 +94,10 @@ jobs:
           mkdir -p release
           assets=("Catz_${version}_x64-setup.exe" "Catz_${version}_universal.dmg" "Catz-universal.app.zip")
           for asset in "${assets[@]}"; do
-            test -s "release-assets/$asset"
+            if [[ ! -s "release-assets/$asset" ]]; then
+              echo "::error::Missing or empty installer $asset"
+              exit 1
+            fi
             cp "release-assets/$asset" release/
           done
           cd release
