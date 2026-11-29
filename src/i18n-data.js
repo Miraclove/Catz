@@ -1,7 +1,7 @@
 export const SOURCE = [
   "A model that accepts image input.",
   "AI",
-  "AI Cat Studio",
+  "Add Your Cat",
   "API key",
   "API v1 · effect-scoped lifecycle · manifest permissions",
   "Accessibility",
@@ -311,7 +311,7 @@ export const TRANSLATIONS = {
   "zh-CN": [
     "支持图像输入的模型。",
     "AI",
-    "AI 猫咪工作室",
+    "添加你的猫咪",
     "API 密钥",
     "API v1 · 作用域生命周期 · 清单权限",
     "辅助功能",
@@ -619,7 +619,7 @@ export const TRANSLATIONS = {
   "ja": [
     "画像入力に対応したモデルです。",
     "AI",
-    "AI 猫スタジオ",
+    "愛猫を追加",
     "API キー",
     "API v1 · エフェクト単位のライフサイクル · マニフェスト権限",
     "アクセシビリティ",
@@ -927,7 +927,7 @@ export const TRANSLATIONS = {
   "ko": [
     "이미지 입력을 지원하는 모델입니다.",
     "AI",
-    "AI 고양이 스튜디오",
+    "내 고양이 추가",
     "API 키",
     "API v1 · 효과 범위 수명 주기 · 매니페스트 권한",
     "손쉬운 사용",
@@ -1235,7 +1235,7 @@ export const TRANSLATIONS = {
   "es": [
     "Un modelo que admite entrada de imágenes.",
     "AI",
-    "Estudio de gatos con IA",
+    "Añade tu gato",
     "Clave de API",
     "API v1 · ciclo de vida por efecto · permisos del manifiesto",
     "Accesibilidad",
@@ -1543,7 +1543,7 @@ export const TRANSLATIONS = {
   "fr": [
     "Un modèle qui accepte les images en entrée.",
     "AI",
-    "Studio de chats IA",
+    "Ajouter votre chat",
     "Clé d'API",
     "API v1 · cycle de vie par effet · permissions du manifeste",
     "Accessibilité",
@@ -1851,7 +1851,7 @@ export const TRANSLATIONS = {
   "de": [
     "Ein Modell, das Bildeingaben akzeptiert.",
     "AI",
-    "KI-Katzenstudio",
+    "Deine Katze hinzufügen",
     "API-Schlüssel",
     "API v1 · effektbezogener Lebenszyklus · Manifest-Berechtigungen",
     "Bedienungshilfen",
@@ -2159,7 +2159,7 @@ export const TRANSLATIONS = {
   "pt-BR": [
     "Um modelo que aceita entrada de imagens.",
     "AI",
-    "Estúdio de gatos com IA",
+    "Adicionar seu gato",
     "Chave de API",
     "API v1 · ciclo de vida por efeito · permissões do manifesto",
     "Acessibilidade",

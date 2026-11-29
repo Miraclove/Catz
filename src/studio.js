@@ -1,5 +1,5 @@
 import { getLanguage, LANGUAGES, normalizeLanguage, setLanguage, setLocalizedText } from "./i18n.js";
-import { installAiStudio } from "./ai-studio.js";
+import { ADD_YOUR_CAT_TITLE, installAiStudio } from "./ai-studio.js";
 
 const ICONS = {
   ai: '<path d="M12 3.5 13.8 8l4.5 1.8-4.5 1.8L12 16l-1.8-4.4L5.7 9.8 10.2 8 12 3.5Z"/><path d="M18.5 15.5 19.4 17.7l2.2.9-2.2.9-.9 2.2-.9-2.2-2.2-.9 2.2-.9.9-2.2Z"/><path d="M5 15.5 5.7 17l1.5.6-1.5.6L5 19.7l-.6-1.5-1.5-.6 1.5-.6.6-1.5Z"/>',
@@ -33,7 +33,7 @@ export function installStudio({ root, invoke, settings }) {
   };
 
   const pages = [
-    { id: "ai", title: "AI Cat Studio", icon: ICONS.ai },
+    { id: "ai", title: ADD_YOUR_CAT_TITLE, icon: ICONS.ai },
     { id: "mcp", title: "MCP", icon: ICONS.mcp },
     { id: "plugins", title: "Plugins", icon: ICONS.plugins },
   ];

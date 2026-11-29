@@ -78,9 +78,11 @@ Open **Settings → General → Language** and choose English, 简体中文, 日
 - Use the tray/menu-bar icon for Show/Hide, Settings, Pause and Quit.
 - Settings are applied immediately.
 
-## AI Cat Studio
+<a name="ai-cat-studio"></a>
 
-1. Open **Settings → AI Cat Studio**.
+## Add Your Cat
+
+1. Open **Settings → Add Your Cat**.
 2. Select a **Provider**. For **Custom OpenAI-compatible**, enter its base URL.
 3. Paste its API key. Vision models load automatically for that connection. Use **Save key** to keep the key in your OS keychain, or **Enter model ID** to specify a model manually. Ollama can run without a key.
 4. Choose a clear portrait and, if available, a separate back photo. Click **Generate cat** or use **Use local palette** to work offline.

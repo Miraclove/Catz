@@ -1,6 +1,8 @@
 import { installCatPreviewEditor } from "./cat-preview-editor.js";
 import { installVisionProvider } from "./vision-provider.js";
 
+export const ADD_YOUR_CAT_TITLE = "Add Your Cat";
+
 function photoRow(id, label, alt, optional = false) {
   return `
     <div class="pref-row studio-photo-row">
@@ -125,7 +127,7 @@ function localProfile(photo, name) {
 
 export function installAiStudio(root, invoke, settings, toast) {
   root.innerHTML = `
-    <h1>AI Cat Studio</h1>
+    <h1>${ADD_YOUR_CAT_TITLE}</h1>
     <h3>Vision provider</h3>
     <div class="pref-group studio-connection">
       <div class="pref-row">

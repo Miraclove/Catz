@@ -1,6 +1,6 @@
 # Catz roadmap
 
-Catz is a desktop cat that reacts to real input. 0.1.0 established the pet, handover, settings, tray and packaging. 0.2.0 makes it a small companion platform: a plugin host, AI Cat Studio and MCP notifications.
+Catz is a desktop cat that reacts to real input. 0.1.0 established the pet, handover, settings, tray and packaging. 0.2.0 added a plugin host, custom cats and MCP notifications.
 
 ## Guiding principles
 
@@ -19,7 +19,7 @@ Catz is a desktop cat that reacts to real input. 0.1.0 established the pet, hand
 - Windows NSIS and macOS Universal builds.
 - English-only UI.
 
-## 0.2.x — Plugin host, AI Cat Studio and MCP (shipped)
+## 0.2.x — Plugin host, custom cats and MCP (shipped)
 
 ### Plugin host
 
@@ -32,7 +32,7 @@ Catz is a desktop cat that reacts to real input. 0.1.0 established the pet, hand
 
 See [PLUGINS.md](PLUGINS.md).
 
-### AI Cat Studio
+### Add Your Cat
 
 - Upload one cat photo. No account or Catz-hosted service is involved.
 - Configure any OpenAI-compatible vision endpoint: base URL, model, API key.

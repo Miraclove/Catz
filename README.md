@@ -39,7 +39,7 @@ Starting with v0.4.0, Catz checks GitHub for new stable releases and shows a des
 ## Features
 
 - **A cat that reacts while you work.** The transparent overlay follows your pointer, animates typing and clicks, and lets input pass through around the pet. Choose a built-in cat and watch the handover when you switch.
-- **Make your own cat.** In AI Cat Studio, start from a portrait and an optional back photo. Use the offline palette or connect a vision provider, then refine colors and markings from the front, side, and back. [AI Cat Studio guide](docs/INSTALL.md#ai-cat-studio)
+- **Add Your Cat.** Start from a portrait and an optional back photo. Use the offline palette or connect a vision provider, then refine colors and markings from the front, side, and back. [Setup guide](docs/INSTALL.md#add-your-cat)
 - **See when a task finishes.** Use the `--notify` command or connect an MCP client to display agent, build, and script results above the cat. [Agent setup](docs/AGENTS.md)
 - **Extend it with plugins.** Local plugins can react to pet events, send notifications, and add palette-based breeds. The Paw Counter example is available in Settings. [Plugin guide](docs/PLUGINS.md)
 

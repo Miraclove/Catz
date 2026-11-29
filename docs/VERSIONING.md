@@ -5,7 +5,7 @@ Catz is pre-1.0. Versions are intentionally conservative while the core experien
 ## Policy
 
 - **Patch (`0.3.x`)** — bug fixes, visual corrections, release engineering, translations and small UX repairs. No new product surface.
-- **Minor (`0.x.0`)** — a coherent new capability, such as AI Cat Studio, the plugin host or a new platform integration.
+- **Minor (`0.x.0`)** — a coherent new capability, such as the custom cat editor, the plugin host or a new platform integration.
 - **1.0.0** — the desktop experience, AI flow, plugin API and release process are stable enough for a long-lived compatibility promise.
 
 Do not bump the version for every commit, documentation change or CI change. A version is cut when there is something coherent to verify and publish.
