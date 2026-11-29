@@ -34,7 +34,7 @@ Drag the cat to move it. Right-click it or use the tray or menu bar to open **Se
 
 ### Updates
 
-Starting with v0.4.0, Catz checks GitHub for new stable releases and shows a desktop reminder when one is available. To check manually, open **Settings → General → Software Update**. Choose **Download and open installer** to download the package, verify its SHA-256 checksum, and open it.
+Starting with v0.4.0, Catz checks GitHub for new stable releases and shows a desktop reminder when one is available. To check manually, open **Settings → General → Software Update**. Catz verifies the downloaded package with SHA-256. An installed Windows copy can update in place and restart automatically. [Software Update guide](docs/INSTALL.md#software-updates)
 
 ## Features
 

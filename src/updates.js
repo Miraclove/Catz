@@ -45,11 +45,14 @@ export function watchForUpdates({ invoke, isVisible, notify }) {
 
 const downloadErrors = {
   verificationFailed: "The installer could not be verified.",
+  saveFailed: "Could not save settings before updating.",
   unavailable: "The update changed. Check again.",
   busy: "An update is already in progress.",
   openFailed: "Could not open the installer.",
   checkFailed: "Could not check for updates.",
 };
+
+const restartingMessage = "Installing update… Catz will restart.";
 
 export function installUpdateSettings({ root, invoke, version, initialOffer }) {
   const section = document.createElement("section");
@@ -81,10 +84,11 @@ export function installUpdateSettings({ root, invoke, version, initialOffer }) {
   let checked = Boolean(offer);
   function updateButtons() {
     const canInstall = offer?.installerAvailable;
+    const installAction = offer?.restartAfterInstall ? "Update and restart" : "Download and open installer";
     action.disabled = phase !== "idle";
     action.classList.toggle("primary-button", !!canInstall);
     action.classList.toggle("secondary-button", !canInstall);
-    setLocalizedText(action, canInstall ? "Download and open installer" : "Check for updates");
+    setLocalizedText(action, canInstall ? installAction : "Check for updates");
     release.hidden = !offer;
     release.disabled = phase !== "idle";
   }
@@ -116,21 +120,22 @@ export function installUpdateSettings({ root, invoke, version, initialOffer }) {
   }
 
   async function download() {
-    phase = "downloading";
+    phase = offer.restartAfterInstall ? "updating" : "downloading";
     updateButtons();
     progress.value = 0;
     progress.hidden = false;
     setLocalizedText(status, "Downloading update…");
     try {
-      await invoke("download_update", { version: offer.version });
-      setLocalizedText(status, "Installer opened.");
+      const restarting = await invoke("download_update", { version: offer.version });
+      if (restarting) phase = "restarting";
+      setLocalizedText(status, restarting ? restartingMessage : "Installer opened.");
     } catch (error) {
       if (error === "unavailable") offer = null;
       const message = Object.hasOwn(downloadErrors, error) ? downloadErrors[error] : "Could not download the update.";
       setLocalizedText(status, message);
     } finally {
       progress.hidden = true;
-      phase = "idle";
+      if (phase !== "restarting") phase = "idle";
       updateButtons();
     }
   }
@@ -147,16 +152,18 @@ export function installUpdateSettings({ root, invoke, version, initialOffer }) {
 
   return {
     setOffer(next) {
-      const versionChanged = offer?.version !== next?.version || offer?.installerAvailable !== next?.installerAvailable;
+      const versionChanged = offer?.version !== next?.version ||
+        offer?.installerAvailable !== next?.installerAvailable ||
+        offer?.restartAfterInstall !== next?.restartAfterInstall;
       offer = next;
       const shouldRender = !checked || versionChanged;
       checked = true;
       if (shouldRender && phase === "idle") renderOffer();
     },
     setProgress(percent) {
-      if (phase !== "downloading") return;
+      if (phase !== "downloading" && phase !== "updating") return;
       progress.value = percent;
-      if (percent === 100) setLocalizedText(status, "Opening installer…");
+      if (percent === 100) setLocalizedText(status, phase === "updating" ? restartingMessage : "Opening installer…");
     },
     show() {
       root.querySelector('[data-page="general"]').click();

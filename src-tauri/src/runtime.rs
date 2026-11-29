@@ -574,17 +574,21 @@ impl Runtime {
     }
 
     pub fn save_now(&self) {
+        if let Err(error) = self.flush_settings() {
+            eprintln!("failed to save settings: {error}");
+        }
+    }
+
+    pub fn flush_settings(&self) -> Result<(), String> {
         let settings = self.settings();
         let position = self.saved_window_position();
-        if let Err(error) = settings::save(&self.inner.store_path, &settings, position) {
-            eprintln!("failed to save settings: {error}");
-            return;
-        }
+        settings::save(&self.inner.store_path, &settings, position)?;
         *self
             .inner
             .last_save
             .lock()
             .unwrap_or_else(|e| e.into_inner()) = Instant::now();
+        Ok(())
     }
 
     fn restart_mcp_watchers(&self) {

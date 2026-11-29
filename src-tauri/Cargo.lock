@@ -441,7 +441,7 @@ dependencies = [
 
 [[package]]
 name = "catz"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "atomicwrites",
  "dirs 6.0.0",
@@ -457,6 +457,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-single-instance",
  "tiny_http",
+ "winreg",
 ]
 
 [[package]]

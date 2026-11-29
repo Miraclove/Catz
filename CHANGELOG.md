@@ -2,6 +2,17 @@
 
 All notable changes to Catz. The release page uses the matching file under `docs/releases/`.
 
+## 0.4.2 — 2026-11-29
+
+### Added
+
+- **Update and restart** for installed Windows copies. Catz saves settings before handing off to the installer.
+
+### Fixed
+
+- The update installer upgrades Catz in its existing directory and restarts it, including when opened by the update button in v0.4.0 or v0.4.1.
+- The installer waits for the previous process and locked files before overwriting the installed files.
+
 ## 0.4.1 — 2026-11-28
 
 ### Changed

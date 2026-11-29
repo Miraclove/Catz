@@ -3,6 +3,9 @@ mod imp {
     use std::ffi::c_void;
     use std::io;
     use std::os::windows::ffi::OsStrExt;
+    use std::path::Path;
+
+    use winreg::{enums::HKEY_CURRENT_USER, RegKey};
 
     #[repr(C)]
     struct Point {
@@ -40,13 +43,50 @@ mod imp {
     }
 
     pub fn open_external(target: &std::ffi::OsStr) -> io::Result<()> {
+        shell_open(target, None)
+    }
+
+    pub fn open_update_installer(path: &Path, restart: bool) -> io::Result<()> {
+        if !restart {
+            return open_external(path.as_os_str());
+        }
+        let parameters = format!("/P /UPDATE /WAITPID={}", std::process::id());
+        shell_open(path.as_os_str(), Some(&parameters))
+    }
+
+    pub fn can_update_in_place() -> bool {
+        // The per-user NSIS installer restores the destination from this key.
+        let directory = RegKey::predef(HKEY_CURRENT_USER)
+            .open_subkey(r"Software\miraclove\Catz")
+            .and_then(|key| key.get_value::<std::ffi::OsString, _>(""));
+        let (Ok(executable), Ok(directory)) = (std::env::current_exe(), directory) else {
+            return false;
+        };
+        is_installed_executable(&executable, Path::new(&directory))
+    }
+
+    fn is_installed_executable(executable: &Path, directory: &Path) -> bool {
+        if !directory.is_absolute() || !directory.join("uninstall.exe").is_file() {
+            return false;
+        }
+        let (Ok(executable), Ok(installed)) = (
+            executable.canonicalize(),
+            directory.join("catz.exe").canonicalize(),
+        ) else {
+            return false;
+        };
+        executable == installed
+    }
+
+    fn shell_open(target: &std::ffi::OsStr, parameters: Option<&str>) -> io::Result<()> {
         let target: Vec<u16> = target.encode_wide().chain(Some(0)).collect();
+        let parameters = parameters.map(|value| value.encode_utf16().chain(Some(0)).collect::<Vec<_>>());
         let result = unsafe {
             ShellExecuteW(
                 0,
                 std::ptr::null(),
                 target.as_ptr(),
-                std::ptr::null(),
+                parameters.as_ref().map_or(std::ptr::null(), |value| value.as_ptr()),
                 std::ptr::null(),
                 1,
             )
@@ -281,3 +321,13 @@ mod imp {
 }
 
 pub use imp::*;
+
+#[cfg(not(target_os = "windows"))]
+pub fn can_update_in_place() -> bool {
+    false
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn open_update_installer(path: &std::path::Path, _restart: bool) -> std::io::Result<()> {
+    open_external(path.as_os_str())
+}

@@ -113,7 +113,7 @@ select:focus-visible,
 }
 
 .preview-heading::after {
-  content: "desktop pet · v0.4.1";
+  content: "desktop pet · v0.4.2";
   margin-left: auto;
   align-self: flex-start;
   margin-top: 3px;

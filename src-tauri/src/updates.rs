@@ -27,6 +27,7 @@ pub enum UpdateError {
     CheckFailed,
     DownloadFailed,
     VerificationFailed,
+    SaveFailed,
     OpenFailed,
     Unavailable,
     Busy,
@@ -37,6 +38,7 @@ pub enum UpdateError {
 pub struct UpdateOffer {
     version: String,
     installer_available: bool,
+    restart_after_install: bool,
 }
 
 #[derive(Clone, Deserialize)]
@@ -67,6 +69,7 @@ impl Release {
         UpdateOffer {
             version: self.version.to_string(),
             installer_available: self.installer.is_some(),
+            restart_after_install: self.installer.is_some() && platform::can_update_in_place(),
         }
     }
 
@@ -79,7 +82,7 @@ impl Release {
 pub struct Updates {
     cached: Mutex<Option<(Instant, Option<Release>)>>,
     checking: Mutex<()>,
-    installing: Mutex<()>,
+    installing: Mutex<bool>,
 }
 
 impl Updates {
@@ -337,14 +340,17 @@ pub async fn check_for_updates(app: AppHandle) -> Result<Option<UpdateOffer>, Up
 }
 
 #[tauri::command]
-pub async fn download_update(window: WebviewWindow, version: String) -> Result<(), UpdateError> {
+pub async fn download_update(window: WebviewWindow, version: String) -> Result<bool, UpdateError> {
     if window.label() != "settings" {
         return Err(UpdateError::Unavailable);
     }
     let app = window.app_handle().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let updates = app.state::<Updates>();
-        let _install = updates.installing.try_lock().map_err(|_| UpdateError::Busy)?;
+        let mut installing = updates.installing.try_lock().map_err(|_| UpdateError::Busy)?;
+        if *installing {
+            return Err(UpdateError::Busy);
+        }
         let release = updates
             .check(&app.package_info().version)?
             .filter(|release| release.version.to_string() == version)
@@ -356,9 +362,18 @@ pub async fn download_update(window: WebviewWindow, version: String) -> Result<(
         download(&release, asset, &path, |percent| {
             let _ = window.emit("update-progress", percent);
         })?;
+        app.state::<Runtime>().flush_settings().map_err(|error| {
+            eprintln!("failed to save settings before updating: {error}");
+            UpdateError::SaveFailed
+        })?;
+        let restart = platform::can_update_in_place();
         let _ = window.emit("update-progress", 100u8);
-        app.state::<Runtime>().save_now();
-        platform::open_external(path.as_os_str()).map_err(|_| UpdateError::OpenFailed)
+        platform::open_update_installer(&path, restart).map_err(|_| UpdateError::OpenFailed)?;
+        if restart {
+            *installing = true;
+            app.exit(0);
+        }
+        Ok(restart)
     })
     .await
     .map_err(|_| UpdateError::DownloadFailed)?

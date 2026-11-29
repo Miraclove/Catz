@@ -305,6 +305,9 @@ export const SOURCE = [
   "The update changed. Check again.",
   "View update",
   "Could not open GitHub.",
+  "Update and restart",
+  "Installing update… Catz will restart.",
+  "Could not save settings before updating.",
 ];
 
 export const TRANSLATIONS = {
@@ -615,6 +618,9 @@ export const TRANSLATIONS = {
     "可用版本已变化，请重新检查。",
     "查看更新",
     "无法打开 GitHub。",
+    "更新并重启",
+    "正在安装更新，Catz 将自动重启…",
+    "更新前无法保存设置。",
   ],
   "ja": [
     "画像入力に対応したモデルです。",
@@ -923,6 +929,9 @@ export const TRANSLATIONS = {
     "アップデートが変更されました。再度確認してください。",
     "アップデートを見る",
     "GitHub を開けませんでした。",
+    "更新して再起動",
+    "更新をインストールしています。Catz は自動で再起動します。",
+    "更新前に設定を保存できませんでした。",
   ],
   "ko": [
     "이미지 입력을 지원하는 모델입니다.",
@@ -1231,6 +1240,9 @@ export const TRANSLATIONS = {
     "사용 가능한 업데이트가 변경되었습니다. 다시 확인하세요.",
     "업데이트 보기",
     "GitHub를 열 수 없습니다.",
+    "업데이트 후 다시 시작",
+    "업데이트를 설치하는 중입니다. Catz가 다시 시작됩니다.",
+    "업데이트하기 전에 설정을 저장하지 못했습니다.",
   ],
   "es": [
     "Un modelo que admite entrada de imágenes.",
@@ -1539,6 +1551,9 @@ export const TRANSLATIONS = {
     "La actualización cambió. Vuelve a buscar.",
     "Ver actualización",
     "No se pudo abrir GitHub.",
+    "Actualizar y reiniciar",
+    "Instalando la actualización… Catz se reiniciará.",
+    "No se pudieron guardar los ajustes antes de actualizar.",
   ],
   "fr": [
     "Un modèle qui accepte les images en entrée.",
@@ -1847,6 +1862,9 @@ export const TRANSLATIONS = {
     "La mise à jour a changé. Relancez la recherche.",
     "Voir la mise à jour",
     "Impossible d’ouvrir GitHub.",
+    "Mettre à jour et redémarrer",
+    "Installation de la mise à jour… Catz va redémarrer.",
+    "Impossible d’enregistrer les paramètres avant la mise à jour.",
   ],
   "de": [
     "Ein Modell, das Bildeingaben akzeptiert.",
@@ -2155,6 +2173,9 @@ export const TRANSLATIONS = {
     "Das verfügbare Update hat sich geändert. Prüfe erneut.",
     "Update ansehen",
     "GitHub konnte nicht geöffnet werden.",
+    "Aktualisieren und neu starten",
+    "Update wird installiert… Catz startet anschließend neu.",
+    "Die Einstellungen konnten vor dem Update nicht gespeichert werden.",
   ],
   "pt-BR": [
     "Um modelo que aceita entrada de imagens.",
@@ -2463,5 +2484,8 @@ export const TRANSLATIONS = {
     "A atualização mudou. Verifique novamente.",
     "Ver atualização",
     "Não foi possível abrir o GitHub.",
+    "Atualizar e reiniciar",
+    "Instalando a atualização… O Catz vai reiniciar.",
+    "Não foi possível salvar as configurações antes da atualização.",
   ]
 };
