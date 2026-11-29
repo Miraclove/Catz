@@ -8,8 +8,6 @@ The product UI ships in English, 简体中文, 日本語, 한국어, Español, F
 
 **Homepage:** <https://miraclove.github.io/Catz/>
 
-**Homepage preview:** <https://raw.githack.com/Miraclove/Catz/gh-pages/>. The Pages workflow deploys `site/` to GitHub Pages and refreshes the `gh-pages` preview on homepage changes.
-
 ![Catz browser preview](docs/preview.png)
 
 ## Status
@@ -37,7 +35,7 @@ The product UI ships in English, 简体中文, 日本語, 한국어, Español, F
 
 - **MIT license** across the project.
 - **Multilingual UI** — eight languages, a native language picker, translated settings, AI Cat Studio, MCP, plugins, notification status and tray/context menus.
-- **Homepage** — a full product page at <https://miraclove.github.io/Catz/> with feature sections, live CI/release badges, download links and docs.
+- **Homepage** — try the pointer-following Black Cat and find installers, features and documentation at <https://miraclove.github.io/Catz/>.
 - **CI/CD** — `CI` verifies syntax, translations and repository hygiene; `Build installers` builds both platforms and publishes one release with Windows, macOS, app zip and `SHA256SUMS.txt`; `Pages` deploys the homepage.
 
 

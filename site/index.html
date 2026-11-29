@@ -84,30 +84,18 @@
               <span>Local first</span>
               <span>8 languages</span>
             </div>
-            <div class="badge-row" aria-label="Project status">
-              <a href="https://github.com/Miraclove/Catz/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/Miraclove/Catz/build.yml?label=installers&amp;style=flat-square" alt="Installer build status" loading="lazy" /></a>
-              <a href="https://github.com/Miraclove/Catz/releases"><img src="https://img.shields.io/github/v/release/Miraclove/Catz?style=flat-square&amp;label=release" alt="Latest release" loading="lazy" /></a>
-              <a href="https://github.com/Miraclove/Catz/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Miraclove/Catz?style=flat-square" alt="MIT license" loading="lazy" /></a>
-            </div>
           </div>
 
           <div class="hero-visual">
             <div class="window-card">
               <div class="window-bar">
-                <span class="window-dots"><i></i><i></i><i></i></span>
-                <span class="window-title">Catz · desktop</span>
-                <span class="window-chip">v0.3.1</span>
+                <span class="window-title">Meet the Black Cat</span>
+                <span class="preview-hint" hidden><span class="mouse-hint">Move your pointer</span><span class="touch-hint">Tap to look</span></span>
               </div>
-              <img src="assets/hero.png" alt="Catz desktop cat sitting on a keyboard" />
-            </div>
-            <div class="float-card float-ai">
-              <span class="float-icon">✦</span>
-              <div><strong>AI Cat Studio</strong><small>One photo → your cat</small></div>
-            </div>
-            <div class="float-card float-mcp">
-              <span class="float-source">CLAUDE CODE</span>
-              <strong>Task finished</strong>
-              <small>Tests passed · 2m 14s</small>
+              <div class="preview-stage">
+                <img src="assets/hero.png" width="560" height="460" alt="A black cat sitting behind a keyboard" />
+                <canvas width="560" height="460" role="img" aria-label="The black desktop cat looks toward your pointer" hidden></canvas>
+              </div>
             </div>
           </div>
         </div>
@@ -311,6 +299,6 @@
       <div class="shell footer-bottom"><span>© 2026 Miraclove</span><span>Not affiliated with any AI provider.</span></div>
     </footer>
 
-    <script src="script.js"></script>
+    <script type="module" src="script.js"></script>
   </body>
 </html>

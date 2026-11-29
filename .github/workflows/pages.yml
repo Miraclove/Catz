@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - "site/**"
+      - "src/*.js"
+      - "scripts/build-site.mjs"
+      - "package.json"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -16,30 +19,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  preview:
-    name: Update gh-pages preview
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - name: Publish preview
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./site
-          publish_branch: gh-pages
-          force_orphan: true
-          enable_jekyll: false
-
   package:
     name: Package homepage
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run build:site
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: ./site
+          path: ./.tmp/pages
 
   publish:
     name: Deploy GitHub Pages

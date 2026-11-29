@@ -12,6 +12,7 @@
     "dev": "node scripts/dev.mjs",
     "start": "node scripts/dev.mjs",
     "build:frontend": "node scripts/build-frontend.mjs",
+    "build:site": "node scripts/build-site.mjs",
     "build:windows": "powershell -ExecutionPolicy Bypass -File scripts/build-windows.ps1",
     "tauri": "tauri"
   },
