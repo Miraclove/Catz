@@ -523,10 +523,6 @@ function _(t, e, n){
   };
   return`rgb(${i(16)},${i(8)},${i(0)})`
 }
-function hasCustomCoat(coat){
-  return Array.isArray(coat.faceMarkings)||hasFaceMarkings(coat);
-}
-
 function transparentCoatColor(color){
   return /^#[a-f\d]{6}$/i.test(color) ? color+"00" : "transparent";
 }
@@ -541,14 +537,12 @@ function drawFurLight(context, path, x, y, radius){
   context.fill(path);
 }
 function re(t, e, n, s, o=0, coat){
-  const portrait=Array.isArray(coat?.faceMarkings);
+  const portrait=coat?.custom;
   const i=t.createLinearGradient(...e, ...n);
   const r=portrait?_(coat.fur, coat.edge, .14*o):_(Qe, "#be8046", o);
   const a=portrait?_(coat.fur, coat.edge, .5+.12*o):_("#bf7c40", "#a66d39", o);
   const l=s?.71:.8, tip=coat?.paws??(portrait?r:_(Pt, "#eddec6", o));
-  const stops=portrait
-    ? [[0, r], [.25, r], [.35, a], [.46, r], [.56, a], [.69, r], [l, r], [.97, tip]]
-    : [[0, r], [.31, r], [.33, a], [.38, a], [.4, r], [.52, r], [.54, a], [.58, a], [.6, r], [l, r], [l+.018, tip]];
+  const stops=[[0, r], [.31, r], [.33, a], [.38, a], [.4, r], [.52, r], [.54, a], [.58, a], [.6, r], [l, r], [l+.018, tip]];
   for(const[h, u]of stops)i.addColorStop(h, u);
   return i
 }
@@ -673,7 +667,7 @@ function drawFurTail(context, points, coat, radius){
 }
 function ts(t, e, n){
   const s=e.tail*.28, o=e.tailTip*.38;
-  if(hasCustomCoat(n)){
+  if(n.custom){
     drawFurTail(t, [[282, 288], [304, 289], [314, 297], [325, 279+s], [335, 262+s], [343, 252+o], [363, 252+o]], n, 9);
     return;
   }
@@ -695,19 +689,13 @@ function Re(t, e, n){
   s+=3)t.bezierCurveTo(...n(...e[s]), ...n(...e[s+1]), ...n(...e[s+2]))
 }
 function jt(t, e, n, s){
-  if(e.paws){
-    const tip=new Path2D();
-    tip.ellipse(n, s, 14, 14, 0, 0, Math.PI*2);
-    fillFurMarking(t, tip, e.paws, 3.25);
-    return
-  }
-  if(e.tabby){
-    ct(t, n, s, 14, 14, Pt);
+  if(e.paws||e.tabby){
+    ct(t, n, s, 14, 14, e.paws??Pt);
     return
   }
   if(!e.point)return;
   const o=t.createLinearGradient(0, s-12, 0, s+2);
-  o.addColorStop(0, e.fur), o.addColorStop(.6, e.faceMarkings?e.point:"#765e4c"), o.addColorStop(1, e.point), ct(t, n, s, 12, 10, o)
+  o.addColorStop(0, e.fur), o.addColorStop(.6, e.custom?e.point:"#765e4c"), o.addColorStop(1, e.point), ct(t, n, s, 12, 10, o)
 }
 function tn(t){
   return[t(...N.left.end), t(209, 326, !0), t(249, 326, !0), t(...N.right.start)]
@@ -717,7 +705,7 @@ function en(t, e, n, s=(o, i)=>[o, i]){
     const c=Mt(d);
     return s(u+c*e.trunk.x, d+c*(e.trunk.y+e.breath))
   }, i=kt(e);
-  const body=new Path2D(), softFur=hasCustomCoat(n), r=N;
+  const body=new Path2D(), r=N;
   body.moveTo(...s(190+i.x, 148+i.y+e.breath));
   body.bezierCurveTo(...o(185, 183), ...o(169, 216), ...o(163, 254));
   body.bezierCurveTo(...o(158, 277), ...o(161, 302), ...s(...r.left.start)), Re(body, r.left.curves, s);
@@ -728,17 +716,17 @@ function en(t, e, n, s=(o, i)=>[o, i]){
   body.closePath();
   t.fillStyle=n.fur;
   t.fill(body);
-  t.strokeStyle=softFur ? _(n.edge, n.fur, .46) : n.edge;
+  t.strokeStyle=n.custom ? _(n.edge, n.fur, .46) : n.edge;
   t.lineWidth=1;
   t.stroke(body);
-  if(n.chest||n.point||n.tabby||n.paws){
+  if(n.custom||n.chest||n.point||n.tabby||n.paws){
     t.save(), t.clip(body);
     const projectBib=(x, y)=>o(231+x, 330+y);
     if(n.tabby)je(t, 0, projectBib);
     if(n.chest)je(t, 0, projectBib, n.chest);
+    if(n.custom)drawFurLight(t, body, ...o(216, 181), 151);
     jt(t, n, ...s(...r.left.marking)), jt(t, n, ...s(...r.right.marking)), t.restore()
   }
-  if(softFur)drawFurLight(t, body, ...o(216, 181), 151);
 }
 function es(t, e, n, s, o, i, r, a, l){
   t.save(), t.translate(...s), t.scale(o, i), t.rotate((n<0?.12:-.1)*(1-l));
@@ -758,9 +746,54 @@ function bt(t, e, n){
   =e;
   n?(t.bezierCurveTo(...s, ...o, ...h), t.bezierCurveTo(...a, ...r, ...l)):(t.bezierCurveTo(...r, ...a, ...h), t.bezierCurveTo(...o, ...s, ...i))
 }
+function drawEarCoat(context, silhouette, ears, coat, pose, profile, morph){
+  const color=coat.ears??(coat.custom ? coat.fur : coat.point);
+  if(color){
+    context.save();
+    context.clip(silhouette);
+    const marking=new Path2D();
+    for(const ear of ears){
+      if(profile>0){
+        const near=ear.side<0;
+        marking.moveTo(...ear.outer);
+        bt(marking, ear, true);
+        marking.bezierCurveTo(...morph(ear.point(24, -33), near?-25:0, near?-40:-42), ...morph(ear.point(40, -25), near?-43:13, near?-25:-40), ...ear.outer);
+      }else{
+        const tilt=Math.max(0, ear.side*Math.sin(pose.headYaw))*(9-12*pose.headPitch);
+        marking.moveTo(...ear.tip);
+        marking.bezierCurveTo(...ear.innerTip, ...ear.innerBase, ...ear.inner);
+        marking.bezierCurveTo(...ear.point(24, -33), ...ear.point(40, -25-tilt), ...ear.point(50, -14-tilt));
+        marking.lineTo(...ear.point(74, -10-tilt));
+        marking.lineTo(...ear.point(74, -76));
+        marking.lineTo(...ear.point(41, -76));
+      }
+      marking.closePath();
+    }
+    if(coat.custom)fillFurMarking(context, marking, color);
+    else{
+      context.fillStyle=color;
+      context.fill(marking);
+    }
+    context.restore();
+  }
+  if(coat.tabby&&!coat.ears&&!coat.custom){
+    context.save();
+    context.clip(silhouette);
+    for(const ear of ears){
+      const outer=W(ear.tip, ear.outer, .7), inner=W(ear.tip, ear.inner, .7);
+      context.beginPath();
+      context.moveTo(...W(ear.tip, outer, .2));
+      context.lineTo(...outer);
+      context.lineTo(...inner);
+      context.fillStyle="#e9ac83";
+      context.fill();
+    }
+    context.restore();
+  }
+}
 function nn(t, e, n, s=0, o=0, i, mirror=false){
   t.save();
-  const markedFace=hasFaceMarkings(n), portrait=Array.isArray(n.faceMarkings), softFur=hasCustomCoat(n);
+  const markedFace=hasFaceMarkings(n), softFur=markedFace||Array.isArray(n.faceMarkings);
   const r=kt(e);
   t.translate(231+r.x, 126+r.y+e.breath), t.rotate(oe(e));
   const{
@@ -775,12 +808,18 @@ function nn(t, e, n, s=0, o=0, i, mirror=false){
     g.quadraticCurveTo(...c(l(-57, 38, 2), -48, 37), ...c(l(-58, 32, 2), -47, 32));
   }
   g.bezierCurveTo(...c(l(-62, 26, 0), -52, softFur ? 30 : 37), ...f.temple, ...f.outer);
+  const face=softFur ? new Path2D(g) : g;
+  if(softFur){
+    face.quadraticCurveTo(...c(f.point(33, -27), -17, -26), ...f.inner);
+    face.quadraticCurveTo(...c(h, -2, -38), ...p.inner);
+    face.quadraticCurveTo(...c(p.point(33, -27), 15, -33), ...p.outer);
+  }
   t.strokeStyle=softFur ? _(n.edge, n.fur, .4) : n.edge;
   const y=new Path2D;
   y.moveTo(...f.outer), bt(y, f, !0), y.quadraticCurveTo(...c(h, -2, -38), ...p.inner), bt(y, p, !1);
   const b=c(l(49, 40, 5), 39, 24), m=c(l(61, 23, 0), 46, -4);
   bt(g, f, !0), g.quadraticCurveTo(...c(h, -2, -38), ...p.inner), bt(g, p, !1);
-  for(const contour of [y, g]){
+  for(const contour of softFur ? [y, g, face] : [y, g]){
     if(softFur){
       contour.bezierCurveTo(...p.temple, ...m, ...c(l(56, 30, 1), 41, 15));
       contour.quadraticCurveTo(...c(l(57, 35, 2), 40, 20), ...c(l(61, 36, 2), 41, 22));
@@ -789,6 +828,10 @@ function nn(t, e, n, s=0, o=0, i, mirror=false){
   }
   o<1&&(t.save(), t.globalAlpha*=1-o, t.lineWidth=.85, t.stroke(g), t.restore());
   const T=c(l(36, 56, 12), 33, 48), w=c(l(-34, 58, 12), -13, 51);
+  if(softFur){
+    face.bezierCurveTo(...T, ...w, ...x);
+    face.closePath();
+  }
   if(g.bezierCurveTo(...T, ...w, ...x), g.closePath(), t.fillStyle=n.fur, t.fill(g), o>0){
     if(t.save(), t.globalAlpha*=o, i){
       const L=new Path2D;
@@ -800,7 +843,7 @@ function nn(t, e, n, s=0, o=0, i, mirror=false){
   o>0&&(t.save(), t.globalAlpha*=o, t.lineWidth=1.9, t.stroke(y), t.restore());
   const P=e.gaze.y*.55+6*e.keyboardReady, S=Math.sin(e.headYaw);
   const nose=c(a(0, P+14, 24), 38, 26);
-  if(n.point&&!markedFace&&!portrait){
+  if(n.point&&!softFur){
     t.save(), t.clip(g), t.save(), t.translate(...c(a(0, P+6, 17), 31, 18)), t.scale(54*u+(47-54*u)*o, 38*d);
     const v=t.createRadialGradient(0, 0, 0, 0, 0, 1);
     v.addColorStop(0, n.point), v.addColorStop(.48, "#453126"), v.addColorStop(.72, "#846b58"), v.addColorStop(1, "rgba(238,226,207,0)"), ct(t, 0, 0, 1, 1, v);
@@ -808,7 +851,7 @@ function nn(t, e, n, s=0, o=0, i, mirror=false){
     t.restore(), t.save(), t.beginPath(), t.moveTo(L-3.1*u, B), t.quadraticCurveTo(L, B-2, L+3.1*u, B), t.quadraticCurveTo(L, B+5, L-3.1*u, B), t.fillStyle="#f6e9d8", t.fill(), t.restore(), t.restore();
   }
   if(n.tabby){
-    t.save(), t.clip(g), jn(t, (v, L, B)=>c(a(v, L, B), 17+v*.65+B*.45, L*.91+7), !markedFace&&!portrait);
+    t.save(), t.clip(face), jn(t, (v, L, B)=>c(a(v, L, B), 17+v*.65+B*.45, L*.91+7), !softFur);
     t.restore()
   }
   const k=new Path2D, E=new Path2D, G=c(a(0, P+20, 26), 26, 38), Rt=s*(u+(1.12-u)*o), ue=s*d, U=(v, L)=>[v*(1+(v<0?.07:-.46)*o), L*(v>0?1-.18*o:1)-.14*v*o], Xt=Math.min(1, s*8), En=Xt*Xt*(3-2*Xt), ce=14, fe=36, ye=8+8*s, Gt=s>0&&o>0?t.getTransform():void 0, Rn=Gt?s*(fe-ce)*Gt.b/Gt.d:0;
@@ -816,35 +859,10 @@ function nn(t, e, n, s=0, o=0, i, mirror=false){
     const far=Math.max(0, side*S);
     return c(a(side*23+e.turn*.35, P, 16-24*far), side<0?ce:fe, side<0?ye:ye-Rn)
   });
-  if(markedFace)drawFaceMarkings(t, g, n, { project:a, morph:c, gazeY:P, eyes, nose, muzzle:G, mirror });
-  const earColor=n.ears??(portrait?n.fur:n.point);
-  if(earColor){
-    t.save(), t.clip(g);
-    const Y=new Path2D;
-    for(const A of[f, p]){
-      if(o>0){
-        Y.moveTo(...A.outer), bt(Y, A, !0);
-        const V=A.side<0;
-        Y.bezierCurveTo(...c(A.point(24, -33), V?-25:0, V?-40:-42), ...c(A.point(40, -25), V?-43:13, V?-25:-40), ...A.outer), Y.closePath();
-        continue
-      }
-      const gt=Math.max(0, A.side*S)*(9-12*e.headPitch);
-      Y.moveTo(...A.tip), Y.bezierCurveTo(...A.innerTip, ...A.innerBase, ...A.inner), Y.bezierCurveTo(...A.point(24, -33), ...A.point(40, -25-gt), ...A.point(50, -14-gt)), Y.lineTo(...A.point(74, -10-gt)), Y.lineTo(...A.point(74, -76)), Y.lineTo(...A.point(41, -76)), Y.closePath()
-    }
-    if(softFur)fillFurMarking(t, Y, earColor);
-    else t.fillStyle=earColor, t.fill(Y);
-    t.restore()
-  }
-  if(n.tabby&&!n.ears&&!portrait){
-    t.save(), t.clip(g);
-    for(const v of[f, p]){
-      const L=A=>W(v.tip, A, .7), B=L(v.outer), Y=L(v.inner);
-      t.beginPath(), t.moveTo(...W(v.tip, B, .2)), t.lineTo(...B), t.lineTo(...Y), t.fillStyle="#e9ac83", t.fill()
-    }
-    t.restore()
-  }
+  if(markedFace)drawFaceMarkings(t, face, n, { project:a, morph:c, gazeY:P, eyes, nose, muzzle:G, mirror });
+  drawEarCoat(t, g, [f, p], n, e, o, c);
   if(softFur){
-    drawFurLight(t, g, ...c(a(-14, -15, 16), -12, -9), 70);
+    drawFurLight(t, face, ...c(a(-14, -15, 16), -12, -9), 70);
     if(n.chest){
       const [throatX, throatY]=c(a(0, 49, 13), 14, 51);
       const throat=t.createRadialGradient(throatX, throatY, 0, throatX, throatY, 30);
@@ -853,7 +871,7 @@ function nn(t, e, n, s=0, o=0, i, mirror=false){
       t.save();
       t.globalAlpha*=.7;
       t.fillStyle=throat;
-      t.fill(g);
+      t.fill(face);
       t.restore();
     }
   }
@@ -948,21 +966,22 @@ function pawGradient(gradient, coat, fadeShoulder=false){
   const shoulder=fadeShoulder ? transparentCoatColor(coat.fur) : coat.fur;
   gradient.addColorStop(0, shoulder);
   if(fadeShoulder)gradient.addColorStop(.13, shoulder);
-  gradient.addColorStop(fadeShoulder ? .37 : .29, coat.fur);
-  gradient.addColorStop(.6, _(coat.fur, point, .67));
-  gradient.addColorStop(.75, point);
+  if(fadeShoulder)gradient.addColorStop(.33, coat.fur);
+  gradient.addColorStop(.44, coat.fur);
+  gradient.addColorStop(.82, point);
   if(coat.paws){
-    gradient.addColorStop(.87, _(point, coat.paws, .62));
+    gradient.addColorStop(.85, point);
+    gradient.addColorStop(.88, coat.paws);
   }
   gradient.addColorStop(1, coat.paws??point);
   return gradient
 }
 function ss(t, e, n, s, o){
   const i=o?.amount??0;
-  const fadeShoulder=i===0&&hasCustomCoat(e);
+  const fadeShoulder=i===0&&e.custom;
   if(!fadeShoulder&&!e.point&&!e.paws&&(!o?.far||i===0))return e.fur;
   const r=o?.far, a=(h, u)=>h+(u-h)*i, l=t.createLinearGradient(a(n.x, s.x), a(n.y, o?.top??n.y), s.x, a(s.y, o?.bottom??s.y));
-  if(fadeShoulder||e.paws||e.faceMarkings||e.point&&hasFaceMarkings(e))return pawGradient(l, e, fadeShoulder);
+  if(e.paws||e.custom)return pawGradient(l, e, fadeShoulder);
   if(e.point){
     const h=r?Math.max(0, (i-.9)*10):0;
     l.addColorStop(0, _(e.fur, "#b49a81", h)), l.addColorStop(a(.22, .2), _(e.fur, "#b1987e", h)), l.addColorStop(a(.49, .57), _("#d4c2ac", r?"#ac9178":e.fur, i)), l.addColorStop(a(.76, .85), _("#856a55", r?"#705945":"#b8a18a", i)), l.addColorStop(a(.98, 1), _(e.point, r?"#584333":"#79614c", i))
@@ -973,8 +992,7 @@ function rn(t, e, n, s, o, i, r, a=0, l, h=!1){
   const u=l?.amount??0, d=1-u, c=new Path2D;
   c.moveTo(n.x, n.y), c.quadraticCurveTo(s.x, s.y, o.x, o.y);
   const f=t.createLinearGradient(n.x, n.y, o.x, o.y), p=r.tabby?"142,96,62":r.point?"104,84,68":"234,232,227";
-  const softFur=hasCustomCoat(r), edge=softFur ? _(r.edge, r.fur, .4) : r.edge;
-  f.addColorStop(.28, `rgba(${p},0)`), f.addColorStop(.55, `rgba(${p},${softFur ? .34 : .65})`), f.addColorStop(1, softFur||r.point||r.tabby?edge:"#eeece6"), t.save(), t.globalAlpha*=d*(1-.83*a), t.strokeStyle=f, t.lineWidth=3.6, t.stroke(e), d>0&&(t.lineWidth=(i*2+3.6)*d, t.stroke(c)), t.restore();
+  f.addColorStop(.28, `rgba(${p},0)`), f.addColorStop(.55, `rgba(${p},0.65)`), f.addColorStop(1, r.point||r.tabby?r.edge:"#eeece6"), t.save(), t.globalAlpha*=d*(1-.83*a), t.strokeStyle=f, t.lineWidth=3.6, t.stroke(e), d>0&&(t.lineWidth=(i*2+3.6)*d, t.stroke(c)), t.restore();
   const g=l?.bottom??o.y, x=r.tabby?re(t, W([n.x, n.y], [o.x, g-66], u), [o.x, o.y+(g-o.y)*u], h, l?.far?u:0, r):ss(t, r, n, o, l);
   if(t.fillStyle=x, t.fill(e), d>0&&(t.strokeStyle=x, t.lineWidth=i*2*d, t.stroke(c)), l&&u>0){
     const y=t.createLinearGradient(n.x, n.y, o.x, o.y), b=Math.max(0, (u-.83)/.17);
@@ -1162,7 +1180,7 @@ function Be(t, e, n=!1){
 function Wt(t, e, n, s, o){
   if(e.tabby)return re(t, [0, s-66], [0, s], o, o?1:0, e);
   const i=t.createLinearGradient(0, n, 0, Math.max(n+1, s));
-  if(e.paws||e.faceMarkings||e.point&&hasFaceMarkings(e))return pawGradient(i, e);
+  if(e.paws||e.custom)return pawGradient(i, e);
   return e.point?(i.addColorStop(0, o?"#b49a81":e.fur), i.addColorStop(.57, o?"#ac9178":e.fur), i.addColorStop(.85, o?"#705945":"#b8a18a"), i.addColorStop(1, o?"#584333":"#79614c")):(i.addColorStop(0, o?"#211f22":e.fur), i.addColorStop(1, o?"#171619":e.fur)), i
 }
 function nt(t, e, n, s){
@@ -1182,7 +1200,7 @@ function dn(t, e, n){
 }
 function ps(t, e, n, s){
   const o=un(e, s);
-  if(hasCustomCoat(n)){
+  if(n.custom){
     drawFurTail(t, o, n, M(9, 11, e.stand));
     return;
   }
@@ -1294,7 +1312,7 @@ function xs(t, e, n, s){
     t.strokeStyle=s.edge, t.lineWidth=M(1, 1.9, e.stand), t.stroke(r)
   }
   if(s.chest)cn(t, r, e, n, s.chest);
-  if(hasCustomCoat(s))drawFurLight(t, r, 5, -139+n.bob, 145);
+  if(s.custom)drawFurLight(t, r, 5, -139+n.bob, 145);
   if(e.tension*e.stand>.03){
     const h=z(e, n, 1, 4), u=e.tension*e.stand;
     t.save(), t.translate(...h), t.scale(u, u);
@@ -1308,7 +1326,7 @@ function xs(t, e, n, s){
     for(const h of[!0, !1]){
       h||t.clip(r);
       const u=h?o:nt(e, n, !0, !1), d=ht(e, n, h).fore, c=t.createLinearGradient(0, -118, 0, d[1]);
-      if(s.paws||s.faceMarkings||s.point&&hasFaceMarkings(s))pawGradient(c, s);
+      if(s.paws||s.custom)pawGradient(c, s);
       else c.addColorStop(.22, s.fur), c.addColorStop(.76, s.point?"#856a55":s.fur), c.addColorStop(1, s.point??s.fur);
       t.fillStyle=c, t.fill(u);
       const f=t.createLinearGradient(0, -118, 0, d[1]);
@@ -1558,9 +1576,10 @@ export function mountDesktopPet(fn){
       edge:cat.edge||"#333036",
       iris:cat.iris||"#e5f672",
       whisker:cat.whisker||"#b4aead",
+      custom:cat.source!=="plugin",
       point:cat.point||undefined,
       tabby:cat.tabby,
-      ears:cat.ears,
+      ears:cat.ears??(cat.faceMarkings==null ? cat.point : undefined),
       faceMask:cat.faceMask,
       muzzle:cat.muzzle,
       blaze:cat.blaze,
