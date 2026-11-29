@@ -3,7 +3,7 @@ import{
 }
 from "./settings-panel.js";
 import { CatzPluginHost } from "./plugin-host.js";
-import { drawFaceMarkings, hasFaceMarkings } from "./face-markings.js";
+import { drawFaceMarkings, fillFurMarking, hasFaceMarkings } from "./face-markings.js";
 import { applyTranslations, observeTranslations, setLanguage } from "./i18n.js";
 const D={
   x:118, y:331, width:276, height:72
@@ -523,13 +523,33 @@ function _(t, e, n){
   };
   return`rgb(${i(16)},${i(8)},${i(0)})`
 }
+function hasCustomCoat(coat){
+  return Array.isArray(coat.faceMarkings)||hasFaceMarkings(coat);
+}
+
+function transparentCoatColor(color){
+  return /^#[a-f\d]{6}$/i.test(color) ? color+"00" : "transparent";
+}
+
+function drawFurLight(context, path, x, y, radius){
+  const light=context.createRadialGradient(x, y, 0, x, y, radius);
+  light.addColorStop(0, "rgba(255,247,232,.23)");
+  light.addColorStop(.48, "rgba(255,249,240,.09)");
+  light.addColorStop(.7, "rgba(255,249,240,0)");
+  light.addColorStop(1, "rgba(55,36,51,.17)");
+  context.fillStyle=light;
+  context.fill(path);
+}
 function re(t, e, n, s, o=0, coat){
   const portrait=Array.isArray(coat?.faceMarkings);
   const i=t.createLinearGradient(...e, ...n);
   const r=portrait?_(coat.fur, coat.edge, .14*o):_(Qe, "#be8046", o);
   const a=portrait?_(coat.fur, coat.edge, .5+.12*o):_("#bf7c40", "#a66d39", o);
   const l=s?.71:.8, tip=coat?.paws??(portrait?r:_(Pt, "#eddec6", o));
-  for(const[h, u]of[[0, r], [.31, r], [.33, a], [.38, a], [.4, r], [.52, r], [.54, a], [.58, a], [.6, r], [l, r], [l+.018, tip]])i.addColorStop(h, u);
+  const stops=portrait
+    ? [[0, r], [.25, r], [.35, a], [.46, r], [.56, a], [.69, r], [l, r], [.97, tip]]
+    : [[0, r], [.31, r], [.33, a], [.38, a], [.4, r], [.52, r], [.54, a], [.58, a], [.6, r], [l, r], [l+.018, tip]];
+  for(const[h, u]of stops)i.addColorStop(h, u);
   return i
 }
 function Ze(t, e, n, s, o, i){
@@ -551,9 +571,9 @@ function bibPath(project, portrait){
   const path=new Path2D();
   if(portrait){
     path.moveTo(...project(-40, -194, 32, -169));
-    path.bezierCurveTo(...project(-39, -153, 24, -139), ...project(-26, -112, 22, -93), ...project(-14, -96, 37, -78));
+    path.bezierCurveTo(...project(-33, -158, 24, -139), ...project(-13, -131, 22, -93), ...project(-11, -103, 37, -78));
     path.quadraticCurveTo(...project(-7, -86, 45, -68), ...project(0, -78, 57, -64));
-    path.bezierCurveTo(...project(16, -95, 72, -69), ...project(36, -135, 93, -110), ...project(42, -194, 86, -161));
+    path.bezierCurveTo(...project(13, -101, 72, -69), ...project(16, -145, 93, -110), ...project(42, -194, 86, -161));
     path.closePath();
     return path
   }
@@ -569,8 +589,17 @@ function bibPath(project, portrait){
 function je(t, e, n, chest){
   const s=(o, i, r, a)=>n(M(o, r, e), M(i, a, e));
   const bib=bibPath(s, Boolean(chest));
-  t.fillStyle=chest??Pt, t.fill(bib);
-  if(chest)return;
+  if(chest){
+    const opacity=t.globalAlpha;
+    t.save();
+    t.globalAlpha=opacity*.53;
+    fillFurMarking(t, bib, chest, 8.2);
+    t.globalAlpha=opacity*.66;
+    fillFurMarking(t, bib, chest, 3.4);
+    t.restore();
+    return
+  }
+  t.fillStyle=Pt, t.fill(bib);
   const outside=new Path2D(bib);
   outside.rect(-2048, -2048, 4096, 4096);
   t.save(), t.clip(outside, "evenodd"), t.fillStyle="#bf8046";
@@ -604,8 +633,50 @@ const Dt={
 function ct(t, e, n, s, o, i, r=0){
   t.beginPath(), t.ellipse(e, n, s, o, r, 0, Math.PI*2), t.fillStyle=i, t.fill()
 }
+function drawFurTail(context, points, coat, radius){
+  const widths=[.78, .91, 1.12, 1.24, 1.19, .73, .16];
+  const offsets=points.map(([x, y], index)=>{
+    const [fromX, fromY]=points[Math.max(0, index-1)];
+    const [toX, toY]=points[Math.min(points.length-1, index+1)];
+    const dx=toX-fromX, dy=toY-fromY;
+    const scale=radius*widths[index]/(Math.hypot(dx, dy)||1);
+    return [[x-dy*scale, y+dx*scale], [x+dy*scale, y-dx*scale]];
+  });
+  const outer=offsets.map(([point])=>point), inner=offsets.map(([,point])=>point).reverse();
+  const tail=new Path2D();
+  tail.moveTo(...outer[0]);
+  tail.bezierCurveTo(...outer[1], ...outer[2], ...outer[3]);
+  tail.bezierCurveTo(...outer[4], ...outer[5], ...outer[6]);
+  const [tipX, tipY]=points[6], [baseX, baseY]=points[5];
+  const length=Math.hypot(tipX-baseX, tipY-baseY)||1;
+  tail.quadraticCurveTo(tipX+3*(tipX-baseX)/length, tipY+3*(tipY-baseY)/length, ...inner[0]);
+  tail.bezierCurveTo(...inner[1], ...inner[2], ...inner[3]);
+  tail.bezierCurveTo(...inner[4], ...inner[5], ...inner[6]);
+  tail.closePath();
+  const tip=coat.point??coat.fur;
+  const shade=context.createLinearGradient(...points[0], ...points[6]);
+  shade.addColorStop(0, coat.fur);
+  shade.addColorStop(.55, _(coat.fur, tip, .78));
+  shade.addColorStop(.86, tip);
+  shade.addColorStop(1, _(tip, coat.edge, .26));
+  context.fillStyle=shade;
+  context.fill(tail);
+  context.strokeStyle=_(coat.edge, tip, .45);
+  context.lineWidth=1.1;
+  context.stroke(tail);
+  if(coat.tabby){
+    context.save();
+    context.clip(tail);
+    Ze(context, points[3], points[4], points[5], points[6], 2*radius);
+    context.restore();
+  }
+}
 function ts(t, e, n){
   const s=e.tail*.28, o=e.tailTip*.38;
+  if(hasCustomCoat(n)){
+    drawFurTail(t, [[282, 288], [304, 289], [314, 297], [325, 279+s], [335, 262+s], [343, 252+o], [363, 252+o]], n, 9);
+    return;
+  }
   t.beginPath(), t.moveTo(282, 288), t.bezierCurveTo(304, 289, 314, 297, 325, 279+s), t.bezierCurveTo(335, 262+s, 343, 252+o, 363, 252+o), t.strokeStyle=n.edge, t.lineWidth=18.5, t.stroke(), t.strokeStyle=n.point??n.fur, t.lineWidth=17, t.stroke(), n.tabby&&Ze(t, [325, 279+s], [335, 262+s], [343, 252+o], [363, 252+o], 17)
 }
 function Ee(t, e, n, s, o, i, r){
@@ -624,8 +695,14 @@ function Re(t, e, n){
   s+=3)t.bezierCurveTo(...n(...e[s]), ...n(...e[s+1]), ...n(...e[s+2]))
 }
 function jt(t, e, n, s){
-  if(e.paws||e.tabby){
-    ct(t, n, s, 14, 14, e.paws??Pt);
+  if(e.paws){
+    const tip=new Path2D();
+    tip.ellipse(n, s, 14, 14, 0, 0, Math.PI*2);
+    fillFurMarking(t, tip, e.paws, 3.25);
+    return
+  }
+  if(e.tabby){
+    ct(t, n, s, 14, 14, Pt);
     return
   }
   if(!e.point)return;
@@ -640,18 +717,28 @@ function en(t, e, n, s=(o, i)=>[o, i]){
     const c=Mt(d);
     return s(u+c*e.trunk.x, d+c*(e.trunk.y+e.breath))
   }, i=kt(e);
-  t.beginPath(), t.moveTo(...s(190+i.x, 148+i.y+e.breath)), t.bezierCurveTo(...o(185, 183), ...o(169, 216), ...o(163, 254));
-  const r=N;
-  t.bezierCurveTo(...o(158, 277), ...o(161, 302), ...s(...r.left.start)), Re(t, r.left.curves, s);
+  const body=new Path2D(), softFur=hasCustomCoat(n), r=N;
+  body.moveTo(...s(190+i.x, 148+i.y+e.breath));
+  body.bezierCurveTo(...o(185, 183), ...o(169, 216), ...o(163, 254));
+  body.bezierCurveTo(...o(158, 277), ...o(161, 302), ...s(...r.left.start)), Re(body, r.left.curves, s);
   const[, a, l, h]=tn(s);
-  t.bezierCurveTo(...a, ...l, ...h), Re(t, r.right.curves, s), t.bezierCurveTo(...o(304, 295), ...o(304, 260), ...o(294, 229)), t.bezierCurveTo(...o(288, 209), ...o(277, 176), ...s(271+i.x, 148+i.y+e.breath)), t.closePath(), t.fillStyle=n.fur, t.fill(), t.strokeStyle=n.edge, t.lineWidth=1, t.stroke();
+  body.bezierCurveTo(...a, ...l, ...h), Re(body, r.right.curves, s);
+  body.bezierCurveTo(...o(304, 295), ...o(304, 260), ...o(294, 229));
+  body.bezierCurveTo(...o(288, 209), ...o(277, 176), ...s(271+i.x, 148+i.y+e.breath));
+  body.closePath();
+  t.fillStyle=n.fur;
+  t.fill(body);
+  t.strokeStyle=softFur ? _(n.edge, n.fur, .46) : n.edge;
+  t.lineWidth=1;
+  t.stroke(body);
   if(n.chest||n.point||n.tabby||n.paws){
-    t.save(), t.clip();
+    t.save(), t.clip(body);
     const projectBib=(x, y)=>o(231+x, 330+y);
     if(n.tabby)je(t, 0, projectBib);
     if(n.chest)je(t, 0, projectBib, n.chest);
     jt(t, n, ...s(...r.left.marking)), jt(t, n, ...s(...r.right.marking)), t.restore()
   }
+  if(softFur)drawFurLight(t, body, ...o(216, 181), 151);
 }
 function es(t, e, n, s, o, i, r, a, l){
   t.save(), t.translate(...s), t.scale(o, i), t.rotate((n<0?.12:-.1)*(1-l));
@@ -673,6 +760,7 @@ function bt(t, e, n){
 }
 function nn(t, e, n, s=0, o=0, i, mirror=false){
   t.save();
+  const markedFace=hasFaceMarkings(n), portrait=Array.isArray(n.faceMarkings), softFur=hasCustomCoat(n);
   const r=kt(e);
   t.translate(231+r.x, 126+r.y+e.breath), t.rotate(oe(e));
   const{
@@ -681,11 +769,25 @@ function nn(t, e, n, s=0, o=0, i, mirror=false){
   =_e(e.headYaw, e.headPitch), c=(v, L, B)=>o===0?v:[v[0]+(L-v[0])*o, v[1]+(B-v[1])*o], f=Jt(a, -1, e.earLeft), p=Jt(a, 1, e.earRight);
   o>0&&(f.temple=c(f.temple, -46, 9), f.outer=c(f.outer, -35, -7), f.outerBase=c(f.outerBase, -37, -17), f.outerTip=c(f.outerTip, -40, -51), f.tip=c(f.tip, -34, -55), f.innerTip=c(f.innerTip, -29, -59), f.innerBase=c(f.innerBase, -10, -43), f.inner=c(f.inner, 1, -32), p.inner=c(p.inner, -7, -42), p.innerBase=c(p.innerBase, -4, -52), p.innerTip=c(p.innerTip, 1, -66), p.tip=c(p.tip, 9, -62), p.outerTip=c(p.outerTip, 15, -60), p.outerBase=c(p.outerBase, 27, -42), p.outer=c(p.outer, 30, -32), p.temple=c(p.temple, 44, -22));
   const g=new Path2D, x=c(l(-49, 42, 5), -34, 47);
-  g.moveTo(...x), g.bezierCurveTo(...c(l(-62, 26, 0), -52, 37), ...f.temple, ...f.outer), t.strokeStyle=n.edge;
+  g.moveTo(...x);
+  if(softFur){
+    g.bezierCurveTo(...c(l(-57, 41, 4), -42, 46), ...c(l(-63, 39, 2), -50, 41), ...c(l(-62, 35, 2), -51, 37));
+    g.quadraticCurveTo(...c(l(-57, 38, 2), -48, 37), ...c(l(-58, 32, 2), -47, 32));
+  }
+  g.bezierCurveTo(...c(l(-62, 26, 0), -52, softFur ? 30 : 37), ...f.temple, ...f.outer);
+  t.strokeStyle=softFur ? _(n.edge, n.fur, .4) : n.edge;
   const y=new Path2D;
   y.moveTo(...f.outer), bt(y, f, !0), y.quadraticCurveTo(...c(h, -2, -38), ...p.inner), bt(y, p, !1);
   const b=c(l(49, 40, 5), 39, 24), m=c(l(61, 23, 0), 46, -4);
-  y.bezierCurveTo(...p.temple, ...m, ...b), bt(g, f, !0), g.quadraticCurveTo(...c(h, -2, -38), ...p.inner), bt(g, p, !1), g.bezierCurveTo(...p.temple, ...m, ...b), o<1&&(t.save(), t.globalAlpha*=1-o, t.lineWidth=.85, t.stroke(g), t.restore());
+  bt(g, f, !0), g.quadraticCurveTo(...c(h, -2, -38), ...p.inner), bt(g, p, !1);
+  for(const contour of [y, g]){
+    if(softFur){
+      contour.bezierCurveTo(...p.temple, ...m, ...c(l(56, 30, 1), 41, 15));
+      contour.quadraticCurveTo(...c(l(57, 35, 2), 40, 20), ...c(l(61, 36, 2), 41, 22));
+      contour.quadraticCurveTo(...c(l(54, 43, 4), 38, 25), ...b);
+    }else contour.bezierCurveTo(...p.temple, ...m, ...b);
+  }
+  o<1&&(t.save(), t.globalAlpha*=1-o, t.lineWidth=.85, t.stroke(g), t.restore());
   const T=c(l(36, 56, 12), 33, 48), w=c(l(-34, 58, 12), -13, 51);
   if(g.bezierCurveTo(...T, ...w, ...x), g.closePath(), t.fillStyle=n.fur, t.fill(g), o>0){
     if(t.save(), t.globalAlpha*=o, i){
@@ -697,7 +799,6 @@ function nn(t, e, n, s=0, o=0, i, mirror=false){
   }
   o>0&&(t.save(), t.globalAlpha*=o, t.lineWidth=1.9, t.stroke(y), t.restore());
   const P=e.gaze.y*.55+6*e.keyboardReady, S=Math.sin(e.headYaw);
-  const markedFace=hasFaceMarkings(n), portrait=Array.isArray(n.faceMarkings);
   const nose=c(a(0, P+14, 24), 38, 26);
   if(n.point&&!markedFace&&!portrait){
     t.save(), t.clip(g), t.save(), t.translate(...c(a(0, P+6, 17), 31, 18)), t.scale(54*u+(47-54*u)*o, 38*d);
@@ -730,7 +831,9 @@ function nn(t, e, n, s=0, o=0, i, mirror=false){
       const gt=Math.max(0, A.side*S)*(9-12*e.headPitch);
       Y.moveTo(...A.tip), Y.bezierCurveTo(...A.innerTip, ...A.innerBase, ...A.inner), Y.bezierCurveTo(...A.point(24, -33), ...A.point(40, -25-gt), ...A.point(50, -14-gt)), Y.lineTo(...A.point(74, -10-gt)), Y.lineTo(...A.point(74, -76)), Y.lineTo(...A.point(41, -76)), Y.closePath()
     }
-    t.fillStyle=earColor, t.fill(Y), t.restore()
+    if(softFur)fillFurMarking(t, Y, earColor);
+    else t.fillStyle=earColor, t.fill(Y);
+    t.restore()
   }
   if(n.tabby&&!n.ears&&!portrait){
     t.save(), t.clip(g);
@@ -740,10 +843,19 @@ function nn(t, e, n, s=0, o=0, i, mirror=false){
     }
     t.restore()
   }
-  if(markedFace||portrait){
-    t.save(), t.clip(g), t.translate(...nose), t.scale(M(u, .78, o), d);
-    t.beginPath(), t.moveTo(-3.4, 0), t.quadraticCurveTo(0, -2.3, 3.4, 0);
-    t.quadraticCurveTo(0, 5, -3.4, 0), t.fillStyle="#a96c65", t.fill(), t.restore()
+  if(softFur){
+    drawFurLight(t, g, ...c(a(-14, -15, 16), -12, -9), 70);
+    if(n.chest){
+      const [throatX, throatY]=c(a(0, 49, 13), 14, 51);
+      const throat=t.createRadialGradient(throatX, throatY, 0, throatX, throatY, 30);
+      throat.addColorStop(0, n.chest);
+      throat.addColorStop(1, transparentCoatColor(n.chest));
+      t.save();
+      t.globalAlpha*=.7;
+      t.fillStyle=throat;
+      t.fill(g);
+      t.restore();
+    }
   }
   for(const v of[-1, 1]){
     const L=Math.max(0, v*S), B=v<0, Y=eyes[B?0:1], A=Math.cos(e.headYaw+v*.29)/Math.cos(.29)*(1-.12*L), gt=B?1.02+.1*s:.32;
@@ -760,8 +872,33 @@ function nn(t, e, n, s=0, o=0, i, mirror=false){
     }
     
   }
-  const muzzleColor=n.muzzle??n.faceMarkings?.find(marking=>marking.kind==="muzzle")?.color;
-  s>0&&(t.save(), t.translate(...G), t.scale(Rt, ue), t.beginPath(), t.moveTo(...U(-14, -2)), t.quadraticCurveTo(...U(-10, -9), ...U(0, -4)), t.quadraticCurveTo(...U(11, -9), ...U(14, -1)), t.bezierCurveTo(...U(15, 8), ...U(6, 11), ...U(0, 4)), t.bezierCurveTo(...U(-7, 12), ...U(-17, 8), ...U(-14, -2)), t.fillStyle=muzzleColor??(portrait?n.fur:n.point?"#eedcca":"#ded4c4"), t.fill(), t.strokeStyle=n.edge, t.lineWidth=1.8, t.stroke(), t.restore()), t.lineWidth=1.35;
+  if(s>0){
+    const muzzleColor=n.muzzle??n.faceMarkings?.find(marking=>marking.kind==="muzzle")?.color;
+    const muzzlePath=new Path2D();
+    muzzlePath.moveTo(...U(-14, -2));
+    muzzlePath.quadraticCurveTo(...U(-10, -9), ...U(0, -4));
+    muzzlePath.quadraticCurveTo(...U(11, -9), ...U(14, -1));
+    muzzlePath.bezierCurveTo(...U(15, 8), ...U(6, 11), ...U(0, 4));
+    muzzlePath.bezierCurveTo(...U(-7, 12), ...U(-17, 8), ...U(-14, -2));
+    t.save();
+    if(softFur)t.clip(g);
+    t.translate(...G), t.scale(Rt, ue);
+    if(softFur){
+      t.globalAlpha*=.75;
+      fillFurMarking(t, muzzlePath, muzzleColor??n.fur, 3.35);
+    }else{
+      t.fillStyle=n.point?"#eedcca":"#ded4c4";
+      t.fill(muzzlePath);
+      t.strokeStyle=n.edge, t.lineWidth=1.8, t.stroke(muzzlePath);
+    }
+    t.restore()
+  }
+  if(softFur){
+    t.save(), t.clip(g), t.translate(...nose), t.scale(M(u, .78, o), d);
+    t.beginPath(), t.moveTo(-3.4, 0), t.quadraticCurveTo(0, -2.3, 3.4, 0);
+    t.quadraticCurveTo(0, 5, -3.4, 0), t.fillStyle="#a96c65", t.fill(), t.restore()
+  }
+  t.lineWidth=1.35;
   for(const[v, L]of[[E, 1-o*o], [k, 1]])L!==0&&(t.save(), t.globalAlpha*=L, t.strokeStyle=n.tabby?"#f2e4cd":"#676269", t.stroke(v), t.clip(g), t.strokeStyle=n.whisker, t.stroke(v), t.restore());
   t.restore()
 }
@@ -806,23 +943,26 @@ function ns(t, e, n, s, o, i, r=0, a=!1){
   }
   rn(t, b, e, n, s, x, i, r, void 0, a)
 }
-function pawGradient(gradient, coat){
+function pawGradient(gradient, coat, fadeShoulder=false){
   const point=coat.point??coat.fur;
-  gradient.addColorStop(0, coat.fur);
-  gradient.addColorStop(.44, coat.fur);
-  gradient.addColorStop(.82, point);
+  const shoulder=fadeShoulder ? transparentCoatColor(coat.fur) : coat.fur;
+  gradient.addColorStop(0, shoulder);
+  if(fadeShoulder)gradient.addColorStop(.13, shoulder);
+  gradient.addColorStop(fadeShoulder ? .37 : .29, coat.fur);
+  gradient.addColorStop(.6, _(coat.fur, point, .67));
+  gradient.addColorStop(.75, point);
   if(coat.paws){
-    gradient.addColorStop(.85, point);
-    gradient.addColorStop(.88, coat.paws)
+    gradient.addColorStop(.87, _(point, coat.paws, .62));
   }
   gradient.addColorStop(1, coat.paws??point);
   return gradient
 }
 function ss(t, e, n, s, o){
   const i=o?.amount??0;
-  if(!e.point&&!e.paws&&(!o?.far||i===0))return e.fur;
+  const fadeShoulder=i===0&&hasCustomCoat(e);
+  if(!fadeShoulder&&!e.point&&!e.paws&&(!o?.far||i===0))return e.fur;
   const r=o?.far, a=(h, u)=>h+(u-h)*i, l=t.createLinearGradient(a(n.x, s.x), a(n.y, o?.top??n.y), s.x, a(s.y, o?.bottom??s.y));
-  if(e.paws||e.faceMarkings||e.point&&hasFaceMarkings(e))return pawGradient(l, e);
+  if(fadeShoulder||e.paws||e.faceMarkings||e.point&&hasFaceMarkings(e))return pawGradient(l, e, fadeShoulder);
   if(e.point){
     const h=r?Math.max(0, (i-.9)*10):0;
     l.addColorStop(0, _(e.fur, "#b49a81", h)), l.addColorStop(a(.22, .2), _(e.fur, "#b1987e", h)), l.addColorStop(a(.49, .57), _("#d4c2ac", r?"#ac9178":e.fur, i)), l.addColorStop(a(.76, .85), _("#856a55", r?"#705945":"#b8a18a", i)), l.addColorStop(a(.98, 1), _(e.point, r?"#584333":"#79614c", i))
@@ -833,7 +973,8 @@ function rn(t, e, n, s, o, i, r, a=0, l, h=!1){
   const u=l?.amount??0, d=1-u, c=new Path2D;
   c.moveTo(n.x, n.y), c.quadraticCurveTo(s.x, s.y, o.x, o.y);
   const f=t.createLinearGradient(n.x, n.y, o.x, o.y), p=r.tabby?"142,96,62":r.point?"104,84,68":"234,232,227";
-  f.addColorStop(.28, `rgba(${p},0)`), f.addColorStop(.55, `rgba(${p},0.65)`), f.addColorStop(1, r.point||r.tabby?r.edge:"#eeece6"), t.save(), t.globalAlpha*=d*(1-.83*a), t.strokeStyle=f, t.lineWidth=3.6, t.stroke(e), d>0&&(t.lineWidth=(i*2+3.6)*d, t.stroke(c)), t.restore();
+  const softFur=hasCustomCoat(r), edge=softFur ? _(r.edge, r.fur, .4) : r.edge;
+  f.addColorStop(.28, `rgba(${p},0)`), f.addColorStop(.55, `rgba(${p},${softFur ? .34 : .65})`), f.addColorStop(1, softFur||r.point||r.tabby?edge:"#eeece6"), t.save(), t.globalAlpha*=d*(1-.83*a), t.strokeStyle=f, t.lineWidth=3.6, t.stroke(e), d>0&&(t.lineWidth=(i*2+3.6)*d, t.stroke(c)), t.restore();
   const g=l?.bottom??o.y, x=r.tabby?re(t, W([n.x, n.y], [o.x, g-66], u), [o.x, o.y+(g-o.y)*u], h, l?.far?u:0, r):ss(t, r, n, o, l);
   if(t.fillStyle=x, t.fill(e), d>0&&(t.strokeStyle=x, t.lineWidth=i*2*d, t.stroke(c)), l&&u>0){
     const y=t.createLinearGradient(n.x, n.y, o.x, o.y), b=Math.max(0, (u-.83)/.17);
@@ -1041,6 +1182,10 @@ function dn(t, e, n){
 }
 function ps(t, e, n, s){
   const o=un(e, s);
+  if(hasCustomCoat(n)){
+    drawFurTail(t, o, n, M(9, 11, e.stand));
+    return;
+  }
   t.beginPath(), t.moveTo(...o[0]), t.bezierCurveTo(...o[1], ...o[2], ...o[3]), t.bezierCurveTo(...o[4], ...o[5], ...o[6]), t.strokeStyle=n.edge, t.lineWidth=M(18.5, 22, e.stand), t.stroke(), t.strokeStyle=n.point??n.fur, t.lineWidth=M(17, 20, e.stand), t.stroke(), n.tabby&&Ze(t, o[3], o[4], o[5], o[6], t.lineWidth)
 }
 function un(t, e){
@@ -1149,6 +1294,7 @@ function xs(t, e, n, s){
     t.strokeStyle=s.edge, t.lineWidth=M(1, 1.9, e.stand), t.stroke(r)
   }
   if(s.chest)cn(t, r, e, n, s.chest);
+  if(hasCustomCoat(s))drawFurLight(t, r, 5, -139+n.bob, 145);
   if(e.tension*e.stand>.03){
     const h=z(e, n, 1, 4), u=e.tension*e.stand;
     t.save(), t.translate(...h), t.scale(u, u);
@@ -1234,6 +1380,61 @@ function Ms(t, e){
   }
   
 }
+function drawSeatedScene(context, pose, coat, input, settings, time){
+  if(pose){
+    ts(context, pose, coat);
+    en(context, pose, coat);
+  }
+  Qn(context, input, settings, time);
+  Zn(context, input, time);
+  if(pose){
+    for(const side of ["left", "right"]){
+      const {start, control, paw, grip}=Ms(pose, side);
+      ns(context, start, control, paw, grip, coat, 0, side==="right");
+    }
+    nn(context, pose, coat);
+  }
+}
+
+function drawGroundShadow(context, x, y, width, height, opacity){
+  context.save();
+  context.translate(x, y);
+  context.scale(width, height);
+  const shade=context.createRadialGradient(0, 0, 0, 0, 0, 1);
+  shade.addColorStop(0, `rgba(25,23,27,${opacity})`);
+  shade.addColorStop(1, "rgba(25,23,27,0)");
+  ct(context, 0, 0, 1, 1, shade);
+  context.restore();
+}
+
+export function createPetPreview(canvas){
+  const context=canvas.getContext("2d");
+  if(!context)throw new Error("Canvas 2D is not available on this system.");
+  return ({x=0, y=0, closed=0}={})=>{
+    const pose={
+      ...wt,
+      headYaw:x*.44,
+      headPitch:y*.23,
+      gaze:{x:x*7, y:y*5},
+      turn:x*4.9,
+      closed,
+    };
+    const scale=Math.min(canvas.width/380, canvas.height/358);
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.save();
+    context.translate(canvas.width/2-239*scale, canvas.height/2-223*scale);
+    context.scale(scale, scale);
+    context.lineJoin="round";
+    context.lineCap="round";
+    drawGroundShadow(context, 229, 330, 75, 6, .23);
+    drawGroundShadow(context, 257, 382, 140, 7, .1);
+    drawGroundShadow(context, pose.mouse.x-4, pose.mouse.y+20, 19, 4.3, .2);
+    drawSeatedScene(context, pose, Dt.black, pose, {showKeyLabels:false}, 135);
+    context.restore();
+  };
+}
+
 class Ts{
   canvas;
   ctx;
@@ -1253,10 +1454,11 @@ class Ts{
     const a=o?new Path2D:null;
     if(o&&a){
       a.rect(o.leftEdge, -480, o.rightEdge-o.leftEdge, 3*C.height), i.save(), i.clip(a);
-      for(const u of[o.resident, o.visitor])u&&this.shadow(u.x, u.y, 75, 6, .23);
+      for(const u of[o.resident, o.visitor])u&&drawGroundShadow(i, u.x, u.y, 75, 6, .23);
       i.restore()
-    }else this.shadow(229, 330, 75, 6, .23);
-    this.shadow(257, 382, 140, 7, .1), this.shadow(e.mouse.x-4, e.mouse.y+20, 19, 4.3, .2);
+    }else drawGroundShadow(i, 229, 330, 75, 6, .23);
+    drawGroundShadow(i, 257, 382, 140, 7, .1);
+    drawGroundShadow(i, e.mouse.x-4, e.mouse.y+20, 19, 4.3, .2);
     let l=o?null:e, h=Dt[n.breed];
     if(o&&a){
       const{
@@ -1268,28 +1470,12 @@ class Ts{
       for(const f of c)f&&(f.stand>0?bs(i, f):(l=an(f, e), h=Dt[f.breed]));
       i.restore()
     }
-    l&&(ts(i, l, h), en(i, l, h)), Qn(i, e, n, s), Zn(i, e, s), l&&(this.drawArm(l, "left", h), this.drawArm(l, "right", h), nn(i, l, h)), !o&&n.showKeyBubbles&&!e.privacy&&!e.paused&&this.drawBubbles(e, s), !o&&e.sleeping&&this.drawSleep(n.reducedMotion?0:e.time), i.restore()
-  }
-  ellipse(e, n, s, o, i, r, a=0){
-    const l=this.ctx;
-    l.beginPath(), l.ellipse(e, n, s, o, a, 0, Math.PI*2), l.fillStyle=i, l.fill(), r&&(l.strokeStyle=r, l.lineWidth=2, l.stroke())
+    drawSeatedScene(i, l, h, e, n, s);
+    !o&&n.showKeyBubbles&&!e.privacy&&!e.paused&&this.drawBubbles(e, s), !o&&e.sleeping&&this.drawSleep(n.reducedMotion?0:e.time), i.restore()
   }
   roundRect(e, n, s, o, i, r, a){
     const l=this.ctx;
     l.beginPath(), l.roundRect(e, n, s, o, i), l.fillStyle=r, l.fill(), a&&(l.strokeStyle=a, l.lineWidth=1.5, l.stroke())
-  }
-  shadow(e, n, s, o, i){
-    const r=this.ctx;
-    r.save(), r.translate(e, n), r.scale(s, o);
-    const a=r.createRadialGradient(0, 0, 0, 0, 0, 1);
-    a.addColorStop(0, `rgba(25,23,27,${i})`), a.addColorStop(1, "rgba(25,23,27,0)"), this.ellipse(0, 0, 1, 1, a), r.restore()
-  }
-  drawArm(e, n, s){
-    const{
-      start:o, control:i, paw:r, grip:a
-    }
-    =Ms(e, n);
-    ns(this.ctx, o, i, r, a, s, 0, n==="right")
   }
   drawBubbles(e, n){
     const s=this.ctx;
@@ -1342,11 +1528,11 @@ class Ss{
   }
   
 }
-document.body.classList.toggle("preview", !F);
-document.documentElement.classList.toggle("tauri-shell", F);
-const fn=document.querySelector("#app");
-fn.style.setProperty("--stage-width", C.width+"px");
-fn.innerHTML=`
+export function mountDesktopPet(fn){
+  document.body.classList.toggle("preview", !F);
+  document.documentElement.classList.toggle("tauri-shell", F);
+  fn.style.setProperty("--stage-width", C.width+"px");
+  fn.innerHTML=`
   <div class="preview-heading"><span class="brand-mark">${Me}</span><div><h1>${vt}</h1><p>A tiny cat who keeps you company while you type.</p></div></div>
   <div class="stage-shell">
     <section class="pet-stage" aria-label="${vt} desktop companion">
@@ -1362,295 +1548,296 @@ fn.innerHTML=`
   </div>
   <section class="preview-footer" aria-label="Preview controls"><div class="demo-buttons"><button data-demo="typing">Try typing</button><button data-demo="hold">Hold keys</button><button data-demo="mouse">Move mouse</button><button data-demo="petting">Pet the cat</button><button id="preview-prefs">Settings</button></div><p>This is an appearance and interaction preview. Global input sync, transparent overlay and passthrough need the desktop app.</p></section>
 `;
-const X=t=>document.querySelector(t), Ct=X("#pet"), yn=new Ts(Ct);
-let R={
-  ...$e
-};
-function registerPalette(cat, defaultName){
-  Dt[cat.id]={
-    fur:cat.fur||"#19171b",
-    edge:cat.edge||"#333036",
-    iris:cat.iris||"#e5f672",
-    whisker:cat.whisker||"#b4aead",
-    point:cat.point||undefined,
-    tabby:cat.tabby,
-    ears:cat.ears,
-    faceMask:cat.faceMask,
-    muzzle:cat.muzzle,
-    blaze:cat.blaze,
-    chest:cat.chest,
-    paws:cat.paws,
-    faceMarkings:cat.source==="plugin"?undefined:cat.faceMarkings
+  const X=t=>document.querySelector(t), Ct=X("#pet"), yn=new Ts(Ct);
+  let R={
+    ...$e
   };
-  Dn[cat.id]=cat.name||defaultName
-}
-function registerPluginBreed(cat){
-  if(!cat?.id)return;
-  registerPalette(cat, "Plugin cat");
-  R.customCats=[...(R.customCats||[]),cat]
-}
-function selectPluginBreed(e){
-  if(Dt[e])R={
-    ...R, breed:e
-  }, It(R)
-}
-const pluginHost=new CatzPluginHost({
-  invoke:F?window.__TAURI_INTERNALS__.invoke.bind(window.__TAURI_INTERNALS__):null,
-  notify:showPetNotification,
-  registerBreed:registerPluginBreed,
-  selectBreed:selectPluginBreed,
-  getSettings:()=>R
-});
-window.__catzPluginHost=pluginHost;
-const H=new Je(R), ft=new os, le=new An, pn=new Ss;
-let J=null, De=0, yt=null, rt, j, We, Ie="", Ht=performance.now(), St=Ht, Ye="", gn=[], Bt=null, Nt=!1, bn=[];
-const tt=t=>Math.round(t/3)*3;
-function xn(t){
-  const e=kt(t);
-  return[Math.round(t.mouse.x), Math.round(t.mouse.y), tt(t.tail), tt(t.tailTip), tt(e.x), tt(e.y), tt(t.trunk.x), tt(t.trunk.y), Math.round(t.headYaw*16), Math.round(t.headPitch*20), Math.round(oe(t)*45), tt(t.earLeft), tt(t.earRight), Math.round(t.breath)]
-}
-let mn=!1, vn=!1, ee="", pt=!0, qe=0;
-function showPetNotification(n){
-  const stack=X("#pet-notifications");
-  if(!stack)return;
-  const card=document.createElement("article");
-  card.className="pet-notification";
-  const head=document.createElement("div");
-  head.className="pet-notification-head";
-  const source=document.createElement("span");
-  source.className="pet-notification-source";
-  source.textContent=n?.source||"Agent";
-  const close=document.createElement("button");
-  close.type="button";
-  close.className="pet-notification-close";
-  close.setAttribute("aria-label","Dismiss notification");
-  close.textContent="×";
-  close.addEventListener("click",()=>card.remove());
-  head.append(source,close);
-  const message=document.createElement("p");
-  message.textContent=n?.message||"Task finished";
-  const status=document.createElement("span");
-  status.className="pet-notification-status";
-  status.dataset.status=n?.status||"done";
-  status.textContent=(n?.status||"done").toUpperCase();
-  card.append(head,message,status);
-  stack.append(card), pluginHost.emit("notification", n), setTimeout(()=>card.remove(),9000)
-}
-function ks(t){
-  const e=X("#toast");
-  e.textContent=t, e.hidden=!1, clearTimeout(We), We=setTimeout(()=>{
-    e.hidden=!0
-  }, 4500)
-}
-function $t(t){
-  console.error(t), ks(typeof t=="string"?t:"That action did not complete. Try again from the menu bar.")
-}
-function he(t){
-  J=ft.frame(t, R.scale), pn.sync(R.duelVoice?ft.duelStart:null, t), pluginHost.emit("pet:frame", {
-    input:t, settings:R
-  })
-}
-function It(t){
-  zc(t), setLanguage(t.language||"en"), le.configure(R, t), R={
-    ...t
-  }, H.configure(R);
-  const e=performance.now();
-  ft.select(R.breed, e, R.handoverAnimation&&pt&&(F||!document.hidden)&&!R.reducedMotion&&!R.paused), he(e), de(), rt?.setSettings(t), document.body.classList.toggle("is-private", R.privacyMode), document.body.classList.toggle("is-paused", R.paused), X("#recover-interaction").hidden=!R.clickThrough, Tn(), Et(), pluginHost.sync(R)
-}
-function zc(settings){
-  for(const cat of settings.customCats||[]){
-    if(cat?.id)registerPalette(cat, "Custom cat")
+  function registerPalette(cat, defaultName){
+    Dt[cat.id]={
+      fur:cat.fur||"#19171b",
+      edge:cat.edge||"#333036",
+      iris:cat.iris||"#e5f672",
+      whisker:cat.whisker||"#b4aead",
+      point:cat.point||undefined,
+      tabby:cat.tabby,
+      ears:cat.ears,
+      faceMask:cat.faceMask,
+      muzzle:cat.muzzle,
+      blaze:cat.blaze,
+      chest:cat.chest,
+      paws:cat.paws,
+      faceMarkings:cat.source==="plugin"?undefined:cat.faceMarkings
+    };
+    Dn[cat.id]=cat.name||defaultName
   }
-}
-function de(){
-  const t=Dn[R.breed];
-  Ct.setAttribute("aria-label", J?`Switching cats, ${t} selected`:`${t} sits on the floor and reaches for the keyboard and mouse in front`)
-}
-async function Mn(t){
-  const e=++qe;
-  try{
-    const n=await Z.updateSettings(t);
-    e===qe&&It(n)
+  function registerPluginBreed(cat){
+    if(!cat?.id)return;
+    registerPalette(cat, "Plugin cat");
+    R.customCats=[...(R.customCats||[]),cat]
   }
-  catch(n){
-    $t(n), It(R)
+  function selectPluginBreed(e){
+    if(Dt[e])R={
+      ...R, breed:e
+    }, It(R)
   }
-  
-}
-function Tn(){
-  const t=yt?.permissions;
-  let e="The cat is here · Browser preview";
-  if(F){
-    if(e="", t&&!t.listenerRunning){
-      let n=`System Settings → Privacy & Security → Input Monitoring, enable ${vt}`;
-      t.supported?t.inputMonitoring&&(n=`If it stays disconnected, quit and reopen ${vt}`):n="Global input is not supported on this system.", e=`Input sync disconnected
-${n}`
-    }
-    
-  }else R.privacyMode?e=yt?.typingActive?"Secure input · Anonymous paw taps":"Secure input · Privacy mode":R.paused&&(e="Taking a break. The cat is too.");
-  e!==Ie&&(Ie=e, X("#status-text").textContent=e, X("#status").hidden=!e, Et()), X("#status").classList.toggle("needs-permission", F&&!!e), X("#status").classList.toggle("private-status", !F&&R.privacyMode)
-}
-async function Et(){
-  const t=[], e=X(".pet-stage").getBoundingClientRect();
-  if(R.clickThrough){
-    const n=X("#recover-interaction").getBoundingClientRect();
-    e.width>0&&e.height>0&&n.width>0&&t.push({
-      x:(n.left-e.left)*C.width/e.width, y:(n.top-e.top)*C.height/e.height, width:n.width*C.width/e.width, height:n.height*C.height/e.height, kind:"rect", recovery:!0
+  const pluginHost=new CatzPluginHost({
+    invoke:F?window.__TAURI_INTERNALS__.invoke.bind(window.__TAURI_INTERNALS__):null,
+    notify:showPetNotification,
+    registerBreed:registerPluginBreed,
+    selectBreed:selectPluginBreed,
+    getSettings:()=>R
+  });
+  window.__catzPluginHost=pluginHost;
+  const H=new Je(R), ft=new os, le=new An, pn=new Ss;
+  let J=null, De=0, yt=null, rt, j, We, Ie="", Ht=performance.now(), St=Ht, Ye="", gn=[], Bt=null, Nt=!1, bn=[];
+  const tt=t=>Math.round(t/3)*3;
+  function xn(t){
+    const e=kt(t);
+    return[Math.round(t.mouse.x), Math.round(t.mouse.y), tt(t.tail), tt(t.tailTip), tt(e.x), tt(e.y), tt(t.trunk.x), tt(t.trunk.y), Math.round(t.headYaw*16), Math.round(t.headPitch*20), Math.round(oe(t)*45), tt(t.earLeft), tt(t.earRight), Math.round(t.breath)]
+  }
+  let mn=!1, vn=!1, ee="", pt=!0, qe=0;
+  function showPetNotification(n){
+    const stack=X("#pet-notifications");
+    if(!stack)return;
+    const card=document.createElement("article");
+    card.className="pet-notification";
+    const head=document.createElement("div");
+    head.className="pet-notification-head";
+    const source=document.createElement("span");
+    source.className="pet-notification-source";
+    source.textContent=n?.source||"Agent";
+    const close=document.createElement("button");
+    close.type="button";
+    close.className="pet-notification-close";
+    close.setAttribute("aria-label","Dismiss notification");
+    close.textContent="×";
+    close.addEventListener("click",()=>card.remove());
+    head.append(source,close);
+    const message=document.createElement("p");
+    message.textContent=n?.message||"Task finished";
+    const status=document.createElement("span");
+    status.className="pet-notification-status";
+    status.dataset.status=n?.status||"done";
+    status.textContent=(n?.status||"done").toUpperCase();
+    card.append(head,message,status);
+    stack.append(card), pluginHost.emit("notification", n), setTimeout(()=>card.remove(),9000)
+  }
+  function ks(t){
+    const e=X("#toast");
+    e.textContent=t, e.hidden=!1, clearTimeout(We), We=setTimeout(()=>{
+      e.hidden=!0
+    }, 4500)
+  }
+  function $t(t){
+    console.error(t), ks(typeof t=="string"?t:"That action did not complete. Try again from the menu bar.")
+  }
+  function he(t){
+    J=ft.frame(t, R.scale), pn.sync(R.duelVoice?ft.duelStart:null, t), pluginHost.emit("pet:frame", {
+      input:t, settings:R
     })
   }
-  gn=t, await wn()
-}
-async function wn(t=xn(H.pose)){
-  bn=t;
-  const[e, n, s, o, i, r, a, l]=t, h=Yt(H.pose), u=J?ms(J, H.pose):void 0;
-  if(Bt=[...On(R.scale, {
-    x:e, y:n
-  }, s, o, {
-    x:i, y:r
-  }, {
-    x:a, y:l
-  }, h, u), ...gn], !Nt){
-    Nt=!0;
-    try{
-      for(;
-      Bt;){
-        const d=Bt;
-        Bt=null;
-        const c=JSON.stringify(d);
-        c!==Ye&&(await Z.hitRegions(d), Ye=c)
-      }
-      
-    }
-    catch(d){
-      $t(d)
-    }
-    finally{
-      Nt=!1
-    }
-    
+  function It(t){
+    zc(t), setLanguage(t.language||"en"), le.configure(R, t), R={
+      ...t
+    }, H.configure(R);
+    const e=performance.now();
+    ft.select(R.breed, e, R.handoverAnimation&&pt&&(F||!document.hidden)&&!R.reducedMotion&&!R.paused), he(e), de(), rt?.setSettings(t), document.body.classList.toggle("is-private", R.privacyMode), document.body.classList.toggle("is-paused", R.paused), X("#recover-interaction").hidden=!R.clickThrough, Tn(), Et(), pluginHost.sync(R)
   }
-  
-}
-function Sn(){
-  j||(j=document.createElement("div"), j.className="preview-settings", document.body.append(j), rt=zn(j, ()=>{
-    j?.remove(), j=void 0, rt=void 0
-  }), rt.setSettings(R), yt&&rt.setStatus(yt), j.querySelector("#close-settings")?.focus())
-}
-function He(t){
-  le.receive(t, R, pt&&(F||!document.hidden)), yt=t, H.receive(t), Tn(), rt?.setStatus(t);
-  const e=performance.now();
-  F&&pt&&e-Ht>90&&Pn(e)
-}
-async function kn(){
-  if(!F)return;
-  const t=()=>window.innerWidth>=C.width-2&&window.innerHeight>=C.height-2;
-  if(!t()){
-    for(let e=0;
-    e<2&&!t();
-    e++)try{
-      ee=await Z.resetWindowBounds(Math.round(C.width*devicePixelRatio), Math.round(C.height*devicePixelRatio)), await new Promise(n=>setTimeout(n, 300))
+  function zc(settings){
+    for(const cat of settings.customCats||[]){
+      if(cat?.id)registerPalette(cat, "Custom cat")
+    }
+  }
+  function de(){
+    const t=Dn[R.breed];
+    Ct.setAttribute("aria-label", J?`Switching cats, ${t} selected`:`${t} sits on the floor and reaches for the keyboard and mouse in front`)
+  }
+  async function Mn(t){
+    const e=++qe;
+    try{
+      const n=await Z.updateSettings(t);
+      e===qe&&It(n)
     }
     catch(n){
-      console.warn("Window size calibration failed", n)
+      $t(n), It(R)
     }
-    t()||(vn=!0, console.warn("Viewport and scene mismatch", window.innerWidth, window.innerHeight, window.devicePixelRatio))
+
   }
-  
-}
-function Ps(){
-  const t=Ct.getContext("2d");
-  if(!t)return;
-  t.save(), t.setTransform(1, 0, 0, 1, 0, 0), t.fillStyle="#b3261e", t.font=`600 ${Math.round(13*devicePixelRatio)}px sans-serif`;
-  const e=`Viewport ${window.innerWidth}×${window.innerHeight} @${devicePixelRatio.toFixed(2)}x${ee?`·${
-    ee
-  }
-  `:""}`;
-  t.fillText(e, 8*devicePixelRatio, 18*devicePixelRatio), t.restore()
-}
-function Pn(t){
-  const e=H.update(Math.min((t-St)/1e3, .06), Date.now()), n=J!==null;
-  he(t), (n||J)&&(e.bubbles.length=0), n&&!J&&de(), yn.draw(e, R, Date.now(), J), St=t, Ht=t, vn&&Ps();
-  const s=xn(e);
-  (J?t-De>=33:n||s.some((o, i)=>o!==bn[i]))&&(De=t, wn(s))
-}
-function ne(t){
-  if(mn)return;
-  if(!F&&document.hidden||!pt){
-    St=t, requestAnimationFrame(ne);
-    return
-  }
-  const n=(H.pose.active||ft.playing)&&!R.paused?1e3/60:1e3/24;
-  t-Ht>=n-1&&Pn(t), requestAnimationFrame(ne)
-}
-X("#recover-interaction").addEventListener("click", ()=>{
-  Mn({
-    clickThrough:!1
-  })
-});
-X(".pet-stage").addEventListener("contextmenu", t=>{
-  t.preventDefault(), F&&Z.openMenu?.({
-    x:t.clientX, y:t.clientY
-  }).catch($t)
-});
-let st=null;
-Ct.addEventListener("pointerdown", t=>{
-  t.button===0&&!t.ctrlKey&&F&&(st={
-    x:t.clientX, y:t.clientY
-  })
-});
-Ct.addEventListener("pointermove", t=>{
-  st&&Math.hypot(t.clientX-st.x, t.clientY-st.y)>5&&(st=null, Z.drag().catch($t))
-});
-window.addEventListener("pointerup", ()=>{
-  st=null
-});
-window.addEventListener("blur", ()=>{
-  st=null, H.resetInput()
-});
-function Cn(){
-  if(!ft.playing)return;
-  const t=performance.now();
-  ft.select(R.breed, t, !1), he(t), de(), Et()
-}
-document.addEventListener("visibilitychange", ()=>{
-  H.resetInput(), St=performance.now(), !F&&document.hidden&&Cn()
-});
-window.addEventListener("resize", ()=>{
-  yn.resize(), Et(), kn()
-});
-for(const t of document.querySelectorAll("[data-demo]"))t.addEventListener("click", ()=>{
-  Z.demo(t.dataset.demo), t.classList.add("playing"), setTimeout(()=>t.classList.remove("playing"), 1400)
-});
-F||X("#preview-prefs").addEventListener("click", Sn);
-async function Cs(){
-  try{
-    let t=!1;
-    const e=await Z.start(He, s=>{
-      t=!0, It(s)
-    }, s=>{
-      s==="hide"?(pt=!1, H.resetInput(), Cn()):s==="show"&&(pt=!0, H.resetInput(), St=performance.now())
-    }, showPetNotification);
-    t||It(e.settings), He(e.input), pluginHost.emit("app:ready", R), observeTranslations(), applyTranslations(document), await Et(), kn();
-    const n=new URLSearchParams(location.search).get("demo");
-    !F&&n&&setTimeout(()=>Z.demo(n), 600), !F&&new URLSearchParams(location.search).has("settings")&&setTimeout(()=>Sn(), 700), Object.assign(window, {
-      __mosslingDebug:{
-        demo:s=>Z.demo(s), openSettings:Sn, setSettings:s=>Mn(s), snapshot:()=>({
-          settings:R, input:yt, pose:{
-            ...H.pose, pressed:[...H.pose.pressed], buttons:[...H.pose.buttons], flashes:[...H.pose.flashes]
-          }
-          
-        })
+  function Tn(){
+    const t=yt?.permissions;
+    let e="The cat is here · Browser preview";
+    if(F){
+      if(e="", t&&!t.listenerRunning){
+        let n=`System Settings → Privacy & Security → Input Monitoring, enable ${vt}`;
+        t.supported?t.inputMonitoring&&(n=`If it stays disconnected, quit and reopen ${vt}`):n="Global input is not supported on this system.", e=`Input sync disconnected
+${n}`
       }
-      
+
+    }else R.privacyMode?e=yt?.typingActive?"Secure input · Anonymous paw taps":"Secure input · Privacy mode":R.paused&&(e="Taking a break. The cat is too.");
+    e!==Ie&&(Ie=e, X("#status-text").textContent=e, X("#status").hidden=!e, Et()), X("#status").classList.toggle("needs-permission", F&&!!e), X("#status").classList.toggle("private-status", !F&&R.privacyMode)
+  }
+  async function Et(){
+    const t=[], e=X(".pet-stage").getBoundingClientRect();
+    if(R.clickThrough){
+      const n=X("#recover-interaction").getBoundingClientRect();
+      e.width>0&&e.height>0&&n.width>0&&t.push({
+        x:(n.left-e.left)*C.width/e.width, y:(n.top-e.top)*C.height/e.height, width:n.width*C.width/e.width, height:n.height*C.height/e.height, kind:"rect", recovery:!0
+      })
+    }
+    gn=t, await wn()
+  }
+  async function wn(t=xn(H.pose)){
+    bn=t;
+    const[e, n, s, o, i, r, a, l]=t, h=Yt(H.pose), u=J?ms(J, H.pose):void 0;
+    if(Bt=[...On(R.scale, {
+      x:e, y:n
+    }, s, o, {
+      x:i, y:r
+    }, {
+      x:a, y:l
+    }, h, u), ...gn], !Nt){
+      Nt=!0;
+      try{
+        for(;
+        Bt;){
+          const d=Bt;
+          Bt=null;
+          const c=JSON.stringify(d);
+          c!==Ye&&(await Z.hitRegions(d), Ye=c)
+        }
+
+      }
+      catch(d){
+        $t(d)
+      }
+      finally{
+        Nt=!1
+      }
+
+    }
+
+  }
+  function Sn(){
+    j||(j=document.createElement("div"), j.className="preview-settings", document.body.append(j), rt=zn(j, ()=>{
+      j?.remove(), j=void 0, rt=void 0
+    }), rt.setSettings(R), yt&&rt.setStatus(yt), j.querySelector("#close-settings")?.focus())
+  }
+  function He(t){
+    le.receive(t, R, pt&&(F||!document.hidden)), yt=t, H.receive(t), Tn(), rt?.setStatus(t);
+    const e=performance.now();
+    F&&pt&&e-Ht>90&&Pn(e)
+  }
+  async function kn(){
+    if(!F)return;
+    const t=()=>window.innerWidth>=C.width-2&&window.innerHeight>=C.height-2;
+    if(!t()){
+      for(let e=0;
+      e<2&&!t();
+      e++)try{
+        ee=await Z.resetWindowBounds(Math.round(C.width*devicePixelRatio), Math.round(C.height*devicePixelRatio)), await new Promise(n=>setTimeout(n, 300))
+      }
+      catch(n){
+        console.warn("Window size calibration failed", n)
+      }
+      t()||(vn=!0, console.warn("Viewport and scene mismatch", window.innerWidth, window.innerHeight, window.devicePixelRatio))
+    }
+
+  }
+  function Ps(){
+    const t=Ct.getContext("2d");
+    if(!t)return;
+    t.save(), t.setTransform(1, 0, 0, 1, 0, 0), t.fillStyle="#b3261e", t.font=`600 ${Math.round(13*devicePixelRatio)}px sans-serif`;
+    const e=`Viewport ${window.innerWidth}×${window.innerHeight} @${devicePixelRatio.toFixed(2)}x${ee?`·${
+      ee
+    }
+  `:""}`;
+    t.fillText(e, 8*devicePixelRatio, 18*devicePixelRatio), t.restore()
+  }
+  function Pn(t){
+    const e=H.update(Math.min((t-St)/1e3, .06), Date.now()), n=J!==null;
+    he(t), (n||J)&&(e.bubbles.length=0), n&&!J&&de(), yn.draw(e, R, Date.now(), J), St=t, Ht=t, vn&&Ps();
+    const s=xn(e);
+    (J?t-De>=33:n||s.some((o, i)=>o!==bn[i]))&&(De=t, wn(s))
+  }
+  function ne(t){
+    if(mn)return;
+    if(!F&&document.hidden||!pt){
+      St=t, requestAnimationFrame(ne);
+      return
+    }
+    const n=(H.pose.active||ft.playing)&&!R.paused?1e3/60:1e3/24;
+    t-Ht>=n-1&&Pn(t), requestAnimationFrame(ne)
+  }
+  X("#recover-interaction").addEventListener("click", ()=>{
+    Mn({
+      clickThrough:!1
     })
+  });
+  X(".pet-stage").addEventListener("contextmenu", t=>{
+    t.preventDefault(), F&&Z.openMenu?.({
+      x:t.clientX, y:t.clientY
+    }).catch($t)
+  });
+  let st=null;
+  Ct.addEventListener("pointerdown", t=>{
+    t.button===0&&!t.ctrlKey&&F&&(st={
+      x:t.clientX, y:t.clientY
+    })
+  });
+  Ct.addEventListener("pointermove", t=>{
+    st&&Math.hypot(t.clientX-st.x, t.clientY-st.y)>5&&(st=null, Z.drag().catch($t))
+  });
+  window.addEventListener("pointerup", ()=>{
+    st=null
+  });
+  window.addEventListener("blur", ()=>{
+    st=null, H.resetInput()
+  });
+  function Cn(){
+    if(!ft.playing)return;
+    const t=performance.now();
+    ft.select(R.breed, t, !1), he(t), de(), Et()
   }
-  catch(t){
-    $t(t), X("#status-text").textContent=`Connection incomplete
+  document.addEventListener("visibilitychange", ()=>{
+    H.resetInput(), St=performance.now(), !F&&document.hidden&&Cn()
+  });
+  window.addEventListener("resize", ()=>{
+    yn.resize(), Et(), kn()
+  });
+  for(const t of document.querySelectorAll("[data-demo]"))t.addEventListener("click", ()=>{
+    Z.demo(t.dataset.demo), t.classList.add("playing"), setTimeout(()=>t.classList.remove("playing"), 1400)
+  });
+  F||X("#preview-prefs").addEventListener("click", Sn);
+  async function Cs(){
+    try{
+      let t=!1;
+      const e=await Z.start(He, s=>{
+        t=!0, It(s)
+      }, s=>{
+        s==="hide"?(pt=!1, H.resetInput(), Cn()):s==="show"&&(pt=!0, H.resetInput(), St=performance.now())
+      }, showPetNotification);
+      t||It(e.settings), He(e.input), pluginHost.emit("app:ready", R), observeTranslations(), applyTranslations(document), await Et(), kn();
+      const n=new URLSearchParams(location.search).get("demo");
+      !F&&n&&setTimeout(()=>Z.demo(n), 600), !F&&new URLSearchParams(location.search).has("settings")&&setTimeout(()=>Sn(), 700), Object.assign(window, {
+        __mosslingDebug:{
+          demo:s=>Z.demo(s), openSettings:Sn, setSettings:s=>Mn(s), snapshot:()=>({
+            settings:R, input:yt, pose:{
+              ...H.pose, pressed:[...H.pose.pressed], buttons:[...H.pose.buttons], flashes:[...H.pose.flashes]
+            }
+
+          })
+        }
+
+      })
+    }
+    catch(t){
+      $t(t), X("#status-text").textContent=`Connection incomplete
 Quit and reopen ${vt}`, X("#status").hidden=!1
+    }
+    requestAnimationFrame(ne)
   }
-  requestAnimationFrame(ne)
+  window.addEventListener("beforeunload", ()=>{
+    mn=!0, le.dispose(), pn.dispose(), Z.dispose()
+  });
+  Cs();
 }
-window.addEventListener("beforeunload", ()=>{
-  mn=!0, le.dispose(), pn.dispose(), Z.dispose()
-});
-Cs();

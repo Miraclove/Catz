@@ -38,9 +38,31 @@ const fallback = {
     [0.43, 0.98], [0.32, 0.93], [0.26, 0.82]],
 };
 const coatFragments = new WeakMap();
+const pigment = {
+  mask: { fade: 6.1, edge: 2.8, veil: 0.48, core: 0.61 },
+  patch: { fade: 4.5, edge: 2.2, veil: 0.38, core: 1 },
+  blaze: { fade: 4.8, edge: 2.0, veil: 0.55, core: 0.78 },
+  muzzle: { fade: 6.3, edge: 2.6, veil: 0.6, core: 0.64 },
+};
 
 export function hasFaceMarkings(coat) {
   return Boolean(coat.faceMask || coat.muzzle || coat.blaze || coat.faceMarkings?.length);
+}
+
+export function fillFurMarking(context, path, color, feather = 2.5) {
+  const transform = context.getTransform();
+  const offset = context.canvas.width + 16;
+  context.save();
+  // Paint the blurred color in place while keeping the opaque source path
+  // outside the canvas. The caller's silhouette clip still applies.
+  context.setTransform(transform.a, transform.b, transform.c, transform.d, transform.e - offset, transform.f);
+  context.shadowColor = color;
+  context.shadowBlur = 2 * feather * Math.hypot(transform.a, transform.b);
+  context.shadowOffsetX = offset;
+  context.shadowOffsetY = 0;
+  context.fillStyle = color;
+  context.fill(path);
+  context.restore();
 }
 
 function area(a, b, c) {
@@ -72,6 +94,27 @@ function clipPolygon(polygon, triangle) {
   return polygon;
 }
 
+function roundCorners(points) {
+  const toward = ([x, y], [otherX, otherY]) => [x * 0.77 + otherX * 0.23, y * 0.77 + otherY * 0.23];
+  return points.flatMap((point, index) => [
+    toward(point, points.at(index - 1)),
+    toward(point, points[(index + 1) % points.length]),
+  ]);
+}
+
+function furOutline(points, kind) {
+  const smoothed = roundCorners(roundCorners(points));
+  if (kind === "blaze") return smoothed;
+  // Short clumps follow the cheek outward and the muzzle downward. Keeping
+  // them in the face atlas lets the same clumps follow the moving head.
+  return smoothed.flatMap(([u, v], index) => {
+    const [nextU, nextV] = smoothed[(index + 1) % smoothed.length];
+    const width = Math.hypot(nextU - u, nextV - v);
+    const tuft = Math.min(width * 0.42, 0.019) * (0.55 + 0.45 * Math.sin(index * 2.4));
+    return [[u, v], [(u + nextU) / 2 + (u - 0.5) * tuft, (v + nextV) / 2 + tuft]];
+  });
+}
+
 function compileLayers(coat, mirror) {
   const colors = {
     mask: coat.faceMask || (!coat.faceMarkings && (coat.muzzle || coat.blaze) && coat.point),
@@ -86,7 +129,8 @@ function compileLayers(coat, mirror) {
       ? [{ color: colors[kind], points: fallback[kind] }]
       : authored;
     for (const shape of shapes) {
-      const polygon = mirror ? shape.points.map(([u, v]) => [1 - u, v]) : shape.points;
+      const rounded = furOutline(shape.points, kind);
+      const polygon = mirror ? rounded.map(([u, v]) => [1 - u, v]) : rounded;
       const fragments = [];
       for (const indices of triangles) {
         const triangle = indices.map((index) => vertices[index]);
@@ -101,7 +145,7 @@ function compileLayers(coat, mirror) {
         ]);
         fragments.push({ indices, weights });
       }
-      layers.push({ color: shape.color, fragments });
+      layers.push({ color: shape.color, fragments, pigment: pigment[kind] });
     }
   }
   return layers;
@@ -138,8 +182,14 @@ export function drawFaceMarkings(context, head, coat, { project, morph, gazeY, e
       });
       path.closePath();
     }
-    context.fillStyle = layer.color;
-    context.fill(path);
+    context.save();
+    const opacity = context.globalAlpha;
+    const { fade, edge, veil, core } = layer.pigment;
+    context.globalAlpha = opacity * veil;
+    fillFurMarking(context, path, layer.color, fade);
+    context.globalAlpha = opacity * core;
+    fillFurMarking(context, path, layer.color, edge);
+    context.restore();
   }
   context.restore();
 }

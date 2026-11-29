@@ -18,6 +18,9 @@
   </head>
   <body>
     <div id="app"></div>
-    <script type="module" src="/src/pet-stage.js"></script>
+    <script type="module">
+      import { mountDesktopPet } from "/src/pet-stage.js";
+      mountDesktopPet(document.getElementById("app"));
+    </script>
   </body>
 </html>
