@@ -2,6 +2,17 @@
 
 All notable changes to Catz. The release page uses the matching file under `docs/releases/`.
 
+## 0.4.1 — 2026-11-28
+
+### Changed
+
+- Renamed the custom cat page in Settings to **Add Your Cat** across all eight interface languages.
+- Refreshed the repository README with a preview from the Catz renderer and clearer download and setup links.
+
+### Fixed
+
+- Replaced the outdated settings screenshot on the product site and kept existing setup guide links working after the rename.
+
 ## 0.4.0 — 2026-11-28
 
 ### Added

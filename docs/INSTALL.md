@@ -5,10 +5,10 @@
 Installer:
 
 ```text
-https://github.com/Miraclove/Catz/releases/download/v0.4.0/Catz_0.4.0_x64-setup.exe
+https://github.com/Miraclove/Catz/releases/download/v0.4.1/Catz_0.4.1_x64-setup.exe
 ```
 
-Compare `Get-FileHash .\Catz_0.4.0_x64-setup.exe -Algorithm SHA256` with the Windows entry in the [v0.4.0 checksums](https://github.com/Miraclove/Catz/releases/download/v0.4.0/SHA256SUMS.txt).
+Compare `Get-FileHash .\Catz_0.4.1_x64-setup.exe -Algorithm SHA256` with the Windows entry in the [v0.4.1 checksums](https://github.com/Miraclove/Catz/releases/download/v0.4.1/SHA256SUMS.txt).
 
 The installer is unsigned, so Windows SmartScreen may show "Windows protected your PC". Choose **More info → Run anyway**. The app is installed per-user under `%LOCALAPPDATA%\Catz`; no administrator rights are needed. WebView2 is installed by the bootstrapper if the machine does not already have it.
 
@@ -31,20 +31,20 @@ Tauri macOS bundles must be produced on macOS. The included GitHub Actions workf
 The workflow uploads:
 
 ```text
-catz-macos-universal/Catz_0.4.0_universal.dmg
+catz-macos-universal/Catz_0.4.1_universal.dmg
 catz-macos-universal/Catz-universal.app.zip
 ```
 
 Download:
 
 ```text
-https://github.com/Miraclove/Catz/releases/download/v0.4.0/Catz_0.4.0_universal.dmg
-https://github.com/Miraclove/Catz/releases/download/v0.4.0/Catz-universal.app.zip
+https://github.com/Miraclove/Catz/releases/download/v0.4.1/Catz_0.4.1_universal.dmg
+https://github.com/Miraclove/Catz/releases/download/v0.4.1/Catz-universal.app.zip
 ```
 
-Compare `shasum -a 256 Catz_0.4.0_universal.dmg` with the DMG entry in the [v0.4.0 checksums](https://github.com/Miraclove/Catz/releases/download/v0.4.0/SHA256SUMS.txt).
+Compare `shasum -a 256 Catz_0.4.1_universal.dmg` with the DMG entry in the [v0.4.1 checksums](https://github.com/Miraclove/Catz/releases/download/v0.4.1/SHA256SUMS.txt).
 
-Release: <https://github.com/Miraclove/Catz/releases/tag/v0.4.0>
+Release: <https://github.com/Miraclove/Catz/releases/tag/v0.4.1>
 
 The GitHub release contains the Windows NSIS installer, the Universal DMG, the app zip and the combined `SHA256SUMS.txt`.
 
@@ -110,7 +110,7 @@ Catz must be running. See [AGENTS.md](AGENTS.md) for configuration snippets and 
 
 ## Notes
 
-- No auto-update, telemetry or accounts are implemented.
+- Catz has no telemetry or accounts.
 - Input content is never recorded. The app stores preferences and the window position.
 - Model discovery checks the selected provider without sending photos. **Generate cat** sends the selected photos to that provider. **Save key** stores the credential in the OS keychain.
 - MCP notifications are loopback-only. External MCP servers are local processes you configure.

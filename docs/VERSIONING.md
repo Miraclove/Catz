@@ -15,6 +15,7 @@ Do not bump the version for every commit, documentation change or CI change. A v
 - `0.3.0` — MIT, multilingual UI, homepage and combined release pipeline.
 - `0.3.1` — patch for photo-specific face markings, side-view projection and the model picker.
 - `0.4.0` — GitHub updates, named vision providers and a three-view editor for custom cats.
+- `0.4.1` — Add Your Cat naming across settings, the website and the setup guide.
 
 ## Release checklist
 
