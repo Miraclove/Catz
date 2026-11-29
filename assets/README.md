@@ -1,4 +1,6 @@
-# Audio assets
+# Catz assets
+
+## Audio
 
 Catz sound effects. The filenames are descriptive and stable; paths are referenced by `src/settings-panel.js` and `src/pet-stage.js`.
 
@@ -12,4 +14,21 @@ Catz sound effects. The filenames are descriptive and stable; paths are referenc
 
 All WAV files were decoded and re-encoded as clean PCM with no RIFF INFO or source metadata.
 
-The PNG files in this directory are the icon source, tray icons and the master 1024 × 1024 app icon.
+## App icon
+
+The packaged app icon comes from the same cat-head renderer as the running tray and taskbar icons. The master is `assets/icon-master.png`, a transparent 1024 × 1024 PNG of the default black cat.
+
+To regenerate it, start `npm run dev` and open the local preview. Run this code in the preview's browser console and save the downloaded image over `assets/icon-master.png`.
+
+```js
+const { drawDesktopIcon } = await import("/src/pet-stage.js");
+const canvas = document.createElement("canvas");
+canvas.width = canvas.height = 1024;
+drawDesktopIcon(canvas);
+const download = document.createElement("a");
+download.href = canvas.toDataURL("image/png");
+download.download = "icon-master.png";
+download.click();
+```
+
+Run `npm run tauri -- icon assets/icon-master.png` from the repository root to regenerate `src-tauri/icons`. The Windows executable embeds `icon.ico`, and the tray uses the generated `32x32.png` at startup.

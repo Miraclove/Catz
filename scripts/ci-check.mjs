@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const releaseVersion = "0.3.1";
+const releaseVersion = "0.4.0";
 const SKIP = new Set(["node_modules", "target", ".git", "dist", ".toolchain", "artifacts", ".tmp"]);
 const TEXT_EXTENSIONS = new Set([".js", ".json", ".html", ".css", ".md", ".toml", ".yml", ".yaml", ".rs", ".ps1", ".mjs"]);
 const errors = [];
@@ -43,6 +43,8 @@ if (Object.keys(TRANSLATIONS).sort().join(",") !== translatedLanguages.join(",")
 if (!Array.isArray(SOURCE) || SOURCE.length < 100) {
   errors.push(`i18n source list is too short (${SOURCE?.length ?? 0})`);
 }
+const placeholders = (message) => [...message.matchAll(/\{\w+\}/g)].map(([token]) => token).sort().join(",");
+if (new Set(SOURCE).size !== SOURCE.length) errors.push("i18n source list has duplicate entries");
 for (const [locale, values] of Object.entries(TRANSLATIONS)) {
   if (!Array.isArray(values) || values.length !== SOURCE.length) {
     errors.push(`i18n ${locale} has ${values?.length ?? 0} values, expected ${SOURCE.length}`);
@@ -51,6 +53,8 @@ for (const [locale, values] of Object.entries(TRANSLATIONS)) {
   values.forEach((value, index) => {
     if (typeof value !== "string" || !value.trim()) {
       errors.push(`i18n ${locale} entry ${index} is empty`);
+    } else if (placeholders(value) !== placeholders(SOURCE[index])) {
+      errors.push(`i18n ${locale} entry ${index} has mismatched placeholders`);
     }
   });
 }

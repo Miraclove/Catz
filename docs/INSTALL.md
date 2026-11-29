@@ -5,10 +5,10 @@
 Installer:
 
 ```text
-https://github.com/Miraclove/Catz/releases/download/v0.3.1/Catz_0.3.1_x64-setup.exe
+https://github.com/Miraclove/Catz/releases/download/v0.4.0/Catz_0.4.0_x64-setup.exe
 ```
 
-Compare `Get-FileHash .\Catz_0.3.1_x64-setup.exe -Algorithm SHA256` with the Windows entry in the [v0.3.1 checksums](https://github.com/Miraclove/Catz/releases/download/v0.3.1/SHA256SUMS.txt).
+Compare `Get-FileHash .\Catz_0.4.0_x64-setup.exe -Algorithm SHA256` with the Windows entry in the [v0.4.0 checksums](https://github.com/Miraclove/Catz/releases/download/v0.4.0/SHA256SUMS.txt).
 
 The installer is unsigned, so Windows SmartScreen may show "Windows protected your PC". Choose **More info → Run anyway**. The app is installed per-user under `%LOCALAPPDATA%\Catz`; no administrator rights are needed. WebView2 is installed by the bootstrapper if the machine does not already have it.
 
@@ -31,20 +31,20 @@ Tauri macOS bundles must be produced on macOS. The included GitHub Actions workf
 The workflow uploads:
 
 ```text
-catz-macos-universal/Catz_0.3.1_universal.dmg
+catz-macos-universal/Catz_0.4.0_universal.dmg
 catz-macos-universal/Catz-universal.app.zip
 ```
 
 Download:
 
 ```text
-https://github.com/Miraclove/Catz/releases/download/v0.3.1/Catz_0.3.1_universal.dmg
-https://github.com/Miraclove/Catz/releases/download/v0.3.1/Catz-universal.app.zip
+https://github.com/Miraclove/Catz/releases/download/v0.4.0/Catz_0.4.0_universal.dmg
+https://github.com/Miraclove/Catz/releases/download/v0.4.0/Catz-universal.app.zip
 ```
 
-Compare `shasum -a 256 Catz_0.3.1_universal.dmg` with the DMG entry in the [v0.3.1 checksums](https://github.com/Miraclove/Catz/releases/download/v0.3.1/SHA256SUMS.txt).
+Compare `shasum -a 256 Catz_0.4.0_universal.dmg` with the DMG entry in the [v0.4.0 checksums](https://github.com/Miraclove/Catz/releases/download/v0.4.0/SHA256SUMS.txt).
 
-Release: <https://github.com/Miraclove/Catz/releases/tag/v0.3.1>
+Release: <https://github.com/Miraclove/Catz/releases/tag/v0.4.0>
 
 The GitHub release contains the Windows NSIS installer, the Universal DMG, the app zip and the combined `SHA256SUMS.txt`.
 
@@ -59,6 +59,12 @@ npm run tauri build -- --target universal-apple-darwin
 The resulting `.dmg` is in `src-tauri/target/universal-apple-darwin/release/bundle/dmg/`.
 
 Because the build is unsigned, first launch requires **Control-click → Open**, or **System Settings → Privacy & Security → Open Anyway**. Then open **System Settings → Privacy & Security → Input Monitoring**, enable Catz, and restart the app.
+
+## Software updates
+
+Catz checks GitHub for a newer stable release shortly after startup and every 12 hours while it runs. It shows one desktop reminder for each new version. Open **Settings → General → Software Update** or choose **Software Update** from the tray menu to check manually.
+
+Choose **Download and open installer** to update. Catz verifies the download against the GitHub release's SHA-256 checksum before opening it. Complete the Windows installer, or open the downloaded macOS disk image and replace Catz in Applications. **View on GitHub** opens the release notes and downloads.
 
 ## Language
 
@@ -75,12 +81,14 @@ Open **Settings → General → Language** and choose English, 简体中文, 日
 ## AI Cat Studio
 
 1. Open **Settings → AI Cat Studio**.
-2. Choose one cat photo.
-3. Enter an OpenAI-compatible base URL and an API key, or use a key already saved in the OS keychain.
-4. Press **Load models** and choose a vision-capable model. You can also enter its ID manually.
-5. Press **Generate cat**, then review the profile and choose **Add cat & preview**. Use **Use local palette** for offline generation.
+2. Select a **Provider**. For **Custom OpenAI-compatible**, enter its base URL.
+3. Paste its API key. Vision models load automatically for that connection. Use **Save key** to keep the key in your OS keychain, or **Enter model ID** to specify a model manually. Ollama can run without a key.
+4. Choose a clear portrait and, if available, a separate back photo. Click **Generate cat** or use **Use local palette** to work offline.
+5. Check **Front**, **Side** and **Back**. Use **Fine-tune** to change colors for individual parts or add, move, resize and remove face or back markings. Select **Add cat** to use the draft, or pick a cat under **Saved cats** to edit its existing profile.
 
-The model must accept image input. DeepSeek-style base URLs and keys work when the configured model supports images; otherwise use a vision-capable OpenAI-compatible provider. See [AGENTS.md](AGENTS.md) for MCP and agent hooks, and [PLUGINS.md](PLUGINS.md) for the plugin format.
+The picker uses the provider's model metadata and known image-capable models. If an endpoint omits a model's capabilities, enter the ID of a model that accepts images and returns text. Keys are stored per provider. Custom keys are also scoped to the configured endpoint. An older key may need to be entered again once.
+
+The generation prompt asks for the individual cat's visible colors and markings, including separate ear, leg, sock and tail colors. The first photo establishes the portrait. A second photo, when supplied, establishes the back. The model returns JSON with hex colors and bounded polygons. A rear polygon uses coordinates from left to right as seen from behind, then from shoulders to tail base. If the photos leave the back hidden, the model leaves those markings empty so you can add them in the editor. [Generation prompt and parser](../src-tauri/src/ai.rs)
 
 ## MCP and agent notifications
 
@@ -102,6 +110,6 @@ Catz must be running. See [AGENTS.md](AGENTS.md) for configuration snippets and 
 
 - No auto-update, telemetry or accounts are implemented.
 - Input content is never recorded. The app stores preferences and the window position.
-- **Load models** contacts the configured provider to fetch model IDs. The photo is sent to that provider when you press **Generate cat**. **Save key** stores the credential in the OS keychain.
+- Model discovery checks the selected provider without sending photos. **Generate cat** sends the selected photos to that provider. **Save key** stores the credential in the OS keychain.
 - MCP notifications are loopback-only. External MCP servers are local processes you configure.
 - Plugins are local folders under `%APPDATA%\com.miraclove.catz\plugins` (Windows) or `~/Library/Application Support/com.miraclove.catz/plugins` (macOS). Only enable plugins you trust.

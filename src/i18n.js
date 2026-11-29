@@ -12,6 +12,7 @@ export const LANGUAGES = [
 ];
 
 const SUPPORTED = new Set(LANGUAGES.map((language) => language.id));
+const LOCALIZED_ATTRIBUTES = ["placeholder", "aria-label", "title", "alt"];
 const originals = new WeakMap();
 const attributeOriginals = new WeakMap();
 let currentLanguage = "en";
@@ -261,50 +262,59 @@ export function setLanguage(value) {
   for (const [source, translated] of Object.entries(EXTRA[next] || {})) {
     lookup.set(source, translated);
   }
+  applyTranslations(document.querySelector("head > title"));
   applyTranslations(document.body);
 }
 
-export function t(text) {
-  if (currentLanguage === "en") return text;
-  return lookup.get(text) || text;
+export function t(text, values) {
+  const message = lookup.get(text) || text;
+  if (!values) return message;
+  return message.replace(/\{(\w+)\}/g, (token, name) =>
+    Object.hasOwn(values, name) ? String(values[name]) : token,
+  );
+}
+
+export function setLocalizedText(element, text, values) {
+  const node = document.createTextNode(text);
+  originals.set(node, { text, values });
+  element.replaceChildren(node);
+  translateTextNode(node);
+}
+
+export function setLocalizedAttribute(element, name, text, values) {
+  const attributes = attributeOriginals.get(element) ?? new Map();
+  attributes.set(name, { text, values });
+  attributeOriginals.set(element, attributes);
+  element.setAttribute(name, t(text, values));
 }
 
 function translateTextNode(node) {
-  if (!node || node.nodeType !== Node.TEXT_NODE) return;
+  if (node.parentElement?.closest("script, style, code, pre, textarea, [translate='no']")) return;
   const raw = node.nodeValue;
-  if (raw === null) return;
-  const trimmed = raw.trim();
-  if (!trimmed) return;
-  const parent = node.parentElement;
-  if (parent && ["SCRIPT", "STYLE", "CODE", "PRE", "TEXTAREA"].includes(parent.tagName)) return;
-  let original = originals.get(node);
-  if (original === undefined) {
-    original = raw;
-    originals.set(node, raw);
+  if (!raw?.trim()) return;
+  let message = originals.get(node);
+  if (message === undefined) {
+    message = { text: raw };
+    originals.set(node, message);
   }
-  const originalTrimmed = original.trim();
-  const translated = currentLanguage === "en" ? originalTrimmed : lookup.get(originalTrimmed) || originalTrimmed;
-  const leading = original.match(/^\s*/)?.[0] ?? "";
-  const trailing = original.match(/\s*$/)?.[0] ?? "";
-  const next = `${leading}${translated}${trailing}`;
+  const leading = message.text.match(/^\s*/)?.[0] ?? "";
+  const trailing = message.text.match(/\s*$/)?.[0] ?? "";
+  const next = `${leading}${t(message.text.trim(), message.values)}${trailing}`;
   if (node.nodeValue !== next) node.nodeValue = next;
 }
 
 function translateAttributes(element) {
-  if (!element?.getAttribute) return;
-  const names = ["placeholder", "aria-label", "title"];
-  let originalsForElement = attributeOriginals.get(element);
-  if (!originalsForElement) {
-    originalsForElement = new Map();
-    attributeOriginals.set(element, originalsForElement);
-  }
-  for (const name of names) {
+  if (element.closest("[translate='no']")) return;
+  for (const name of LOCALIZED_ATTRIBUTES) {
     const value = element.getAttribute(name);
     if (value === null) continue;
-    if (!originalsForElement.has(name)) originalsForElement.set(name, value);
-    const original = originalsForElement.get(name).trim();
-    const translated = currentLanguage === "en" ? original : lookup.get(original) || original;
-    if (value !== translated) element.setAttribute(name, translated);
+    const message = attributeOriginals.get(element)?.get(name);
+    if (message) {
+      const translated = t(message.text, message.values);
+      if (value !== translated) element.setAttribute(name, translated);
+    } else {
+      setLocalizedAttribute(element, name, value.trim());
+    }
   }
 }
 

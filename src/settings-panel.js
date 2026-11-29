@@ -1,3 +1,5 @@
+import { setLocalizedText } from "./i18n.js";
+
 (function(){
   const t=document.createElement("link").relList;
   if(t&&t.supports&&t.supports("modulepreload"))return;
@@ -110,7 +112,7 @@ const B={
   crisp:"Crisp Click", g502:"Logitech G502"
 }, X={
   keyboardSound:!1, mouseSound:!1, keyboardTone:"mx-clear", mouseTone:"crisp", keyboardVolume:50, mouseVolume:50, breed:"black", handoverAnimation:!0, duelVoice:!0, scale:1, showKeyLabels:!1, showKeyBubbles:!0, privacyMode:!1, paused:!1, clickThrough:!1, alwaysOnTop:!0, reducedMotion:!1
-}, J="0.3.1", U="catz.preview.breed", j=["handoverAnimation", "duelVoice", "keyboardSound", "mouseSound"], f="__TAURI_INTERNALS__"in window, L=f&&navigator.platform.startsWith("Win");
+}, J="0.4.0", U="catz.preview.breed", j=["handoverAnimation", "duelVoice", "keyboardSound", "mouseSound"], f="__TAURI_INTERNALS__"in window, L=f&&navigator.platform.startsWith("Win");
 class oe{
   cleanups=[];
   async start(t, e, o, i){
@@ -563,14 +565,14 @@ function he(s){
     o={
       ...n
     };
-    const names={
-      ...Y
-    };
-    for(const c of n.customCats||[])names[c.id]=c.name;
-    g.replaceChildren(...Object.entries(names).map(([c,r])=>{
-      const p=document.createElement("option");
-      return p.value=c, p.textContent=r, p
-    })), g.value=o.breed;
+    const customNames = new Map((n.customCats || []).map((cat) => [cat.id, cat.name]));
+    const names = new Map([...Object.entries(Y), ...customNames]);
+    g.replaceChildren(...Array.from(names, ([id, name]) => {
+      const option = new Option(name, id);
+      if (customNames.has(id)) option.translate = false;
+      return option;
+    }));
+    g.value=o.breed;
     for(const r of I){
       e(`#${r}-tone`).value=o[`${r}Tone`];
       const p=o[`${r}Volume`];
@@ -597,7 +599,21 @@ function he(s){
   }
   function R(n){
     const c=n.permissions, r=c.listenerRunning, p=n.paused||o.paused?"Sync is paused. The cat will not react to input.":n.systemPrivacy?"Secure input is active. Keyboard feedback is paused.":o.privacyMode?"Privacy mode is on. Typing shows only anonymous paw taps.":"";
-    e("#permission-description").textContent=f?r?p:L?"Connecting to keyboard and mouse. If it stays disconnected, quit and reopen the app.":c.message||"Waiting for Input Monitoring.":"Browser preview only reacts to this page.";
+    const description = e("#permission-description");
+    const disconnected = "Input sync disconnected: ";
+    if (!f) {
+      description.textContent = "Browser preview only reacts to this page.";
+    } else if (r) {
+      description.textContent = p;
+    } else if (c.supported === false) {
+      description.textContent = "Global input is not supported on this system.";
+    } else if (L) {
+      description.textContent = "Connecting to keyboard and mouse. If it stays disconnected, quit and reopen the app.";
+    } else if (c.message?.startsWith(disconnected)) {
+      setLocalizedText(description, "Input sync disconnected. {error}", { error: c.message.slice(disconnected.length) });
+    } else {
+      description.textContent = c.message || "Waiting for Input Monitoring.";
+    }
     const _=e("#permission-badge");
     _.textContent=f?r?"Connected":c.inputMonitoring?"Connecting":"Needs permission":"Preview", _.classList.toggle("is-ready", f&&r), e("#connection-help").hidden=!f||r||c.inputMonitoring;
     const P=c.inputMonitoring||r;

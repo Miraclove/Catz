@@ -1,10 +1,12 @@
 use std::error::Error;
+#[cfg(target_os = "windows")]
+use std::sync::Mutex;
 
 use tauri::image::Image;
 use tauri::menu::{ContextMenu, Menu, MenuBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{
-    App, AppHandle, LogicalPosition, Manager, PhysicalPosition, PhysicalSize, Runtime as TauriRuntime,
+    App, AppHandle, Emitter, LogicalPosition, Manager, PhysicalPosition, PhysicalSize, Runtime as TauriRuntime,
     WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 
@@ -14,11 +16,25 @@ use crate::settings::{Settings, WindowPos};
 
 const MAIN_LABEL: &str = "main";
 const SETTINGS_LABEL: &str = "settings";
+const TRAY_ID: &str = "catz-tray";
+const DESKTOP_ICON_SIZE: u32 = 32;
+
+#[cfg(target_os = "windows")]
+#[derive(Default)]
+struct WindowIcons(Mutex<Option<crate::platform::WindowIcon>>);
 
 pub fn setup(app: &mut App, runtime: Runtime) -> Result<(), Box<dyn Error>> {
     app.manage(runtime.clone());
+    #[cfg(target_os = "windows")]
+    app.manage(WindowIcons::default());
+
+    #[cfg(target_os = "macos")]
+    {
+        let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    }
 
     let settings = runtime.settings();
+    build_tray(app, &runtime)?;
     let main = build_main_window(app, &settings)?;
     restore_position(app, &main, &runtime);
 
@@ -36,12 +52,6 @@ pub fn setup(app: &mut App, runtime: Runtime) -> Result<(), Box<dyn Error>> {
     let _ = main.set_size(tauri::LogicalSize::new(564.0, 480.0));
     runtime.apply_window_settings(&settings);
 
-    #[cfg(target_os = "macos")]
-    {
-        let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-    }
-
-    build_tray(app, &runtime)?;
     if let Err(error) = build_settings_window(app.handle()) {
         eprintln!("failed to pre-create settings window: {error}");
     }
@@ -141,25 +151,33 @@ pub fn reset_position(app: &AppHandle) -> Result<(), String> {
 }
 
 pub fn show_settings_window(app: &AppHandle) {
-    let app = app.clone();
-    std::thread::spawn(move || show_settings_window_blocking(&app));
+    show_settings(app, false);
 }
 
-fn show_settings_window_blocking(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window(SETTINGS_LABEL) {
+pub fn show_updates_window(app: &AppHandle) {
+    show_settings(app, true);
+}
+
+fn show_settings(app: &AppHandle, updates: bool) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let window = match app.get_webview_window(SETTINGS_LABEL).map_or_else(
+            || build_settings_window(&app),
+            Ok,
+        ) {
+            Ok(window) => window,
+            Err(error) => {
+                eprintln!("failed to create settings window: {error}");
+                return;
+            }
+        };
         let _ = window.set_always_on_top(true);
         let _ = window.show();
         let _ = window.set_focus();
-        return;
-    }
-    match build_settings_window(app) {
-        Ok(window) => {
-            let _ = window.set_always_on_top(true);
-            let _ = window.show();
-            let _ = window.set_focus();
+        if updates {
+            let _ = window.emit("show-software-update", ());
         }
-        Err(error) => eprintln!("failed to create settings window: {error}"),
-    }
+    });
 }
 
 fn build_settings_window(app: &AppHandle) -> Result<WebviewWindow, Box<dyn Error>> {
@@ -183,6 +201,17 @@ fn build_settings_window(app: &AppHandle) -> Result<WebviewWindow, Box<dyn Error
     .visible(false)
     .focused(false)
     .build()?;
+    #[cfg(target_os = "windows")]
+    {
+        let target = window.clone();
+        window.run_on_main_thread(move || {
+            let state = target.state::<WindowIcons>();
+            let icon = state.0.lock().unwrap_or_else(|error| error.into_inner());
+            if let Some(icon) = icon.as_ref() {
+                apply_window_icon(&target, icon);
+            }
+        })?;
+    }
     Ok(window)
 }
 
@@ -215,6 +244,7 @@ fn build_tray_menu<M: Manager<R>, R: TauriRuntime>(
     MenuBuilder::new(manager)
         .text("toggle", labels::text(language, "toggle"))
         .text("settings", labels::text(language, "settings"))
+        .text("updates", labels::text(language, "updates"))
         .separator()
         .text("pause", labels::text(language, "pause"))
         .text("privacy", labels::text(language, "privacy"))
@@ -229,7 +259,7 @@ pub fn refresh_tray_menu(app: &AppHandle) {
     };
     let language = runtime.settings().language;
     if let Ok(menu) = build_tray_menu(app, &language) {
-        if let Some(tray) = app.tray_by_id("catz-tray") {
+        if let Some(tray) = app.tray_by_id(TRAY_ID) {
             let _ = tray.set_menu(Some(menu));
         }
     }
@@ -238,18 +268,54 @@ pub fn refresh_tray_menu(app: &AppHandle) {
     }
 }
 
+#[cfg(target_os = "windows")]
+fn apply_window_icon(window: &WebviewWindow, icon: &crate::platform::WindowIcon) {
+    if let Ok(hwnd) = window.hwnd() {
+        icon.apply(hwnd.0 as isize);
+    }
+}
+
+pub fn update_desktop_icon(app: &AppHandle, rgba: Vec<u8>) -> Result<(), String> {
+    if rgba.len() != (DESKTOP_ICON_SIZE * DESKTOP_ICON_SIZE * 4) as usize {
+        return Err("The desktop icon must contain exactly 32 × 32 RGBA pixels.".into());
+    }
+    let tray = app
+        .tray_by_id(TRAY_ID)
+        .ok_or("The Catz tray icon is unavailable.")?;
+    #[cfg(target_os = "windows")]
+    let window_icon = crate::platform::WindowIcon::from_rgba(&rgba, DESKTOP_ICON_SIZE)
+        .map_err(|error| error.to_string())?;
+    tray.set_icon(Some(Image::new_owned(
+        rgba,
+        DESKTOP_ICON_SIZE,
+        DESKTOP_ICON_SIZE,
+    )))
+    .map_err(|error| error.to_string())?;
+
+    #[cfg(target_os = "windows")]
+    {
+        let owner = app.clone();
+        app.run_on_main_thread(move || {
+            for label in [MAIN_LABEL, SETTINGS_LABEL] {
+                if let Some(window) = owner.get_webview_window(label) {
+                    apply_window_icon(&window, &window_icon);
+                }
+            }
+            let state = owner.state::<WindowIcons>();
+            *state.0.lock().unwrap_or_else(|error| error.into_inner()) = Some(window_icon);
+        })
+        .map_err(|error| error.to_string())?;
+    }
+    Ok(())
+}
+
 fn build_tray(app: &App, runtime: &Runtime) -> Result<(), Box<dyn Error>> {
     let language = runtime.settings().language;
     let menu = build_tray_menu(app, &language)?;
 
-    #[cfg(target_os = "windows")]
-    let icon_bytes = include_bytes!("../../assets/tray-win.png");
-    #[cfg(not(target_os = "windows"))]
-    let icon_bytes = include_bytes!("../../assets/tray-mac.png");
-    let icon = Image::from_bytes(icon_bytes)?;
+    let icon = Image::from_bytes(include_bytes!("../icons/32x32.png"))?;
 
-    #[allow(unused_mut)]
-    let mut builder = TrayIconBuilder::with_id("catz-tray")
+    TrayIconBuilder::with_id(TRAY_ID)
         .icon(icon)
         .tooltip("Catz")
         .menu(&menu)
@@ -266,14 +332,8 @@ fn build_tray(app: &App, runtime: &Runtime) -> Result<(), Box<dyn Error>> {
                     runtime.toggle_visible();
                 }
             }
-        });
-
-    #[cfg(target_os = "macos")]
-    {
-        builder = builder.icon_as_template(true);
-    }
-
-    builder.build(app)?;
+        })
+        .build(app)?;
     Ok(())
 }
 
@@ -283,6 +343,7 @@ pub fn handle_menu_event(app: &AppHandle, id: &str) {
     };
     match id {
         "settings" => show_settings_window(app),
+        "updates" => show_updates_window(app),
         "pause" => runtime.toggle_pause(),
         "privacy" => runtime.toggle_privacy(),
         "toggle" => runtime.toggle_visible(),

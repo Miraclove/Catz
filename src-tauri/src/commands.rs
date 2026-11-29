@@ -1,7 +1,8 @@
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 
 use crate::ai;
+use crate::ai_providers::{Connection, Provider, PROVIDERS};
 use crate::desktop;
 use crate::mcp;
 use crate::notify;
@@ -19,11 +20,12 @@ pub fn get_state(runtime: State<'_, Runtime>) -> Value {
 }
 
 #[tauri::command]
-pub fn get_settings_state(runtime: State<'_, Runtime>) -> Value {
+pub fn get_settings_state(runtime: State<'_, Runtime>, updates: State<'_, crate::updates::Updates>) -> Value {
     json!({
         "settings": runtime.settings(),
         "status": runtime.status(),
         "version": env!("CARGO_PKG_VERSION"),
+        "update": updates.offer(),
     })
 }
 
@@ -34,6 +36,14 @@ pub fn update_settings(
 ) -> Result<Value, String> {
     let settings = runtime.update_settings(&patch)?;
     Ok(json!(settings))
+}
+
+#[tauri::command]
+pub fn update_desktop_icon(window: WebviewWindow, rgba: Vec<u8>) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("Only the pet window can update the desktop icon.".into());
+    }
+    desktop::update_desktop_icon(window.app_handle(), rgba)
 }
 
 #[tauri::command]
@@ -88,8 +98,12 @@ pub async fn quit_app(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn open_settings(app: AppHandle) {
-    desktop::show_settings_window(&app);
+pub async fn open_settings(app: AppHandle, updates: Option<bool>) {
+    if updates == Some(true) {
+        desktop::show_updates_window(&app);
+    } else {
+        desktop::show_settings_window(&app);
+    }
 }
 
 #[tauri::command]
@@ -120,18 +134,41 @@ pub fn get_mcp_config() -> Value {
 }
 
 #[tauri::command]
-pub fn save_ai_key(key: String) -> Result<(), String> {
-    ai::save_key(&key)
+pub fn ai_providers() -> &'static [Provider] {
+    PROVIDERS
 }
 
 #[tauri::command]
-pub fn clear_ai_key() -> Result<(), String> {
-    ai::clear_key()
+pub fn save_ai_key(
+    runtime: State<'_, Runtime>,
+    key: String,
+    provider: Option<String>,
+    base_url: Option<String>,
+) -> Result<(), String> {
+    let connection = Connection::resolve(&runtime.settings(), provider.as_deref(), base_url.as_deref())?;
+    ai::save_key(&connection, &key)
 }
 
 #[tauri::command]
-pub fn ai_status() -> Value {
-    json!({"configured": ai::key_configured()})
+pub fn clear_ai_key(
+    runtime: State<'_, Runtime>,
+    provider: Option<String>,
+    base_url: Option<String>,
+) -> Result<(), String> {
+    let settings = runtime.settings();
+    let connection = Connection::resolve(&settings, provider.as_deref(), base_url.as_deref())?;
+    ai::clear_key(&connection, &settings)
+}
+
+#[tauri::command]
+pub fn ai_status(
+    runtime: State<'_, Runtime>,
+    provider: Option<String>,
+    base_url: Option<String>,
+) -> Value {
+    let configured = Connection::resolve(&runtime.settings(), provider.as_deref(), base_url.as_deref())
+        .is_ok_and(|connection| ai::key_configured(&connection));
+    json!({"configured": configured})
 }
 
 #[tauri::command]
@@ -140,10 +177,18 @@ pub async fn ai_generate_cat(
     image: String,
     name: String,
     key: Option<String>,
+    back_image: Option<String>,
+    provider: Option<String>,
+    base_url: Option<String>,
+    model: Option<String>,
 ) -> Result<CustomCat, String> {
     let settings = runtime.settings();
+    let connection = Connection::resolve(&settings, provider.as_deref(), base_url.as_deref())?;
     tauri::async_runtime::spawn_blocking(move || {
-        ai::generate_cat(&settings, &image, &name, key.as_deref())
+        ai::generate_cat(
+            &connection, &image, back_image.as_deref(), &name,
+            model.as_deref().unwrap_or(&settings.ai_model), key.as_deref(),
+        )
     })
     .await
     .map_err(|error| error.to_string())?
@@ -152,12 +197,13 @@ pub async fn ai_generate_cat(
 #[tauri::command]
 pub async fn ai_list_models(
     runtime: State<'_, Runtime>,
+    provider: Option<String>,
     base_url: Option<String>,
     key: Option<String>,
 ) -> Result<Vec<String>, String> {
-    let settings = runtime.settings();
+    let connection = Connection::resolve(&runtime.settings(), provider.as_deref(), base_url.as_deref())?;
     tauri::async_runtime::spawn_blocking(move || {
-        ai::list_models(&settings, base_url.as_deref(), key.as_deref())
+        ai::list_models(&connection, key.as_deref())
     })
     .await
     .map_err(|error| error.to_string())?

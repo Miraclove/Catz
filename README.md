@@ -4,7 +4,7 @@ Catz is a desktop pet: a tiny cat that sits at a keyboard, watches your pointer,
 
 The product UI ships in English, 简体中文, 日本語, 한국어, Español, Français, Deutsch and Português (Brasil); English is the default.
 
-0.3.1 improves AI Cat Studio with face-specific markings and a model picker, and adds a draggable Settings title area. 0.3.0 added MIT licensing, the multilingual UI and the GitHub Pages homepage. 0.2.0 introduced plugins, AI Cat Studio and MCP. See [the roadmap](docs/ROADMAP.md), [plugins](docs/PLUGINS.md) and [agent notifications](docs/AGENTS.md).
+0.4.0 adds GitHub updates and a three-view editor for custom cats. See [the changelog](CHANGELOG.md), [the roadmap](docs/ROADMAP.md), [plugins](docs/PLUGINS.md) and [agent notifications](docs/AGENTS.md).
 
 **Homepage:** <https://miraclove.github.io/Catz/>
 
@@ -15,7 +15,7 @@ The product UI ships in English, 简体中文, 日本語, 한국어, Español, F
 - Browser preview: complete, zero-dependency static server.
 - Tauri 2 desktop shell: transparent always-on-top pet window, global input, hit-region passthrough, tray, settings window, persistence and single instance.
 - Windows and macOS: installers built by GitHub Actions; Windows uses the NSIS bundle, macOS a Universal DMG.
-- Installers: [Catz 0.3.1 release](https://github.com/Miraclove/Catz/releases/tag/v0.3.1).
+- Installers: [Catz 0.4.0 release](https://github.com/Miraclove/Catz/releases/tag/v0.4.0).
 - License: MIT.
 - Versioning: [docs/VERSIONING.md](docs/VERSIONING.md) — patches for fixes, minor bumps only for coherent new capabilities.
 - No code signing yet. Windows SmartScreen and macOS Gatekeeper will warn on first launch.
@@ -23,6 +23,13 @@ The product UI ships in English, 简体中文, 日本語, 한국어, Español, F
 [![CI](https://github.com/Miraclove/Catz/actions/workflows/ci.yml/badge.svg)](https://github.com/Miraclove/Catz/actions/workflows/ci.yml)
 [![Installers](https://github.com/Miraclove/Catz/actions/workflows/build.yml/badge.svg)](https://github.com/Miraclove/Catz/actions/workflows/build.yml)
 [![Pages](https://github.com/Miraclove/Catz/actions/workflows/pages.yml/badge.svg)](https://github.com/Miraclove/Catz/actions/workflows/pages.yml)
+
+## What's new in 0.4.0
+
+- **Software updates** — new-version reminders, GitHub release notes and verified installer downloads from Settings.
+- **AI Cat Studio** — choose a vision provider, preview your cat from the front, side and back, and fine-tune colors and markings before saving. [Setup and editor guide](docs/INSTALL.md#ai-cat-studio)
+- **Cat-head icons** — the tray and Windows window icons follow the active cat. The executable and installer use the default black-cat portrait.
+- **Live language switching** — mouse and scroll bubbles, preview controls and outstanding notifications follow the selected language.
 
 ## What's new in 0.3.1
 
@@ -41,7 +48,7 @@ The product UI ships in English, 简体中文, 日本語, 한국어, Español, F
 
 ## What's new in 0.2.0
 
-- **AI Cat Studio** — upload one cat photo, configure any OpenAI-compatible vision endpoint, preview the generated palette cat and add it to the handover roster. The API key is stored in the OS keychain. A local palette fallback works without a network or key.
+- **AI Cat Studio** — generate a cat from a photo and a vision model, or use the local palette offline. API keys are stored in the OS keychain.
 - **MCP** — Catz is a local stdio MCP server with `catz_notify`, `catz_react` and `catz_status`; `catz --notify "..."` works as a hook command. Catz can also connect to another agent's stdio MCP server, inspect its tools and watch one tool for changes.
 - **Plugins** — a local plugin host with a manifest, effect-scoped lifecycle, `pet:frame` events, notifications, palette breeds and scoped storage. A Paw Counter example installs from Settings.
 - **Notification cards** — task results appear above the cat, with source, status and dismiss controls.
@@ -133,9 +140,9 @@ src-tauri/               Rust/Tauri backend
   src/plugins.rs         Plugin discovery and example installer
   vendor/                Minimal local patches for rdev and embed-resource
 plugins/                 Example plugins
-assets/                  App icons, tray icons and sound recordings
+assets/                  Master app icon and sound recordings
 docs/                    Install, roadmap, plugin and agent docs
-scripts/                 Dev server, frontend build, icon and Windows build scripts
+scripts/                 Dev server, frontend build and Windows build scripts
 ```
 
 The frontend is plain ES modules and is copied into `dist/` by `scripts/build-frontend.mjs`. There is no bundler step.

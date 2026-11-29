@@ -2,6 +2,25 @@
 
 All notable changes to Catz. The release page uses the matching file under `docs/releases/`.
 
+## 0.4.0 — 2026-11-28
+
+### Added
+
+- GitHub software updates with one reminder per new version, a manual check and SHA-256 verification before opening the installer.
+- Named vision providers, provider-specific credentials and a custom OpenAI-compatible connection.
+- Front, side and back previews with editable coat colors, face markings and back patterns for new and saved cats.
+
+### Changed
+
+- The active cat's portrait follows it into the system tray and Windows taskbar. The packaged app uses the default black-cat portrait.
+- The release workflow publishes after all installers and checksums are uploaded.
+
+### Fixed
+
+- Front paws stay opaque while reaching for the keyboard and mouse.
+- Canvas input bubbles, notices and accessibility labels update when switching languages.
+- Changing the Windows ICO rebuilds the executable's file icon.
+
 ## 0.3.1 — 2026-11-28
 
 ### Added

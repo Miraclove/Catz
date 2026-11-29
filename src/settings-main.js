@@ -5,6 +5,7 @@ import {
 } from "./settings-panel.js";
 import { installStudio } from "./studio.js";
 import { applyTranslations, observeTranslations, setLanguage } from "./i18n.js";
+import { installUpdateSettings } from "./updates.js";
 
 const app = document.querySelector("#app");
 let openedAt = performance.now();
@@ -28,13 +29,18 @@ try {
   setLanguage(state.settings.language || "en");
   panel.setSettings(state.settings);
   panel.setStatus(state.status);
+  const syncStudioLanguage = installStudio({ root: app, invoke, settings: state.settings });
+  const updates = installUpdateSettings({ root: app, invoke, version: state.version, initialOffer: state.update });
 
   await listen("pet-settings", (event) => {
     setLanguage(event.payload.language || "en");
+    syncStudioLanguage?.(event.payload.language);
     panel.setSettings(event.payload);
   });
   await listen("panel-status", (event) => panel.setStatus(event.payload));
-  installStudio({ root: app, invoke, settings: state.settings });
+  await listen("software-update", (event) => updates.setOffer(event.payload));
+  await listen("update-progress", (event) => updates.setProgress(event.payload));
+  await listen("show-software-update", () => updates.show());
   observeTranslations();
   applyTranslations(app);
 
@@ -46,9 +52,11 @@ try {
     <section class="settings-panel">
       <div class="panel-scroll">
         <h1>Settings could not open</h1>
-        <p class="pref-note">${String(error?.message ?? error)}</p>
+        <p class="pref-note" id="settings-error-detail"></p>
         <button class="secondary-button" type="button" id="settings-error-close">Close</button>
       </div>
     </section>`;
-  app.querySelector("#settings-error-close")?.addEventListener("click", closeWindow);
+  app.querySelector("#settings-error-detail").textContent = String(error?.message ?? error);
+  app.querySelector("#settings-error-close").addEventListener("click", closeWindow);
+  applyTranslations(app);
 }

@@ -14,7 +14,7 @@ Do not bump the version for every commit, documentation change or CI change. A v
 
 - `0.3.0` — MIT, multilingual UI, homepage and combined release pipeline.
 - `0.3.1` — patch for photo-specific face markings, side-view projection and the model picker.
-- `0.4.0` — reserved for the next coherent feature milestone (plugin ecosystem and sandbox), not for another visual tweak.
+- `0.4.0` — GitHub updates, named vision providers and a three-view editor for custom cats.
 
 ## Release checklist
 
@@ -22,5 +22,7 @@ Do not bump the version for every commit, documentation change or CI change. A v
 2. `node scripts/ci-check.mjs`
 3. Windows installer build and payload smoke test.
 4. Add `docs/releases/vX.Y.Z.md` with Highlights, Added, Changed, Fixed, Downloads, Upgrade notes, Verification and License.
-5. Tag `vX.Y.Z` and push the tag. The release workflow builds both installers and publishes one release with `SHA256SUMS.txt` and the matching notes.
+5. Tag `vX.Y.Z` and push the tag. The workflow builds both installers and publishes the release after uploading the assets, `SHA256SUMS.txt` and the matching notes.
 6. Check the published release page for the Windows installer, Universal DMG, app zip, checksums and release notes.
+
+Catz's update checker reads the latest stable release from the official GitHub repository. The Windows updater expects `Catz_X.Y.Z_x64-setup.exe`, and the macOS updater expects `Catz_X.Y.Z_universal.dmg`. Keep the installer filenames aligned with the application version and the `vX.Y.Z` tag. The checker uses the release asset's SHA-256 digest or the matching entry in `SHA256SUMS.txt`.

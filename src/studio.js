@@ -1,4 +1,5 @@
-import { LANGUAGES, setLanguage } from "./i18n.js";
+import { getLanguage, LANGUAGES, normalizeLanguage, setLanguage, setLocalizedText } from "./i18n.js";
+import { installAiStudio } from "./ai-studio.js";
 
 const ICONS = {
   ai: '<path d="M12 3.5 13.8 8l4.5 1.8-4.5 1.8L12 16l-1.8-4.4L5.7 9.8 10.2 8 12 3.5Z"/><path d="M18.5 15.5 19.4 17.7l2.2.9-2.2.9-.9 2.2-.9-2.2-2.2-.9 2.2-.9.9-2.2Z"/><path d="M5 15.5 5.7 17l1.5.6-1.5.6L5 19.7l-.6-1.5-1.5-.6 1.5-.6.6-1.5Z"/>',
@@ -20,10 +21,10 @@ export function installStudio({ root, invoke, settings }) {
   const scroll = settingsPanel.querySelector(".panel-scroll");
   const builtInSections = [...scroll.querySelectorAll(":scope > section")];
   const builtInButtons = [...nav.querySelectorAll("button")];
-  const toast = (message) => {
+  const toast = (message, values) => {
     const node = settingsPanel.querySelector("#panel-toast");
     if (!node) return;
-    node.textContent = message;
+    setLocalizedText(node, message, values);
     node.hidden = false;
     clearTimeout(toast.timer);
     toast.timer = setTimeout(() => {
@@ -63,18 +64,29 @@ export function installStudio({ root, invoke, settings }) {
   const languageSelect = el("select", "language-select");
   languageSelect.id = "catz-language";
   for (const language of LANGUAGES) {
-    languageSelect.append(new Option(language.label, language.id));
+    const option = new Option(language.label, language.id);
+    option.translate = false;
+    languageSelect.append(option);
   }
+  const syncLanguage = (language) => {
+    languageSelect.value = normalizeLanguage(language);
+  };
+  syncLanguage(settings.language);
   languagePicker.append(languageLabel, languageSelect);
   const sidebar = settingsPanel.querySelector(".panel-sidebar");
   const footer = sidebar?.querySelector(".panel-footer");
   if (sidebar && footer) sidebar.insertBefore(languagePicker, footer);
   languageSelect.addEventListener("change", async () => {
+    const language = languageSelect.value;
+    languageSelect.disabled = true;
     try {
-      await invoke("update_settings", { patch: { language: languageSelect.value } });
-      setLanguage(languageSelect.value);
+      const updated = await invoke("update_settings", { patch: { language } });
+      setLanguage(updated.language);
     } catch (error) {
       toast(String(error?.message ?? error));
+    } finally {
+      syncLanguage(getLanguage());
+      languageSelect.disabled = false;
     }
   });
 
@@ -88,7 +100,7 @@ export function installStudio({ root, invoke, settings }) {
     for (const [key, section] of Object.entries(sections)) section.hidden = key !== id;
     scroll.scrollTop = 0;
     if (id === "ai") {
-      refreshKeyStatus().catch(() => {});
+      aiStudio.show();
     } else if (id === "mcp") {
       loadMcpConfig();
       invoke("get_settings_state")
@@ -106,415 +118,14 @@ export function installStudio({ root, invoke, settings }) {
     });
   }
 
-  // ── AI Cat Studio ─────────────────────────────────────────
-
-  sections.ai.innerHTML = `
-    <h1>AI Cat Studio</h1>
-    <h3>Cat profile</h3>
-    <div class="pref-group">
-      <div class="pref-row">
-        <div>
-          <span class="pref-label">Cat photo</span>
-          <p>Upload one clear photo. It is used only for this generation.</p>
-        </div>
-        <label class="studio-upload">
-          <input type="file" id="ai-photo" accept="image/*" />
-          <span>Choose photo</span>
-        </label>
-      </div>
-      <div class="studio-photo" id="ai-photo-preview" hidden>
-        <img id="ai-photo-image" alt="Selected cat" />
-        <button type="button" class="secondary-button" id="ai-photo-remove">Remove</button>
-      </div>
-      <div class="pref-row">
-        <label class="pref-label" for="ai-name">Cat name</label>
-        <input class="studio-input" id="ai-name" maxlength="40" placeholder="My cat" />
-      </div>
-    </div>
-    <h3>LLM provider</h3>
-    <div class="pref-group">
-      <div class="pref-row">
-        <div><label class="pref-label" for="ai-base">Base URL</label><p>Any OpenAI-compatible vision endpoint.</p></div>
-        <input class="studio-input studio-input-wide" id="ai-base" placeholder="https://api.openai.com/v1" />
-      </div>
-      <div class="pref-row">
-        <div><span class="pref-label">Model</span><p>A model that accepts image input.</p></div>
-        <div class="studio-model-controls">
-          <div class="studio-inline">
-            <select class="studio-input" id="ai-model-options" aria-label="Model" hidden></select>
-            <button type="button" class="secondary-button" id="ai-load-models">Load models</button>
-          </div>
-          <input class="studio-input" id="ai-model" aria-label="Model ID" placeholder="Model ID" />
-          <p id="ai-model-status" role="status"></p>
-        </div>
-      </div>
-      <div class="pref-row">
-        <div><label class="pref-label" for="ai-key">API key</label><p id="ai-key-status">Checking credential…</p></div>
-        <div class="studio-inline">
-          <input class="studio-input" type="password" id="ai-key" autocomplete="off" />
-          <button type="button" class="secondary-button" id="ai-save-key">Save key</button>
-        </div>
-      </div>
-      <div class="pref-row">
-        <div><span class="pref-label">Credential store</span><p>The key is kept in the OS keychain, not in settings.json.</p></div>
-        <button type="button" class="secondary-button" id="ai-clear-key">Clear key</button>
-      </div>
-    </div>
-    <div class="studio-actions">
-      <button type="button" class="primary-button" id="ai-generate">Generate cat</button>
-      <button type="button" class="secondary-button" id="ai-local">Use local palette</button>
-    </div>
-    <div id="ai-result" class="studio-result" hidden>
-      <div class="studio-result-head"><span class="pref-label" id="ai-result-name">New cat</span><span class="connection-status is-ready" id="ai-result-source">AI</span></div>
-      <div class="studio-swatches" id="ai-swatches"></div>
-      <p class="pref-note" id="ai-result-note"></p>
-      <div class="studio-actions">
-        <button type="button" class="primary-button" id="ai-add">Add cat &amp; preview</button>
-        <button type="button" class="secondary-button" id="ai-discard">Discard</button>
-      </div>
-    </div>
-  `;
-
-  const ai = {
-    photo: null,
-    candidate: null,
-    base: sections.ai.querySelector("#ai-base"),
-    model: sections.ai.querySelector("#ai-model"),
-    models: sections.ai.querySelector("#ai-model-options"),
-    modelStatus: sections.ai.querySelector("#ai-model-status"),
-    name: sections.ai.querySelector("#ai-name"),
-    key: sections.ai.querySelector("#ai-key"),
-    keyStatus: sections.ai.querySelector("#ai-key-status"),
-    photoPreview: sections.ai.querySelector("#ai-photo-preview"),
-    photoImage: sections.ai.querySelector("#ai-photo-image"),
-    result: sections.ai.querySelector("#ai-result"),
-    resultName: sections.ai.querySelector("#ai-result-name"),
-    resultSource: sections.ai.querySelector("#ai-result-source"),
-    swatches: sections.ai.querySelector("#ai-swatches"),
-    resultNote: sections.ai.querySelector("#ai-result-note"),
-  };
-
-  ai.base.value = settings.aiBaseUrl || "https://api.openai.com/v1";
-  ai.model.value = settings.aiModel || "";
-  languageSelect.value = settings.language || "en";
-
-  async function refreshKeyStatus() {
-    const status = await invoke("ai_status");
-    ai.keyStatus.textContent = status.configured
-      ? "A key is saved in the OS keychain."
-      : "No key saved. Local palette still works.";
-    ai.keyStatus.dataset.configured = String(Boolean(status.configured));
-  }
-
-  const providerBase = () => ai.base.value.trim() || "https://api.openai.com/v1";
-  let pendingConfigSave = Promise.resolve();
-  function saveAiConfig() {
-    const aiBaseUrl = providerBase();
-    const aiModel = ai.model.value.trim();
-    if (!aiModel) return Promise.reject(new Error("Select or enter a model first."));
-    pendingConfigSave = pendingConfigSave.catch(() => {}).then(() =>
-      invoke("update_settings", { patch: { aiBaseUrl, aiModel } }),
-    );
-    return pendingConfigSave;
-  }
-
-  function resizePhoto(file) {
-    return new Promise((resolve, reject) => {
-      const image = new Image();
-      const url = URL.createObjectURL(file);
-      image.onload = () => {
-        const max = 900;
-        const scale = Math.min(1, max / Math.max(image.width, image.height));
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.round(image.width * scale));
-        canvas.height = Math.max(1, Math.round(image.height * scale));
-        const context = canvas.getContext("2d", { willReadFrequently: true });
-        context.drawImage(image, 0, 0, canvas.width, canvas.height);
-        URL.revokeObjectURL(url);
-        resolve({ dataUrl: canvas.toDataURL("image/jpeg", 0.84), canvas });
-      };
-      image.onerror = () => {
-        URL.revokeObjectURL(url);
-        reject(new Error("That image could not be read."));
-      };
-      image.src = url;
-    });
-  }
-
-  sections.ai.querySelector("#ai-photo").addEventListener("change", async (event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    try {
-      const { dataUrl } = await resizePhoto(file);
-      ai.photo = dataUrl;
-      ai.photoImage.src = dataUrl;
-      ai.photoPreview.hidden = false;
-      toast("Photo ready.");
-    } catch (error) {
-      toast(error.message);
-    }
-  });
-
-  sections.ai.querySelector("#ai-photo-remove").addEventListener("click", () => {
-    ai.photo = null;
-    ai.photoImage.removeAttribute("src");
-    ai.photoPreview.hidden = true;
-    sections.ai.querySelector("#ai-photo").value = "";
-  });
-
-  sections.ai.querySelector("#ai-save-key").addEventListener("click", async () => {
-    try {
-      const key = ai.key.value.trim();
-      if (!key) throw new Error("Enter an API key first.");
-      await invoke("save_ai_key", { key });
-      ai.key.value = "";
-      await refreshKeyStatus();
-      toast("API key saved to the OS keychain.");
-    } catch (error) {
-      toast(String(error?.message ?? error));
-    }
-  });
-
-  function resetModelList() {
-    ai.models.replaceChildren();
-    ai.models.hidden = true;
-    ai.model.hidden = false;
-    ai.modelStatus.textContent = "";
-  }
-
-  ai.base.addEventListener("input", resetModelList);
-  ai.models.addEventListener("change", async () => {
-    const model = ai.models.value;
-    ai.model.hidden = Boolean(model);
-    if (!model) {
-      ai.model.focus();
-      return;
-    }
-    ai.model.value = model;
-    try {
-      await saveAiConfig();
-    } catch (error) {
-      ai.modelStatus.textContent = String(error?.message ?? error);
-    }
-  });
-
-  const loadModelsButton = sections.ai.querySelector("#ai-load-models");
-  loadModelsButton.addEventListener("click", async () => {
-    const baseUrl = providerBase();
-    resetModelList();
-    loadModelsButton.disabled = true;
-    loadModelsButton.textContent = "Loading…";
-    try {
-      const models = await invoke("ai_list_models", {
-        baseUrl,
-        key: ai.key.value.trim() || null,
-      });
-      if (providerBase() !== baseUrl) return;
-      if (models.length === 0) {
-        ai.modelStatus.textContent = "No models returned.";
-        return;
-      }
-      ai.models.append(new Option("Enter model ID", ""));
-      for (const id of models) {
-        const option = new Option("", id);
-        option.label = id;
-        ai.models.append(option);
-      }
-      const currentModel = ai.model.value.trim();
-      ai.models.value = models.includes(currentModel) ? currentModel : "";
-      ai.model.hidden = Boolean(ai.models.value);
-      ai.models.hidden = false;
-      ai.modelStatus.textContent = "Models loaded.";
-    } catch (error) {
-      // Providers' errors fall back to English through the normal translation lookup.
-      if (providerBase() === baseUrl) ai.modelStatus.textContent = String(error?.message ?? error);
-    } finally {
-      loadModelsButton.disabled = false;
-      loadModelsButton.textContent = "Load models";
-    }
-  });
-
-  sections.ai.querySelector("#ai-clear-key").addEventListener("click", async () => {
-    try {
-      await invoke("clear_ai_key");
-      await refreshKeyStatus();
-      toast("API key removed.");
-    } catch (error) {
-      toast(String(error?.message ?? error));
-    }
-  });
-
-  function showCandidate(candidate) {
-    ai.candidate = candidate;
-    ai.result.hidden = false;
-    ai.resultName.textContent = candidate.name;
-    ai.resultSource.textContent = candidate.source === "ai" ? "AI profile" : "Local profile";
-    ai.resultSource.classList.toggle("is-ready", candidate.source === "ai");
-    ai.swatches.innerHTML = "";
-    for (const [key, color] of Object.entries({
-      fur: candidate.fur,
-      edge: candidate.edge,
-      iris: candidate.iris,
-      whisker: candidate.whisker,
-      ...(candidate.point ? { point: candidate.point } : {}),
-      ...(candidate.ears ? { ears: candidate.ears } : {}),
-      ...(candidate.faceMask ? { "face mask": candidate.faceMask } : {}),
-      ...(candidate.muzzle ? { muzzle: candidate.muzzle } : {}),
-      ...(candidate.chest ? { chest: candidate.chest } : {}),
-      ...(candidate.paws ? { paws: candidate.paws } : {}),
-    })) {
-      const swatch = el("span", "studio-swatch");
-      swatch.style.background = color;
-      swatch.title = `${key}: ${color}`;
-      ai.swatches.append(swatch);
-    }
-    ai.resultNote.textContent = candidate.tabby ? "Tabby stripes enabled." : "Solid coat profile.";
-  }
-
-  const generateButton = sections.ai.querySelector("#ai-generate");
-  generateButton.addEventListener("click", async () => {
-    const generation = { image: ai.photo, name: ai.name.value.trim(), key: ai.key.value.trim() || null };
-    try {
-      if (!generation.image) throw new Error("Choose a cat photo first.");
-      generateButton.disabled = true;
-      generateButton.textContent = "Generating…";
-      await saveAiConfig();
-      const candidate = await invoke("ai_generate_cat", generation);
-      showCandidate(candidate);
-      toast("Cat profile generated. Review it, then add it.");
-    } catch (error) {
-      toast(String(error?.message ?? error));
-    } finally {
-      generateButton.disabled = false;
-      generateButton.textContent = "Generate cat";
-    }
-  });
-
-  function darken(hex, amount) {
-    const value = parseInt(hex.slice(1), 16);
-    const r = Math.max(0, Math.round(((value >> 16) & 255) * (1 - amount)));
-    const g = Math.max(0, Math.round(((value >> 8) & 255) * (1 - amount)));
-    const b = Math.max(0, Math.round((value & 255) * (1 - amount)));
-    return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, "0")}`;
-  }
-
-  function lighten(hex, amount) {
-    const value = parseInt(hex.slice(1), 16);
-    const r = Math.min(255, Math.round(((value >> 16) & 255) + (255 - ((value >> 16) & 255)) * amount));
-    const g = Math.min(255, Math.round(((value >> 8) & 255) + (255 - ((value >> 8) & 255)) * amount));
-    const b = Math.min(255, Math.round((value & 255) + (255 - (value & 255)) * amount));
-    return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, "0")}`;
-  }
-
-  function localProfile(canvas) {
-    const context = canvas.getContext("2d", { willReadFrequently: true });
-    const { width, height } = canvas;
-    const data = context.getImageData(0, 0, width, height).data;
-    const buckets = new Map();
-    for (let y = 0; y < height; y += 2) {
-      for (let x = 0; x < width; x += 2) {
-        if (x < width * 0.3 || x > width * 0.7 || y < height * 0.22 || y > height * 0.82) continue;
-        const i = (y * width + x) * 4;
-        const r = data[i];
-        const g = data[i + 1];
-        const b = data[i + 2];
-        const alpha = data[i + 3];
-        if (alpha < 180) continue;
-        const max = Math.max(r, g, b);
-        const min = Math.min(r, g, b);
-        if (max > 234 && min > 218) continue;
-        if (max - min < 10 && max > 135) continue;
-        const key = `${r >> 5}-${g >> 5}-${b >> 5}`;
-        const entry = buckets.get(key) || { count: 0, r: 0, g: 0, b: 0, sat: 0 };
-        entry.count += 1;
-        entry.r += r;
-        entry.g += g;
-        entry.b += b;
-        entry.sat += max - min;
-        buckets.set(key, entry);
-      }
-    }
-    const ranked = [...buckets.values()].sort((a, b) => b.count - a.count);
-    const dominant = ranked[0] || { r: 120, g: 96, b: 76, count: 1 };
-    const fur = `#${((dominant.r / dominant.count) << 0).toString(16).padStart(2, "0")}${((dominant.g / dominant.count) << 0).toString(16).padStart(2, "0")}${((dominant.b / dominant.count) << 0).toString(16).padStart(2, "0")}`;
-    const vivid = ranked
-      .filter((entry) => entry.count > 2)
-      .sort((a, b) => b.sat / b.count - a.sat / a.count)[0];
-    const vividColor = vivid
-      ? {
-          r: vivid.r / vivid.count,
-          g: vivid.g / vivid.count,
-          b: vivid.b / vivid.count,
-        }
-      : null;
-    const iris =
-      vividColor && (vividColor.b > vividColor.r * 1.08 || vividColor.g > vividColor.r * 1.12)
-        ? `#${(vividColor.r << 0).toString(16).padStart(2, "0")}${(vividColor.g << 0).toString(16).padStart(2, "0")}${(vividColor.b << 0).toString(16).padStart(2, "0")}`
-        : "#69d1ff";
-    return {
-      id: `custom-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-      name: ai.name.value.trim() || "My cat",
-      fur,
-      edge: darken(fur, 0.3),
-      iris,
-      whisker: lighten(fur, 0.55),
-      point: null,
-      tabby: ranked.length > 5 && ranked[1].count < dominant.count * 0.55,
-      faceMask: null,
-      muzzle: null,
-      blaze: false,
-      chest: null,
-      paws: null,
-      source: "local",
-      confidence: null,
-    };
-  }
-
-  sections.ai.querySelector("#ai-local").addEventListener("click", () => {
-    try {
-      if (!ai.photo) throw new Error("Choose a cat photo first.");
-      const image = ai.photoImage;
-      const canvas = document.createElement("canvas");
-      const max = 160;
-      const scale = Math.min(1, max / Math.max(image.naturalWidth, image.naturalHeight));
-      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-      canvas.getContext("2d", { willReadFrequently: true }).drawImage(image, 0, 0, canvas.width, canvas.height);
-      showCandidate(localProfile(canvas));
-      toast("Local palette created. No photo left this device.");
-    } catch (error) {
-      toast(String(error?.message ?? error));
-    }
-  });
-
-  sections.ai.querySelector("#ai-discard").addEventListener("click", () => {
-    ai.candidate = null;
-    ai.result.hidden = true;
-  });
-
-  sections.ai.querySelector("#ai-add").addEventListener("click", async () => {
-    try {
-      if (!ai.candidate) throw new Error("Generate or create a profile first.");
-      const state = await invoke("get_settings_state");
-      const cats = [...(state.settings.customCats || []), ai.candidate].filter(
-        (cat, index, array) => array.findIndex((item) => item.id === cat.id) === index,
-      );
-      await invoke("update_settings", {
-        patch: { customCats: cats, breed: ai.candidate.id },
-      });
-      await invoke("close_settings");
-      toast("Cat added. Watch the pet window for the handover.");
-    } catch (error) {
-      toast(String(error?.message ?? error));
-    }
-  });
+  const aiStudio = installAiStudio(sections.ai, invoke, settings, toast);
 
   // ── MCP ───────────────────────────────────────────────────
 
   sections.mcp.innerHTML = `
     <h1>MCP</h1>
     <h3>Catz as an MCP server</h3>
-    <p class="pref-note">Add Catz to Claude Code, Codex, Antigravity or any MCP client. Agents can call <code>catz_notify</code> when a task finishes.</p>
+    <p class="pref-note" id="mcp-overview"></p>
     <div class="pref-group">
       <div class="pref-row"><div><span class="pref-label">Server command</span><p id="mcp-command">Loading…</p></div><button class="secondary-button" id="mcp-copy" type="button">Copy config</button></div>
       <div class="pref-row"><div><span class="pref-label">Tools</span><p>catz_notify · catz_react · catz_status</p></div><span class="connection-status is-ready">Ready</span></div>
@@ -544,6 +155,11 @@ export function installStudio({ root, invoke, settings }) {
     </div>
     <div id="mcp-list"></div>
   `;
+  setLocalizedText(
+    sections.mcp.querySelector("#mcp-overview"),
+    "Add Catz to Claude Code, Codex, Antigravity or any MCP client. Agents can call {tool} when a task finishes.",
+    { tool: "catz_notify" },
+  );
 
   const mcp = {
     command: sections.mcp.querySelector("#mcp-command"),
@@ -599,11 +215,17 @@ export function installStudio({ root, invoke, settings }) {
     mcp.discovered = result.tools || [];
     mcp.watchTool.replaceChildren(new Option("None", ""));
     for (const tool of mcp.discovered) {
-      mcp.watchTool.append(new Option(tool.name, tool.name));
+      const option = new Option(tool.name, tool.name);
+      option.translate = false;
+      mcp.watchTool.append(option);
     }
-    mcp.tools.textContent = mcp.discovered.length
-      ? `${result.serverInfo?.name || "Server"}: ${mcp.discovered.map((tool) => tool.name).join(", ")}`
-      : "Connected, but no tools were returned.";
+    if (mcp.discovered.length) {
+      const tools = mcp.discovered.map((tool) => tool.name).join(", ");
+      if (result.serverInfo?.name) setLocalizedText(mcp.tools, "{server} · {tools}", { server: result.serverInfo.name, tools });
+      else setLocalizedText(mcp.tools, "Server · {tools}", { tools });
+    } else {
+      mcp.tools.textContent = "Connected, but no tools were returned.";
+    }
     toast("MCP server connected.");
     return result;
   }
@@ -627,12 +249,17 @@ export function installStudio({ root, invoke, settings }) {
     for (const server of servers) {
       const row = el("div", "pref-row");
       const left = el("div");
-      left.append(el("span", "pref-label", server.name));
-      const detail = el(
-        "p",
-        "",
-        `${server.command}${server.args?.length ? " " + server.args.join(" ") : ""}${server.watchTool ? " · watching " + server.watchTool : ""}`,
-      );
+      const name = el("span", "pref-label", server.name);
+      name.translate = false;
+      left.append(name);
+      const detail = el("p");
+      const command = [server.command, ...(server.args || [])].join(" ");
+      if (server.watchTool) {
+        setLocalizedText(detail, "{command} · watching {tool}", { command, tool: server.watchTool });
+      } else {
+        detail.translate = false;
+        detail.textContent = command;
+      }
       left.append(detail);
       const actions = el("div", "studio-inline");
       const remove = el("button", "secondary-button", "Remove");
@@ -713,14 +340,20 @@ export function installStudio({ root, invoke, settings }) {
         invoke("get_settings_state"),
       ]);
       const enabled = new Set(state.settings.enabledPlugins || []);
-      path.textContent = installed.length
-        ? `${installed.length} installed in the Catz app data folder.`
-        : "No plugins installed yet. Install the example or open the folder.";
+      if (installed.length) {
+        setLocalizedText(path, "Installed in the Catz app data folder: {count}", { count: installed.length });
+      } else {
+        path.textContent = "No plugins installed yet. Install the example or open the folder.";
+      }
       list.innerHTML = "";
       for (const plugin of installed) {
         const row = el("div", "studio-plugin-row");
         const info = el("div");
-        info.append(el("span", "pref-label", plugin.name), el("p", "", plugin.description || "No description."));
+        const name = el("span", "pref-label", plugin.name);
+        name.translate = false;
+        const description = el("p", "", plugin.description || "No description.");
+        if (plugin.description) description.translate = false;
+        info.append(name, description);
         const meta = el("span", "studio-plugin-meta", `v${plugin.version} · ${plugin.id}`);
         info.append(meta);
         const toggle = el("button", "secondary-button", enabled.has(plugin.id) ? "Disable" : "Enable");
@@ -729,9 +362,13 @@ export function installStudio({ root, invoke, settings }) {
           const next = new Set(enabled);
           if (next.has(plugin.id)) next.delete(plugin.id);
           else next.add(plugin.id);
-          await invoke("update_settings", { patch: { enabledPlugins: [...next] } });
-          await renderPlugins();
-          toast(next.has(plugin.id) ? `${plugin.name} enabled.` : `${plugin.name} disabled.`);
+          try {
+            await invoke("update_settings", { patch: { enabledPlugins: [...next] } });
+            await renderPlugins();
+            toast(next.has(plugin.id) ? "{plugin} enabled." : "{plugin} disabled.", { plugin: plugin.name });
+          } catch (error) {
+            toast(String(error?.message ?? error));
+          }
         });
         row.append(info, toggle);
         list.append(row);
@@ -761,9 +398,9 @@ export function installStudio({ root, invoke, settings }) {
   // ── Boot ──────────────────────────────────────────────────
 
   renderPlugins();
-  refreshKeyStatus().catch(() => {});
   loadMcpConfig();
   invoke("get_settings_state")
     .then((state) => renderMcpServers(state.settings.mcpServers || []))
     .catch(() => renderMcpServers([]));
+  return syncLanguage;
 }

@@ -1,6 +1,8 @@
 #[cfg(target_os = "windows")]
 mod imp {
     use std::ffi::c_void;
+    use std::io;
+    use std::os::windows::ffi::OsStrExt;
 
     #[repr(C)]
     struct Point {
@@ -12,6 +14,100 @@ mod imp {
     extern "system" {
         fn GetCursorPos(point: *mut Point) -> i32;
         fn SetWindowDisplayAffinity(hwnd: isize, affinity: u32) -> i32;
+        fn CreateIcon(
+            instance: isize,
+            width: i32,
+            height: i32,
+            planes: u8,
+            bits_per_pixel: u8,
+            mask: *const u8,
+            colors: *const u8,
+        ) -> isize;
+        fn DestroyIcon(icon: isize) -> i32;
+        fn SendMessageW(hwnd: isize, message: u32, wparam: usize, lparam: isize) -> isize;
+    }
+
+    #[link(name = "shell32")]
+    extern "system" {
+        fn ShellExecuteW(
+            hwnd: isize,
+            operation: *const u16,
+            file: *const u16,
+            parameters: *const u16,
+            directory: *const u16,
+            show: i32,
+        ) -> isize;
+    }
+
+    pub fn open_external(target: &std::ffi::OsStr) -> io::Result<()> {
+        let target: Vec<u16> = target.encode_wide().chain(Some(0)).collect();
+        let result = unsafe {
+            ShellExecuteW(
+                0,
+                std::ptr::null(),
+                target.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                1,
+            )
+        };
+        if result > 32 {
+            Ok(())
+        } else {
+            Err(io::Error::other(format!("ShellExecuteW returned {result}")))
+        }
+    }
+
+    pub struct WindowIcon(isize);
+
+    impl WindowIcon {
+        pub fn from_rgba(rgba: &[u8], side: u32) -> io::Result<Self> {
+            let dimension = side as usize;
+            let rgba_len = dimension
+                .checked_mul(dimension)
+                .and_then(|pixels| pixels.checked_mul(4));
+            if side == 0 || side > i32::MAX as u32 || rgba_len != Some(rgba.len()) {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "Invalid icon dimensions",
+                ));
+            }
+            let mask_stride = dimension.div_ceil(16) * 2;
+            let mut mask = vec![0; dimension * mask_stride];
+            let mut bgra = rgba.to_vec();
+            for (index, pixel) in bgra.chunks_exact_mut(4).enumerate() {
+                pixel.swap(0, 2);
+                if pixel[3] == 0 {
+                    let (x, y) = (index % dimension, index / dimension);
+                    mask[y * mask_stride + x / 8] |= 0x80 >> (x % 8);
+                }
+            }
+            // CreateIcon copies the color pixels and the word-aligned transparency mask.
+            let icon = unsafe {
+                CreateIcon(0, side as i32, side as i32, 1, 32, mask.as_ptr(), bgra.as_ptr())
+            };
+            if icon == 0 {
+                return Err(io::Error::last_os_error());
+            }
+            Ok(Self(icon))
+        }
+
+        pub fn apply(&self, hwnd: isize) {
+            const WM_SETICON: u32 = 0x0080;
+            const ICON_SMALL: usize = 0;
+            const ICON_BIG: usize = 1;
+            // The icon remains owned by the application while either window uses it.
+            unsafe {
+                SendMessageW(hwnd, WM_SETICON, ICON_SMALL, self.0);
+                SendMessageW(hwnd, WM_SETICON, ICON_BIG, self.0);
+            }
+        }
+    }
+
+    impl Drop for WindowIcon {
+        fn drop(&mut self) {
+            unsafe { DestroyIcon(self.0) };
+        }
     }
 
     pub fn cursor_position(_scale: f64) -> Option<(f64, f64)> {
@@ -66,6 +162,10 @@ mod imp {
 mod imp {
     use std::ffi::c_void;
     use std::process::Command;
+
+    pub fn open_external(target: &std::ffi::OsStr) -> std::io::Result<()> {
+        Command::new("open").arg(target).spawn().map(|_| ())
+    }
 
     #[repr(C)]
     struct CGPoint {
@@ -143,6 +243,10 @@ mod imp {
 
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]
 mod imp {
+    pub fn open_external(target: &std::ffi::OsStr) -> std::io::Result<()> {
+        std::process::Command::new("xdg-open").arg(target).spawn().map(|_| ())
+    }
+
     pub fn cursor_position(_scale: f64) -> Option<(f64, f64)> {
         None
     }

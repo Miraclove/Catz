@@ -632,6 +632,7 @@ impl Runtime {
                                         json!({
                                             "source": server.name,
                                             "message": format!("{tool} changed"),
+                                            "changedTool": tool,
                                             "status": "attention",
                                             "taskId": server.id,
                                             "at": crate::input::now_ms(),

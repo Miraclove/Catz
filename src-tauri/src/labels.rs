@@ -1,6 +1,7 @@
 pub fn text(language: &str, key: &str) -> &'static str {
     match (language, key) {
         ("zh-CN", "settings") => "设置",
+        ("zh-CN", "updates") => "软件更新",
         ("zh-CN", "pause") => "暂停 / 继续",
         ("zh-CN", "privacy") => "隐私模式",
         ("zh-CN", "toggle") => "显示 / 隐藏",
@@ -8,6 +9,7 @@ pub fn text(language: &str, key: &str) -> &'static str {
         ("zh-CN", "settings_window") => "Catz 设置",
 
         ("ja", "settings") => "設定",
+        ("ja", "updates") => "ソフトウェアアップデート",
         ("ja", "pause") => "一時停止 / 再開",
         ("ja", "privacy") => "プライバシーモード",
         ("ja", "toggle") => "表示 / 非表示",
@@ -15,6 +17,7 @@ pub fn text(language: &str, key: &str) -> &'static str {
         ("ja", "settings_window") => "Catz 設定",
 
         ("ko", "settings") => "설정",
+        ("ko", "updates") => "소프트웨어 업데이트",
         ("ko", "pause") => "일시정지 / 재개",
         ("ko", "privacy") => "개인정보 보호 모드",
         ("ko", "toggle") => "표시 / 숨기기",
@@ -22,6 +25,7 @@ pub fn text(language: &str, key: &str) -> &'static str {
         ("ko", "settings_window") => "Catz 설정",
 
         ("es", "settings") => "Ajustes",
+        ("es", "updates") => "Actualización de software",
         ("es", "pause") => "Pausar / Reanudar",
         ("es", "privacy") => "Modo privacidad",
         ("es", "toggle") => "Mostrar / Ocultar",
@@ -29,6 +33,7 @@ pub fn text(language: &str, key: &str) -> &'static str {
         ("es", "settings_window") => "Ajustes de Catz",
 
         ("fr", "settings") => "Réglages",
+        ("fr", "updates") => "Mise à jour logicielle",
         ("fr", "pause") => "Pause / Reprendre",
         ("fr", "privacy") => "Mode confidentialité",
         ("fr", "toggle") => "Afficher / Masquer",
@@ -36,6 +41,7 @@ pub fn text(language: &str, key: &str) -> &'static str {
         ("fr", "settings_window") => "Réglages de Catz",
 
         ("de", "settings") => "Einstellungen",
+        ("de", "updates") => "Softwareupdate",
         ("de", "pause") => "Pause / Fortsetzen",
         ("de", "privacy") => "Privatsphäre-Modus",
         ("de", "toggle") => "Anzeigen / Ausblenden",
@@ -43,6 +49,7 @@ pub fn text(language: &str, key: &str) -> &'static str {
         ("de", "settings_window") => "Catz-Einstellungen",
 
         ("pt-BR", "settings") => "Configurações",
+        ("pt-BR", "updates") => "Atualização de software",
         ("pt-BR", "pause") => "Pausar / Retomar",
         ("pt-BR", "privacy") => "Modo privacidade",
         ("pt-BR", "toggle") => "Mostrar / Ocultar",
@@ -50,6 +57,7 @@ pub fn text(language: &str, key: &str) -> &'static str {
         ("pt-BR", "settings_window") => "Configurações do Catz",
 
         (_, "settings") => "Settings",
+        (_, "updates") => "Software Update",
         (_, "pause") => "Pause / Resume",
         (_, "privacy") => "Privacy mode",
         (_, "toggle") => "Show / Hide",

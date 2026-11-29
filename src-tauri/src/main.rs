@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod ai;
+mod ai_providers;
 mod commands;
 mod desktop;
 mod input;
@@ -11,6 +12,7 @@ mod platform;
 mod plugins;
 mod runtime;
 mod settings;
+mod updates;
 
 use std::error::Error;
 use std::io;
@@ -49,10 +51,12 @@ fn main() {
                 desktop::show_settings_window(app);
             },
         ))
+        .manage(updates::Updates::default())
         .invoke_handler(tauri::generate_handler![
             commands::get_state,
             commands::get_settings_state,
             commands::update_settings,
+            commands::update_desktop_icon,
             commands::set_hit_regions,
             commands::request_permission,
             commands::open_privacy_settings,
@@ -62,8 +66,12 @@ fn main() {
             commands::quit_app,
             commands::open_settings,
             commands::close_settings,
+            updates::check_for_updates,
+            updates::download_update,
+            updates::open_update_release,
             commands::open_pet_menu,
             commands::get_mcp_config,
+            commands::ai_providers,
             commands::save_ai_key,
             commands::clear_ai_key,
             commands::ai_status,
@@ -85,6 +93,7 @@ fn main() {
             let runtime = Runtime::new(app.handle().clone()).map_err(|error| {
                 Box::new(io::Error::new(io::ErrorKind::Other, error)) as Box<dyn Error>
             })?;
+            ai::migrate_legacy_openai_key(&runtime.settings());
             desktop::setup(app, runtime)?;
             if let Err(error) = notify::start(app.handle().clone()) {
                 eprintln!("failed to start local notification API: {error}");

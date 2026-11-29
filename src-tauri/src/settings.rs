@@ -9,6 +9,9 @@ use serde_json::Value;
 
 pub const DEFAULT_KEYBOARD_TONE: &str = "mx-clear";
 pub const DEFAULT_MOUSE_TONE: &str = "crisp";
+pub const DEFAULT_AI_BASE_URL: &str = "https://api.openai.com/v1";
+const MAX_MARKINGS: usize = 8;
+const MAX_MARKING_POINTS: usize = 24;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
@@ -26,35 +29,56 @@ pub struct FaceMarking {
     pub points: Vec<[f64; 2]>,
 }
 
-pub fn parse_face_markings(value: &Value) -> Vec<FaceMarking> {
-    const MAX_MARKINGS: usize = 8;
-    const MAX_POINTS: usize = 24;
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct BackMarking {
+    pub color: String,
+    pub points: Vec<[f64; 2]>,
+}
 
+fn marking_items(value: &Value) -> impl Iterator<Item = &Value> {
     value
         .as_array()
         .into_iter()
         .flatten()
         .take(MAX_MARKINGS)
+}
+
+fn marking_geometry(marking: &Value) -> Option<(String, Vec<[f64; 2]>)> {
+    let color = valid_color(marking.get("color")?.as_str()?)?;
+    let vertices = marking.get("points")?.as_array()?;
+    if !(3..=MAX_MARKING_POINTS).contains(&vertices.len()) {
+        return None;
+    }
+    let points = vertices
+        .iter()
+        .map(|vertex| match vertex.as_array()?.as_slice() {
+            [x, y] => Some([x.as_f64()?.clamp(0.0, 1.0), y.as_f64()?.clamp(0.0, 1.0)]),
+            _ => None,
+        })
+        .collect::<Option<Vec<_>>>()?;
+    let area = points
+        .iter()
+        .zip(points.iter().cycle().skip(1))
+        .map(|([x1, y1], [x2, y2])| x1 * y2 - x2 * y1)
+        .sum::<f64>();
+    (area.abs() > 0.001).then_some((color, points))
+}
+
+pub fn parse_face_markings(value: &Value) -> Vec<FaceMarking> {
+    marking_items(value)
         .filter_map(|marking| {
             let kind = serde_json::from_value(marking.get("kind")?.clone()).ok()?;
-            let color = valid_color(marking.get("color")?.as_str()?)?;
-            let vertices = marking.get("points")?.as_array()?;
-            if !(3..=MAX_POINTS).contains(&vertices.len()) {
-                return None;
-            }
-            let points = vertices
-                .iter()
-                .map(|vertex| match vertex.as_array()?.as_slice() {
-                    [x, y] => Some([x.as_f64()?.clamp(0.0, 1.0), y.as_f64()?.clamp(0.0, 1.0)]),
-                    _ => None,
-                })
-                .collect::<Option<Vec<_>>>()?;
-            let area = points
-                .iter()
-                .zip(points.iter().cycle().skip(1))
-                .map(|([x1, y1], [x2, y2])| x1 * y2 - x2 * y1)
-                .sum::<f64>();
-            (area.abs() > 0.001).then_some(FaceMarking { kind, color, points })
+            let (color, points) = marking_geometry(marking)?;
+            Some(FaceMarking { kind, color, points })
+        })
+        .collect()
+}
+
+pub fn parse_back_markings(value: &Value) -> Vec<BackMarking> {
+    marking_items(value)
+        .filter_map(|marking| {
+            let (color, points) = marking_geometry(marking)?;
+            Some(BackMarking { color, points })
         })
         .collect()
 }
@@ -63,6 +87,12 @@ fn deserialize_face_markings<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<Vec<FaceMarking>>, D::Error> {
     Option::<Value>::deserialize(deserializer).map(|value| value.as_ref().map(parse_face_markings))
+}
+
+fn deserialize_back_markings<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Vec<BackMarking>>, D::Error> {
+    Option::<Value>::deserialize(deserializer).map(|value| value.as_ref().map(parse_back_markings))
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -75,6 +105,7 @@ pub struct CustomCat {
     pub iris: String,
     pub whisker: String,
     pub point: Option<String>,
+    pub legs: Option<String>,
     pub tabby: bool,
     pub ears: Option<String>,
     #[serde(alias = "face_mask")]
@@ -89,6 +120,12 @@ pub struct CustomCat {
         skip_serializing_if = "Option::is_none"
     )]
     pub face_markings: Option<Vec<FaceMarking>>,
+    #[serde(
+        alias = "back_markings",
+        deserialize_with = "deserialize_back_markings",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub back_markings: Option<Vec<BackMarking>>,
     pub source: String,
     pub confidence: Option<f64>,
 }
@@ -103,6 +140,7 @@ impl Default for CustomCat {
             iris: "#e5f672".into(),
             whisker: "#b4aead".into(),
             point: None,
+            legs: None,
             tabby: false,
             ears: None,
             face_mask: None,
@@ -111,6 +149,7 @@ impl Default for CustomCat {
             chest: None,
             paws: None,
             face_markings: None,
+            back_markings: None,
             source: "local".into(),
             confidence: None,
         }
@@ -129,6 +168,7 @@ impl CustomCat {
         self.whisker = clean_color(&self.whisker, "#b4aead");
         for color in [
             &mut self.point,
+            &mut self.legs,
             &mut self.ears,
             &mut self.face_mask,
             &mut self.muzzle,
@@ -196,6 +236,7 @@ pub struct Settings {
     pub always_on_top: bool,
     pub reduced_motion: bool,
     pub custom_cats: Vec<CustomCat>,
+    pub ai_provider: String,
     pub ai_base_url: String,
     pub ai_model: String,
     pub mcp_servers: Vec<McpServerConfig>,
@@ -224,7 +265,8 @@ impl Default for Settings {
             always_on_top: true,
             reduced_motion: false,
             custom_cats: Vec::new(),
-            ai_base_url: "https://api.openai.com/v1".into(),
+            ai_provider: String::new(),
+            ai_base_url: DEFAULT_AI_BASE_URL.into(),
             ai_model: String::new(),
             mcp_servers: Vec::new(),
             enabled_plugins: Vec::new(),
@@ -262,8 +304,9 @@ impl Settings {
         if !self.scale.is_finite() {
             self.scale = 1.0;
         }
-        if self.ai_base_url.trim().is_empty() {
-            self.ai_base_url = "https://api.openai.com/v1".into();
+        self.ai_provider = self.ai_provider.trim().to_owned();
+        if self.ai_provider.is_empty() && self.ai_base_url.trim().is_empty() {
+            self.ai_base_url = DEFAULT_AI_BASE_URL.into();
         }
         self.ai_model = self.ai_model.trim().to_owned();
         self.mcp_servers.retain(|server| !server.command.trim().is_empty());
