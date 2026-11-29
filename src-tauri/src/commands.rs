@@ -139,11 +139,28 @@ pub async fn ai_generate_cat(
     runtime: State<'_, Runtime>,
     image: String,
     name: String,
+    key: Option<String>,
 ) -> Result<CustomCat, String> {
     let settings = runtime.settings();
-    tauri::async_runtime::spawn_blocking(move || ai::generate_cat(&settings, &image, &name))
-        .await
-        .map_err(|error| error.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        ai::generate_cat(&settings, &image, &name, key.as_deref())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn ai_list_models(
+    runtime: State<'_, Runtime>,
+    base_url: Option<String>,
+    key: Option<String>,
+) -> Result<Vec<String>, String> {
+    let settings = runtime.settings();
+    tauri::async_runtime::spawn_blocking(move || {
+        ai::list_models(&settings, base_url.as_deref(), key.as_deref())
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]

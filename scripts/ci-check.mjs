@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const releaseVersion = "0.3.1";
 const SKIP = new Set(["node_modules", "target", ".git", "dist", ".toolchain", "artifacts", ".tmp"]);
 const TEXT_EXTENSIONS = new Set([".js", ".json", ".html", ".css", ".md", ".toml", ".yml", ".yaml", ".rs", ".ps1", ".mjs"]);
 const errors = [];
@@ -34,6 +35,11 @@ for (const file of checked) {
 }
 
 const { SOURCE, TRANSLATIONS } = await import("../src/i18n-data.js");
+const { LANGUAGES } = await import("../src/i18n.js");
+const translatedLanguages = LANGUAGES.filter(({ id }) => id !== "en").map(({ id }) => id).sort();
+if (Object.keys(TRANSLATIONS).sort().join(",") !== translatedLanguages.join(",")) {
+  errors.push("Translation tables do not match the language picker");
+}
 if (!Array.isArray(SOURCE) || SOURCE.length < 100) {
   errors.push(`i18n source list is too short (${SOURCE?.length ?? 0})`);
 }
@@ -49,9 +55,25 @@ for (const [locale, values] of Object.entries(TRANSLATIONS)) {
   });
 }
 
-for (const file of ["package.json", "src-tauri/tauri.conf.json", "src-tauri/Cargo.toml"]) {
-  const text = await readFile(path.join(root, file), "utf8");
-  if (!/0\.3\.0/.test(text)) errors.push(`${file} is not at version 0.3.0`);
+const read = (file) => readFile(path.join(root, file), "utf8");
+const lockfile = JSON.parse(await read("package-lock.json"));
+const versions = {
+  "package.json": JSON.parse(await read("package.json")).version,
+  "package-lock.json": lockfile.version,
+  "package-lock.json root": lockfile.packages[""].version,
+  "tauri.conf.json": JSON.parse(await read("src-tauri/tauri.conf.json")).version,
+  "Cargo.toml": (await read("src-tauri/Cargo.toml")).match(/^version = "([^"]+)"/m)?.[1],
+  "Cargo.lock": (await read("src-tauri/Cargo.lock")).match(/\[\[package\]\]\r?\nname = "catz"\r?\nversion = "([^"]+)"/)?.[1],
+};
+for (const [file, version] of Object.entries(versions)) {
+  if (version !== releaseVersion) errors.push(`${file} is not at version ${releaseVersion}`);
+}
+for (const tag of ["v0.3.0", `v${releaseVersion}`]) {
+  const notes = await read(`docs/releases/${tag}.md`);
+  const headings = new Set([...notes.matchAll(/^## (.+)$/gm)].map((match) => match[1].trim()));
+  for (const title of ["Highlights", "Added", "Changed", "Fixed", "Downloads", "Upgrade notes", "Verification", "License"]) {
+    if (!headings.has(title)) errors.push(`Release notes for ${tag} are missing ${title}`);
+  }
 }
 const license = await readFile(path.join(root, "LICENSE"), "utf8");
 if (!license.startsWith("MIT License")) errors.push("LICENSE is not MIT");

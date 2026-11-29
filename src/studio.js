@@ -13,7 +13,7 @@ function el(tag, className, text) {
   return node;
 }
 
-export function installStudio({ root, invoke }) {
+export function installStudio({ root, invoke, settings }) {
   const settingsPanel = root.querySelector("#settings");
   if (!settingsPanel) return;
   const nav = settingsPanel.querySelector(".panel-sidebar nav");
@@ -88,7 +88,6 @@ export function installStudio({ root, invoke }) {
     for (const [key, section] of Object.entries(sections)) section.hidden = key !== id;
     scroll.scrollTop = 0;
     if (id === "ai") {
-      loadSettings().catch(() => {});
       refreshKeyStatus().catch(() => {});
     } else if (id === "mcp") {
       loadMcpConfig();
@@ -111,7 +110,7 @@ export function installStudio({ root, invoke }) {
 
   sections.ai.innerHTML = `
     <h1>AI Cat Studio</h1>
-    <h3>One photo, one cat</h3>
+    <h3>Cat profile</h3>
     <div class="pref-group">
       <div class="pref-row">
         <div>
@@ -128,24 +127,31 @@ export function installStudio({ root, invoke }) {
         <button type="button" class="secondary-button" id="ai-photo-remove">Remove</button>
       </div>
       <div class="pref-row">
-        <div><span class="pref-label">Cat name</span><p>Shown in the breed picker and handover.</p></div>
+        <label class="pref-label" for="ai-name">Cat name</label>
         <input class="studio-input" id="ai-name" maxlength="40" placeholder="My cat" />
       </div>
     </div>
     <h3>LLM provider</h3>
     <div class="pref-group">
       <div class="pref-row">
-        <div><span class="pref-label">Base URL</span><p>Any OpenAI-compatible vision endpoint.</p></div>
+        <div><label class="pref-label" for="ai-base">Base URL</label><p>Any OpenAI-compatible vision endpoint.</p></div>
         <input class="studio-input studio-input-wide" id="ai-base" placeholder="https://api.openai.com/v1" />
       </div>
       <div class="pref-row">
         <div><span class="pref-label">Model</span><p>A model that accepts image input.</p></div>
-        <input class="studio-input studio-input-wide" id="ai-model" placeholder="gpt-4o-mini" />
+        <div class="studio-model-controls">
+          <div class="studio-inline">
+            <select class="studio-input" id="ai-model-options" aria-label="Model" hidden></select>
+            <button type="button" class="secondary-button" id="ai-load-models">Load models</button>
+          </div>
+          <input class="studio-input" id="ai-model" aria-label="Model ID" placeholder="Model ID" />
+          <p id="ai-model-status" role="status"></p>
+        </div>
       </div>
       <div class="pref-row">
-        <div><span class="pref-label">API key</span><p id="ai-key-status">Checking credential…</p></div>
+        <div><label class="pref-label" for="ai-key">API key</label><p id="ai-key-status">Checking credential…</p></div>
         <div class="studio-inline">
-          <input class="studio-input" type="password" id="ai-key" placeholder="sk-..." autocomplete="off" />
+          <input class="studio-input" type="password" id="ai-key" autocomplete="off" />
           <button type="button" class="secondary-button" id="ai-save-key">Save key</button>
         </div>
       </div>
@@ -167,7 +173,6 @@ export function installStudio({ root, invoke }) {
         <button type="button" class="secondary-button" id="ai-discard">Discard</button>
       </div>
     </div>
-    <p class="pref-note">The AI returns a declarative color profile, not code. Catz validates it and reuses the existing cat skeleton and animations. If you prefer not to send the photo anywhere, use the local palette fallback.</p>
   `;
 
   const ai = {
@@ -175,6 +180,8 @@ export function installStudio({ root, invoke }) {
     candidate: null,
     base: sections.ai.querySelector("#ai-base"),
     model: sections.ai.querySelector("#ai-model"),
+    models: sections.ai.querySelector("#ai-model-options"),
+    modelStatus: sections.ai.querySelector("#ai-model-status"),
     name: sections.ai.querySelector("#ai-name"),
     key: sections.ai.querySelector("#ai-key"),
     keyStatus: sections.ai.querySelector("#ai-key-status"),
@@ -187,14 +194,9 @@ export function installStudio({ root, invoke }) {
     resultNote: sections.ai.querySelector("#ai-result-note"),
   };
 
-  async function loadSettings() {
-    const state = await invoke("get_settings_state");
-    const settings = state.settings;
-    ai.base.value = settings.aiBaseUrl || "https://api.openai.com/v1";
-    ai.model.value = settings.aiModel || "gpt-4o-mini";
-    languageSelect.value = settings.language || "en";
-    return state;
-  }
+  ai.base.value = settings.aiBaseUrl || "https://api.openai.com/v1";
+  ai.model.value = settings.aiModel || "";
+  languageSelect.value = settings.language || "en";
 
   async function refreshKeyStatus() {
     const status = await invoke("ai_status");
@@ -204,10 +206,16 @@ export function installStudio({ root, invoke }) {
     ai.keyStatus.dataset.configured = String(Boolean(status.configured));
   }
 
-  async function saveAiConfig() {
-    const base = ai.base.value.trim() || "https://api.openai.com/v1";
-    const model = ai.model.value.trim() || "gpt-4o-mini";
-    await invoke("update_settings", { patch: { aiBaseUrl: base, aiModel: model } });
+  const providerBase = () => ai.base.value.trim() || "https://api.openai.com/v1";
+  let pendingConfigSave = Promise.resolve();
+  function saveAiConfig() {
+    const aiBaseUrl = providerBase();
+    const aiModel = ai.model.value.trim();
+    if (!aiModel) return Promise.reject(new Error("Select or enter a model first."));
+    pendingConfigSave = pendingConfigSave.catch(() => {}).then(() =>
+      invoke("update_settings", { patch: { aiBaseUrl, aiModel } }),
+    );
+    return pendingConfigSave;
   }
 
   function resizePhoto(file) {
@@ -249,6 +257,7 @@ export function installStudio({ root, invoke }) {
 
   sections.ai.querySelector("#ai-photo-remove").addEventListener("click", () => {
     ai.photo = null;
+    ai.photoImage.removeAttribute("src");
     ai.photoPreview.hidden = true;
     sections.ai.querySelector("#ai-photo").value = "";
   });
@@ -263,6 +272,65 @@ export function installStudio({ root, invoke }) {
       toast("API key saved to the OS keychain.");
     } catch (error) {
       toast(String(error?.message ?? error));
+    }
+  });
+
+  function resetModelList() {
+    ai.models.replaceChildren();
+    ai.models.hidden = true;
+    ai.model.hidden = false;
+    ai.modelStatus.textContent = "";
+  }
+
+  ai.base.addEventListener("input", resetModelList);
+  ai.models.addEventListener("change", async () => {
+    const model = ai.models.value;
+    ai.model.hidden = Boolean(model);
+    if (!model) {
+      ai.model.focus();
+      return;
+    }
+    ai.model.value = model;
+    try {
+      await saveAiConfig();
+    } catch (error) {
+      ai.modelStatus.textContent = String(error?.message ?? error);
+    }
+  });
+
+  const loadModelsButton = sections.ai.querySelector("#ai-load-models");
+  loadModelsButton.addEventListener("click", async () => {
+    const baseUrl = providerBase();
+    resetModelList();
+    loadModelsButton.disabled = true;
+    loadModelsButton.textContent = "Loading…";
+    try {
+      const models = await invoke("ai_list_models", {
+        baseUrl,
+        key: ai.key.value.trim() || null,
+      });
+      if (providerBase() !== baseUrl) return;
+      if (models.length === 0) {
+        ai.modelStatus.textContent = "No models returned.";
+        return;
+      }
+      ai.models.append(new Option("Enter model ID", ""));
+      for (const id of models) {
+        const option = new Option("", id);
+        option.label = id;
+        ai.models.append(option);
+      }
+      const currentModel = ai.model.value.trim();
+      ai.models.value = models.includes(currentModel) ? currentModel : "";
+      ai.model.hidden = Boolean(ai.models.value);
+      ai.models.hidden = false;
+      ai.modelStatus.textContent = "Models loaded.";
+    } catch (error) {
+      // Providers' errors fall back to English through the normal translation lookup.
+      if (providerBase() === baseUrl) ai.modelStatus.textContent = String(error?.message ?? error);
+    } finally {
+      loadModelsButton.disabled = false;
+      loadModelsButton.textContent = "Load models";
     }
   });
 
@@ -289,6 +357,11 @@ export function installStudio({ root, invoke }) {
       iris: candidate.iris,
       whisker: candidate.whisker,
       ...(candidate.point ? { point: candidate.point } : {}),
+      ...(candidate.ears ? { ears: candidate.ears } : {}),
+      ...(candidate.faceMask ? { "face mask": candidate.faceMask } : {}),
+      ...(candidate.muzzle ? { muzzle: candidate.muzzle } : {}),
+      ...(candidate.chest ? { chest: candidate.chest } : {}),
+      ...(candidate.paws ? { paws: candidate.paws } : {}),
     })) {
       const swatch = el("span", "studio-swatch");
       swatch.style.background = color;
@@ -298,25 +371,22 @@ export function installStudio({ root, invoke }) {
     ai.resultNote.textContent = candidate.tabby ? "Tabby stripes enabled." : "Solid coat profile.";
   }
 
-  sections.ai.querySelector("#ai-generate").addEventListener("click", async () => {
+  const generateButton = sections.ai.querySelector("#ai-generate");
+  generateButton.addEventListener("click", async () => {
+    const generation = { image: ai.photo, name: ai.name.value.trim(), key: ai.key.value.trim() || null };
     try {
-      if (!ai.photo) throw new Error("Choose a cat photo first.");
+      if (!generation.image) throw new Error("Choose a cat photo first.");
+      generateButton.disabled = true;
+      generateButton.textContent = "Generating…";
       await saveAiConfig();
-      const button = sections.ai.querySelector("#ai-generate");
-      button.disabled = true;
-      button.textContent = "Generating…";
-      const candidate = await invoke("ai_generate_cat", {
-        image: ai.photo,
-        name: ai.name.value.trim(),
-      });
+      const candidate = await invoke("ai_generate_cat", generation);
       showCandidate(candidate);
       toast("Cat profile generated. Review it, then add it.");
     } catch (error) {
       toast(String(error?.message ?? error));
     } finally {
-      const button = sections.ai.querySelector("#ai-generate");
-      button.disabled = false;
-      button.textContent = "Generate cat";
+      generateButton.disabled = false;
+      generateButton.textContent = "Generate cat";
     }
   });
 
@@ -390,6 +460,11 @@ export function installStudio({ root, invoke }) {
       whisker: lighten(fur, 0.55),
       point: null,
       tabby: ranked.length > 5 && ranked[1].count < dominant.count * 0.55,
+      faceMask: null,
+      muzzle: null,
+      blaze: false,
+      chest: null,
+      paws: null,
       source: "local",
       confidence: null,
     };
@@ -686,7 +761,6 @@ export function installStudio({ root, invoke }) {
   // ── Boot ──────────────────────────────────────────────────
 
   renderPlugins();
-  loadSettings().catch((error) => toast(String(error?.message ?? error)));
   refreshKeyStatus().catch(() => {});
   loadMcpConfig();
   invoke("get_settings_state")

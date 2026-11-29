@@ -34,7 +34,7 @@ try {
     panel.setSettings(event.payload);
   });
   await listen("panel-status", (event) => panel.setStatus(event.payload));
-  installStudio({ root: app, invoke });
+  installStudio({ root: app, invoke, settings: state.settings });
   observeTranslations();
   applyTranslations(app);
 

@@ -43,8 +43,9 @@ $env:RUSTUP_TOOLCHAIN = "stable-x86_64-pc-windows-gnu"
 
 Write-Host "Building Catz for Windows with $llvm"
 npx tauri build --target x86_64-pc-windows-gnu --bundles nsis
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $bundle = Join-Path $root "src-tauri\target\x86_64-pc-windows-gnu\release\bundle\nsis"
-if (Test-Path $bundle) {
-    Get-ChildItem $bundle | Select-Object Name, Length, LastWriteTime
-}
+$version = (Get-Content -Raw -LiteralPath (Join-Path $root "package.json") | ConvertFrom-Json).version
+$installer = Join-Path $bundle "Catz_${version}_x64-setup.exe"
+Get-Item -LiteralPath $installer | Select-Object Name, Length, LastWriteTime

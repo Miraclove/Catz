@@ -110,7 +110,7 @@ const B={
   crisp:"Crisp Click", g502:"Logitech G502"
 }, X={
   keyboardSound:!1, mouseSound:!1, keyboardTone:"mx-clear", mouseTone:"crisp", keyboardVolume:50, mouseVolume:50, breed:"black", handoverAnimation:!0, duelVoice:!0, scale:1, showKeyLabels:!1, showKeyBubbles:!0, privacyMode:!1, paused:!1, clickThrough:!1, alwaysOnTop:!0, reducedMotion:!1
-}, J="0.3.0", U="catz.preview.breed", j=["handoverAnimation", "duelVoice", "keyboardSound", "mouseSound"], f="__TAURI_INTERNALS__"in window, L=f&&navigator.platform.startsWith("Win");
+}, J="0.3.1", U="catz.preview.breed", j=["handoverAnimation", "duelVoice", "keyboardSound", "mouseSound"], f="__TAURI_INTERNALS__"in window, L=f&&navigator.platform.startsWith("Win");
 class oe{
   cleanups=[];
   async start(t, e, o, i){
@@ -393,17 +393,27 @@ const we='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19.5
 }, {
   id:"privacy", title:"Privacy & Permissions", path:"M12 2.8c2.8 2 5.6 3.2 8 3.6v5.3c0 4.9-3.6 8.1-8 10.2-4.4-2.1-8-5.3-8-10.2V6.4c2.4-.4 5.2-1.6 8-3.6Z M8.7 11.9l2.2 2.2 4.6-4.6"
 }], pe={
-  handoverAnimation:["Handover animation", "Plays the meet, duel and handover sequence when switching breeds."], keyboardSound:["Keyboard clicks", "Plays once on key down; holding a key does not repeat."], mouseSound:["Mouse clicks", "Plays on left, right and middle clicks."], duelVoice:["Duel voice", "Plays a meow while the cats face off during a handover."], alwaysOnTop:["Always on top", "Keeps the cat above other windows."], clickThrough:["Mouse passthrough", "Lets the mouse reach windows behind the cat. Click the leaf to restore interaction."], reducedMotion:["Reduce motion", "Softens body movement and bounce while keeping key feedback."], paused:["Pause input sync", "The cat stops following the keyboard and mouse."], showKeyBubbles:["Key bubbles", "Shows the key name above the cat keyboard."], showKeyLabels:["Keycap labels", "Prints key characters on the cat keyboard."], privacyMode:["Privacy mode", "Shows only anonymous paw taps while hiding key names and positions."]
+  handoverAnimation:["Handover animation"],
+  keyboardSound:["Keyboard clicks"],
+  mouseSound:["Mouse clicks"],
+  duelVoice:["Handover sound"],
+  alwaysOnTop:["Always on top"],
+  clickThrough:["Mouse passthrough", "Click the leaf on the cat to restore interaction."],
+  reducedMotion:["Reduce motion"],
+  paused:["Pause input sync"],
+  showKeyBubbles:["Key bubbles"],
+  showKeyLabels:["Keycap labels"],
+  privacyMode:["Privacy mode", "Shows only anonymous paw taps while hiding key names and positions."]
 };
 function F(s){
   return`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${s}"/></svg>`
 }
-function y(s){
-  const[t, e]=pe[s];
-  return`<div class="pref-row">
-    <div><span class="pref-label" id="label-${s}">${t}</span><p id="note-${s}">${e}</p></div>
+function y(s, { nested = false } = {}){
+  const[t, note]=pe[s];
+  return`<div class="pref-row${nested ? " pref-row-nested" : ""}">
+    <div><span class="pref-label" id="label-${s}">${t}</span>${note ? `<p id="note-${s}">${note}</p>` : ""}</div>
     <button class="switch" type="button" role="switch" aria-checked="false"
-      aria-labelledby="label-${s}" aria-describedby="note-${s}" data-setting="${s}"><span></span></button>
+      aria-labelledby="label-${s}" ${note ? `aria-describedby="note-${s}"` : ""} data-setting="${s}"><span></span></button>
   </div>`
 }
 const I=["keyboard", "mouse"];
@@ -424,11 +434,14 @@ function he(s){
     <div class="pref-row">
       <label class="pref-label" for="${s}-volume">${t} volume</label><div class="scale-control"><input id="${s}-volume"type="range"min="0"max="100"step="1"><output id="${s}-value"for="${s}-volume"></output>
       </div></div>
-  </div>`}function ke(s,t){const e=n=>s.querySelector(n);let o={...X};const i=new A;let a,l=0,h;s.innerHTML=`<section class="settings-panel"id="settings"role="dialog"aria-label="${m} settings"><div class="panel-titlebar"data-tauri-drag-region><button class="icon-button"id="close-settings"type="button"aria-label="Close settings">${
+  </div>`}function ke(s,t){const e=n=>s.querySelector(n);let o={...X};const i=new A;let a,l=0,h;s.innerHTML=`<section class="settings-panel" id="settings" role="dialog" aria-labelledby="settings-title">
+      <header class="panel-titlebar" data-tauri-drag-region>
+        <span class="panel-title" id="settings-title">Settings</span>
+        <button class="icon-button" id="close-settings" type="button" aria-label="Close settings">${
     de
   }
   </button>
-      </div><div class="panel-layout"><aside class="panel-sidebar"><h2>Settings</h2>
+      </header><div class="panel-layout"><aside class="panel-sidebar">
           <nav aria-label="Settings sections">${D.map(({id:n,title:c,path:r})=>`
             <button type="button" data-page="${n}" aria-controls="page-${n}" ${n==="general"?'aria-current="page"':""}>
               ${F(r)}<span>${c}</span></button>`).join("")}
@@ -443,8 +456,6 @@ function he(s){
                   ${Object.entries(Y).map(([n,c])=>`<option value="${n}">${c}</option>`).join("")}
                 </select>
               </div>
-              ${y("handoverAnimation")}
-              ${y("duelVoice")}
               <div class="pref-row scale-row">
                 <label class="pref-label" for="scale">Desktop pet size</label>
                 <div class="scale-control">
@@ -454,12 +465,16 @@ function he(s){
               </div>
               ${y("reducedMotion")}
             </div>
+            <div class="pref-group">
+              ${y("handoverAnimation")}
+              ${y("duelVoice", { nested: true })}
+            </div>
             <h3>Desktop window</h3>
             <div class="pref-group">
               ${y("alwaysOnTop")}
               ${y("clickThrough")}
               <div class="pref-row">
-                <div><span class="pref-label">Cat position</span><p>Move the cat back to a visible area.</p></div>
+                <span class="pref-label">Cat position</span>
                 <button class="secondary-button" id="reset-position" type="button">Find my cat</button>
               </div>
             </div>
@@ -565,6 +580,7 @@ function he(s){
       const p=r.dataset.setting;
       r.setAttribute("aria-checked", String(o[p]))
     }
+    e('[data-setting="duelVoice"]').disabled = !o.handoverAnimation || o.reducedMotion;
     const c=Math.round(o.scale*100);
     u.value=String(c), N(c), a&&R(a)
   }
@@ -580,7 +596,7 @@ function he(s){
     
   }
   function R(n){
-    const c=n.permissions, r=c.listenerRunning, p=n.paused||o.paused?"Sync is paused. The cat will not react to input.":n.systemPrivacy?"Secure input is active. Keyboard feedback is paused.":o.privacyMode?"Privacy mode is on. Typing shows only anonymous paw taps.":"The cat is following your keyboard and mouse.";
+    const c=n.permissions, r=c.listenerRunning, p=n.paused||o.paused?"Sync is paused. The cat will not react to input.":n.systemPrivacy?"Secure input is active. Keyboard feedback is paused.":o.privacyMode?"Privacy mode is on. Typing shows only anonymous paw taps.":"";
     e("#permission-description").textContent=f?r?p:L?"Connecting to keyboard and mouse. If it stays disconnected, quit and reopen the app.":c.message||"Waiting for Input Monitoring.":"Browser preview only reacts to this page.";
     const _=e("#permission-badge");
     _.textContent=f?r?"Connected":c.inputMonitoring?"Connecting":"Needs permission":"Preview", _.classList.toggle("is-ready", f&&r), e("#connection-help").hidden=!f||r||c.inputMonitoring;

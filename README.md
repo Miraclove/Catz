@@ -4,11 +4,11 @@ Catz is a desktop pet: a tiny cat that sits at a keyboard, watches your pointer,
 
 The product UI ships in English, 简体中文, 日本語, 한국어, Español, Français, Deutsch and Português (Brasil); English is the default.
 
-0.3.0 adds MIT licensing, multilingual UI, a GitHub Pages homepage and a combined Windows/macOS release pipeline. 0.2.0 introduced the plugin host, AI Cat Studio and MCP notifications. See [docs/ROADMAP.md](docs/ROADMAP.md), [docs/PLUGINS.md](docs/PLUGINS.md) and [docs/AGENTS.md](docs/AGENTS.md).
+0.3.1 improves AI Cat Studio with face-specific markings and a model picker, and adds a draggable Settings title area. 0.3.0 added MIT licensing, the multilingual UI and the GitHub Pages homepage. 0.2.0 introduced plugins, AI Cat Studio and MCP. See [the roadmap](docs/ROADMAP.md), [plugins](docs/PLUGINS.md) and [agent notifications](docs/AGENTS.md).
 
-**Homepage preview:** <https://raw.githack.com/Miraclove/Catz/gh-pages/>
+**Homepage:** <https://miraclove.github.io/Catz/>
 
-**GitHub Pages:** <https://miraclove.github.io/Catz/> — the repository inherited an old custom domain (`mariko39.com`) that currently redirects the Pages URL; remove it under **Settings → Pages → Custom domain** to activate this URL. The `Pages` workflow publishes `site/` to `gh-pages` on every push.
+**Homepage preview:** <https://raw.githack.com/Miraclove/Catz/gh-pages/>. The Pages workflow deploys `site/` to GitHub Pages and refreshes the `gh-pages` preview on homepage changes.
 
 ![Catz browser preview](docs/preview.png)
 
@@ -17,13 +17,21 @@ The product UI ships in English, 简体中文, 日本語, 한국어, Español, F
 - Browser preview: complete, zero-dependency static server.
 - Tauri 2 desktop shell: transparent always-on-top pet window, global input, hit-region passthrough, tray, settings window, persistence and single instance.
 - Windows and macOS: installers built by GitHub Actions; Windows uses the NSIS bundle, macOS a Universal DMG.
-- Installers: [Catz 0.3.0 release](https://github.com/Miraclove/Catz/releases/tag/v0.3.0).
+- Installers: [Catz 0.3.1 release](https://github.com/Miraclove/Catz/releases/tag/v0.3.1).
 - License: MIT.
+- Versioning: [docs/VERSIONING.md](docs/VERSIONING.md) — patches for fixes, minor bumps only for coherent new capabilities.
 - No code signing yet. Windows SmartScreen and macOS Gatekeeper will warn on first launch.
 
 [![CI](https://github.com/Miraclove/Catz/actions/workflows/ci.yml/badge.svg)](https://github.com/Miraclove/Catz/actions/workflows/ci.yml)
 [![Installers](https://github.com/Miraclove/Catz/actions/workflows/build.yml/badge.svg)](https://github.com/Miraclove/Catz/actions/workflows/build.yml)
 [![Pages](https://github.com/Miraclove/Catz/actions/workflows/pages.yml/badge.svg)](https://github.com/Miraclove/Catz/actions/workflows/pages.yml)
+
+## What's new in 0.3.1
+
+- **Face markings from the photo** follow the head during typing and handover. Face contours, ears, chest and paw colors describe the individual cat.
+- **Model discovery** loads the configured provider's `/models` list. Selecting a model saves it for future generations.
+- **Settings** has a draggable title area, with appearance, handover and desktop controls grouped by purpose.
+- **Release notes and checksums** accompany the Windows and macOS downloads.
 
 ## What's new in 0.3.0
 

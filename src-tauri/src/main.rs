@@ -68,6 +68,7 @@ fn main() {
             commands::clear_ai_key,
             commands::ai_status,
             commands::ai_generate_cat,
+            commands::ai_list_models,
             commands::mcp_test_server,
             commands::list_plugins,
             commands::plugin_source,

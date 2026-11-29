@@ -4,11 +4,66 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use atomicwrites::{AllowOverwrite, AtomicFile};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 pub const DEFAULT_KEYBOARD_TONE: &str = "mx-clear";
 pub const DEFAULT_MOUSE_TONE: &str = "crisp";
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum FaceMarkingKind {
+    Mask,
+    Patch,
+    Blaze,
+    Muzzle,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct FaceMarking {
+    pub kind: FaceMarkingKind,
+    pub color: String,
+    pub points: Vec<[f64; 2]>,
+}
+
+pub fn parse_face_markings(value: &Value) -> Vec<FaceMarking> {
+    const MAX_MARKINGS: usize = 8;
+    const MAX_POINTS: usize = 24;
+
+    value
+        .as_array()
+        .into_iter()
+        .flatten()
+        .take(MAX_MARKINGS)
+        .filter_map(|marking| {
+            let kind = serde_json::from_value(marking.get("kind")?.clone()).ok()?;
+            let color = valid_color(marking.get("color")?.as_str()?)?;
+            let vertices = marking.get("points")?.as_array()?;
+            if !(3..=MAX_POINTS).contains(&vertices.len()) {
+                return None;
+            }
+            let points = vertices
+                .iter()
+                .map(|vertex| match vertex.as_array()?.as_slice() {
+                    [x, y] => Some([x.as_f64()?.clamp(0.0, 1.0), y.as_f64()?.clamp(0.0, 1.0)]),
+                    _ => None,
+                })
+                .collect::<Option<Vec<_>>>()?;
+            let area = points
+                .iter()
+                .zip(points.iter().cycle().skip(1))
+                .map(|([x1, y1], [x2, y2])| x1 * y2 - x2 * y1)
+                .sum::<f64>();
+            (area.abs() > 0.001).then_some(FaceMarking { kind, color, points })
+        })
+        .collect()
+}
+
+fn deserialize_face_markings<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Vec<FaceMarking>>, D::Error> {
+    Option::<Value>::deserialize(deserializer).map(|value| value.as_ref().map(parse_face_markings))
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default, rename_all = "camelCase")]
@@ -21,6 +76,19 @@ pub struct CustomCat {
     pub whisker: String,
     pub point: Option<String>,
     pub tabby: bool,
+    pub ears: Option<String>,
+    #[serde(alias = "face_mask")]
+    pub face_mask: Option<String>,
+    pub muzzle: Option<String>,
+    pub blaze: bool,
+    pub chest: Option<String>,
+    pub paws: Option<String>,
+    #[serde(
+        alias = "face_markings",
+        deserialize_with = "deserialize_face_markings",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub face_markings: Option<Vec<FaceMarking>>,
     pub source: String,
     pub confidence: Option<f64>,
 }
@@ -36,9 +104,44 @@ impl Default for CustomCat {
             whisker: "#b4aead".into(),
             point: None,
             tabby: false,
+            ears: None,
+            face_mask: None,
+            muzzle: None,
+            blaze: false,
+            chest: None,
+            paws: None,
+            face_markings: None,
             source: "local".into(),
             confidence: None,
         }
+    }
+}
+
+impl CustomCat {
+    pub fn sanitize(&mut self) {
+        self.name = self.name.trim().chars().take(40).collect();
+        if self.name.is_empty() {
+            self.name = "Custom cat".into();
+        }
+        self.fur = clean_color(&self.fur, "#19171b");
+        self.edge = clean_color(&self.edge, "#333036");
+        self.iris = clean_color(&self.iris, "#e5f672");
+        self.whisker = clean_color(&self.whisker, "#b4aead");
+        for color in [
+            &mut self.point,
+            &mut self.ears,
+            &mut self.face_mask,
+            &mut self.muzzle,
+            &mut self.chest,
+            &mut self.paws,
+        ] {
+            *color = color.as_deref().and_then(valid_color);
+        }
+        self.source = if self.source == "ai" { "ai" } else { "local" }.into();
+        self.confidence = self
+            .confidence
+            .filter(|value| value.is_finite())
+            .map(|value| value.clamp(0.0, 1.0));
     }
 }
 
@@ -122,7 +225,7 @@ impl Default for Settings {
             reduced_motion: false,
             custom_cats: Vec::new(),
             ai_base_url: "https://api.openai.com/v1".into(),
-            ai_model: "gpt-4o-mini".into(),
+            ai_model: String::new(),
             mcp_servers: Vec::new(),
             enabled_plugins: Vec::new(),
             language: "en".into(),
@@ -138,19 +241,7 @@ impl Settings {
                 && cat.id.starts_with("custom-")
         });
         for cat in &mut self.custom_cats {
-            cat.name = cat.name.trim().to_string();
-            if cat.name.is_empty() {
-                cat.name = "Custom cat".into();
-            }
-            if cat.name.len() > 40 {
-                cat.name.truncate(40);
-            }
-            cat.fur = clean_color(&cat.fur, "#19171b");
-            cat.edge = clean_color(&cat.edge, "#333036");
-            cat.iris = clean_color(&cat.iris, "#e5f672");
-            cat.whisker = clean_color(&cat.whisker, "#b4aead");
-            cat.point = cat.point.as_ref().map(|color| clean_color(color, "#3d2c22"));
-            cat.source = if cat.source == "ai" { "ai" } else { "local" }.into();
+            cat.sanitize();
         }
         self.custom_cats.dedup_by(|a, b| a.id == b.id);
 
@@ -174,9 +265,7 @@ impl Settings {
         if self.ai_base_url.trim().is_empty() {
             self.ai_base_url = "https://api.openai.com/v1".into();
         }
-        if self.ai_model.trim().is_empty() {
-            self.ai_model = "gpt-4o-mini".into();
-        }
+        self.ai_model = self.ai_model.trim().to_owned();
         self.mcp_servers.retain(|server| !server.command.trim().is_empty());
         for server in &mut self.mcp_servers {
             if server.id.is_empty() {
@@ -310,15 +399,15 @@ pub fn save(
 }
 
 fn clean_color(value: &str, fallback: &str) -> String {
+    valid_color(value).unwrap_or_else(|| fallback.into())
+}
+
+pub fn valid_color(value: &str) -> Option<String> {
     let value = value.trim();
-    if value.len() == 7
+    (value.len() == 7
         && value.starts_with('#')
-        && value[1..].chars().all(|c| c.is_ascii_hexdigit())
-    {
-        value.to_ascii_lowercase()
-    } else {
-        fallback.into()
-    }
+        && value[1..].bytes().all(|byte| byte.is_ascii_hexdigit()))
+    .then(|| value.to_ascii_lowercase())
 }
 
 pub fn now_id() -> u64 {

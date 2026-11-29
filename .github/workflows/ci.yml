@@ -24,6 +24,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check src/pet-stage.js
+          node --check src/face-markings.js
           node --check src/settings-panel.js
           node --check src/settings-main.js
           node --check src/studio.js

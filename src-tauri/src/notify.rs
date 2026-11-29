@@ -126,7 +126,6 @@ pub fn start(app: AppHandle) -> Result<NotifyInfo, String> {
                             "at": crate::input::now_ms(),
                         });
                         let _ = app.emit_to("main", "pet-notification", event.clone());
-                        let _ = app.emit("pet-notification", event.clone());
                         respond(request, 200, json!({"ok": true, "notification": event}));
                     }
                     (tiny_http::Method::Post, "/react") => {

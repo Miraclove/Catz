@@ -64,6 +64,14 @@ See [AGENTS.md](AGENTS.md).
 - Combined release workflow: Windows and macOS build in parallel, then one publish job uploads both installers and `SHA256SUMS.txt`.
 - Repository history cleaned: descriptive audio filenames and MIT license applied through every commit.
 
+## 0.3.1 — Face-specific AI and model picker (shipped)
+
+- AI profiles include face, ear, chest and paw colors and optional contours for individual markings.
+- Face markings follow the head through typing and handover, and the bib follows the body.
+- **Load models** queries the configured OpenAI-compatible `/models` endpoint and fills the model picker.
+- The Settings title area is draggable and General groups related controls.
+- Detailed release notes and changelog for every release.
+
 ## 0.4.0 — Ecosystem
 
 - Signed plugin marketplace and version ranges.

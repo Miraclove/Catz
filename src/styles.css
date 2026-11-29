@@ -113,7 +113,7 @@ select:focus-visible,
 }
 
 .preview-heading::after {
-  content: "desktop pet · v0.3.0";
+  content: "desktop pet · v0.3.1";
   margin-left: auto;
   align-self: flex-start;
   margin-top: 3px;
@@ -639,20 +639,27 @@ select:focus-visible,
 }
 
 .panel-titlebar {
-  position: absolute;
-  z-index: 10;
-  top: 12px;
-  right: 12px;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
+  justify-content: space-between;
+  min-height: 49px;
+  padding: 6px 12px 6px 24px;
+  border-bottom: 1px solid rgba(92, 73, 52, 0.13);
+  background: #f2ebdf;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.panel-title {
+  font-size: 14px;
+  font-weight: 650;
+  pointer-events: none;
 }
 
 .panel-titlebar .icon-button {
-  background: rgba(255, 252, 246, 0.7);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  flex: 0 0 auto;
+  background: #fbf7ee;
 }
 
 .panel-layout {
@@ -666,19 +673,11 @@ select:focus-visible,
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 60px 17px 16px;
+  padding: 17px 14px 16px;
   border-right: 1px solid rgba(92, 73, 52, 0.1);
   background:
     radial-gradient(80% 42% at 0% 0%, rgba(255, 255, 255, 0.56), transparent 70%),
     linear-gradient(180deg, #f2ebdd, #ece2d2);
-}
-
-.panel-sidebar h2 {
-  margin: 0 10px 20px;
-  font-family: var(--font-display);
-  font-size: 21px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
 }
 
 .panel-sidebar nav {
@@ -767,7 +766,7 @@ select:focus-visible,
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 50px 38px 38px;
+  padding: 23px 34px 20px;
   scrollbar-width: thin;
   scrollbar-color: rgba(101, 82, 61, 0.25) transparent;
 }
@@ -793,16 +792,14 @@ select:focus-visible,
 }
 
 .panel-scroll h3 {
-  margin: 27px 0 9px;
-  color: #a09180;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
+  margin: 21px 0 7px;
+  color: #6b5d4e;
+  font-size: 12px;
+  font-weight: 650;
 }
 
 .panel-scroll h3:first-of-type {
-  margin-top: 24px;
+  margin-top: 18px;
 }
 
 .pref-group {
@@ -819,8 +816,17 @@ select:focus-visible,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  padding: 15px 18px;
+  min-height: 46px;
+  gap: 16px;
+  padding: 10px 16px;
+}
+
+.pref-group + .pref-group {
+  margin-top: 9px;
+}
+
+.pref-row.pref-row-nested {
+  padding-inline-start: 30px;
 }
 
 .pref-row + .pref-row {
@@ -842,16 +848,20 @@ select:focus-visible,
 .pref-row p {
   max-width: 380px;
   margin: 3px 0 0;
-  color: #9a8b79;
-  font-size: 11px;
-  line-height: 1.55;
+  color: #6b5d4e;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.pref-row p:empty {
+  margin: 0;
 }
 
 .pref-note {
   margin: 12px 2px 0;
-  color: #9b8c7b;
-  font-size: 10.5px;
-  line-height: 1.65;
+  color: #6b5d4e;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 /* switch */
@@ -890,6 +900,11 @@ select:focus-visible,
 
 .switch[aria-checked="true"] span {
   transform: translateX(18px);
+}
+
+.switch:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 /* selects */
@@ -1244,6 +1259,27 @@ body.settings-window .settings-panel {
   gap: 6px;
 }
 
+.studio-model-controls {
+  display: grid;
+  flex: 0 1 280px;
+  min-width: 120px;
+  gap: 6px;
+}
+
+.studio-model-controls .studio-input {
+  min-width: 0;
+  width: 100%;
+}
+
+.studio-model-controls select {
+  flex: 1 1 120px;
+}
+
+#ai-model-status {
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
 .studio-upload {
   flex: 0 0 auto;
   display: inline-flex;
@@ -1439,13 +1475,9 @@ code {
   }
 
   .panel-sidebar {
-    padding: 52px 13px 11px;
+    padding: 9px 13px 10px;
     border-right: 0;
     border-bottom: 1px solid rgba(92, 73, 52, 0.1);
-  }
-
-  .panel-sidebar h2 {
-    display: none;
   }
 
   .panel-sidebar nav {
@@ -1470,6 +1502,15 @@ code {
     display: none;
   }
 
+  .language-picker {
+    grid-template-columns: auto minmax(0, 150px);
+    align-items: center;
+    gap: 9px;
+    margin: 5px 0 0;
+    padding-top: 6px;
+    border-top: 0;
+  }
+
   .panel-scroll {
     padding: 24px 17px 30px;
   }
@@ -1481,10 +1522,6 @@ code {
   .pref-row {
     gap: 13px;
     padding: 13px 14px;
-  }
-
-  .pref-row p {
-    font-size: 10px;
   }
 
   .scale-control input[type="range"] {
