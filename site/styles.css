@@ -38,8 +38,7 @@ button, input { font: inherit; }
 .site-header { position: sticky; top: 0; z-index: 40; border-bottom: 1px solid rgba(82, 66, 47, 0.08); background: rgba(244, 240, 229, 0.82); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
 .header-inner { display: flex; align-items: center; gap: 30px; min-height: 72px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); font-family: var(--serif); font-size: 25px; font-weight: 700; letter-spacing: -0.03em; text-decoration: none; }
-.brand-mark { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid rgba(79, 106, 82, 0.22); border-radius: 50%; color: var(--sage-dark); background: rgba(229, 236, 221, 0.8); }
-.brand-mark svg { width: 22px; height: 22px; }
+.brand-mark { flex: none; width: 34px; height: 34px; }
 .header-nav { display: flex; align-items: center; gap: 23px; margin-right: auto; }
 .header-nav a { color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; }
 .header-nav a:hover { color: var(--ink); }
