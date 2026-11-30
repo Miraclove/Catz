@@ -24,6 +24,9 @@ pub fn get_state(window: WebviewWindow, runtime: State<'_, Runtime>) -> Value {
 
 #[tauri::command]
 pub fn get_settings_state(runtime: State<'_, Runtime>, updates: State<'_, crate::updates::Updates>) -> Value {
+    #[cfg(target_os = "macos")]
+    runtime.refresh_permissions();
+
     json!({
         "settings": runtime.settings(),
         "status": runtime.status(),
@@ -70,19 +73,25 @@ pub fn finish_pet_motion(window: WebviewWindow, runtime: State<'_, Runtime>, id:
 }
 
 #[tauri::command]
-pub fn request_permission(
-    runtime: State<'_, Runtime>,
-    kind: String,
-) -> Result<bool, String> {
-    Ok(runtime.request_permission(&kind))
+pub fn request_input_monitoring(window: WebviewWindow) -> Result<(), String> {
+    if !cfg!(target_os = "macos") || window.label() != "settings" {
+        return Err("Input Monitoring is available from Catz Settings on macOS.".into());
+    }
+    #[cfg(target_os = "macos")]
+    window.state::<Runtime>().request_input_monitoring();
+    Ok(())
 }
 
 #[tauri::command]
-pub fn open_privacy_settings(
-    runtime: State<'_, Runtime>,
-    kind: String,
-) -> Result<(), String> {
-    runtime.open_privacy_settings(&kind);
+pub async fn open_input_monitoring_settings(window: WebviewWindow) -> Result<(), String> {
+    if !cfg!(target_os = "macos") || window.label() != "settings" {
+        return Err("Input Monitoring is available from Catz Settings on macOS.".into());
+    }
+    #[cfg(target_os = "macos")]
+    tauri::async_runtime::spawn_blocking(crate::platform::open_input_monitoring_settings)
+        .await
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())?;
     Ok(())
 }
 

@@ -18,7 +18,6 @@ use crate::settings::{self, Settings, WindowPos};
 #[serde(rename_all = "camelCase")]
 pub struct Permissions {
     pub input_monitoring: bool,
-    pub accessibility: bool,
     pub supported: bool,
     pub listener_running: bool,
     pub message: String,
@@ -125,7 +124,6 @@ impl Runtime {
                 regions: Mutex::new(Vec::new()),
                 permissions: Mutex::new(Permissions {
                     input_monitoring: granted,
-                    accessibility: platform::accessibility_granted(),
                     supported,
                     listener_running: false,
                     message,
@@ -431,14 +429,14 @@ impl Runtime {
                 .permissions
                 .lock()
                 .unwrap_or_else(|e| e.into_inner());
-            permissions.listener_running = running;
             permissions.input_monitoring = platform::input_monitoring_granted();
-            permissions.accessibility = platform::accessibility_granted();
+            permissions.listener_running = running && permissions.input_monitoring;
             permissions.message = message.into();
         }
         self.emit_status();
     }
 
+    #[cfg(target_os = "macos")]
     pub fn refresh_permissions(&self) {
         let mut permissions = self
             .inner
@@ -446,46 +444,18 @@ impl Runtime {
             .lock()
             .unwrap_or_else(|e| e.into_inner());
         permissions.input_monitoring = platform::input_monitoring_granted();
-        permissions.accessibility = platform::accessibility_granted();
-        permissions.supported = platform::supported();
         if !permissions.input_monitoring {
             permissions.listener_running = false;
-            permissions.message =
-                "Grant Input Monitoring in System Settings, then restart the app.".to_string();
         }
     }
 
-    pub fn request_permission(&self, kind: &str) -> bool {
-        let granted = match kind {
-            "inputMonitoring" => platform::request_input_monitoring(),
-            "accessibility" => platform::request_accessibility(),
-            _ => false,
-        };
+    #[cfg(target_os = "macos")]
+    pub fn request_input_monitoring(&self) {
+        if !platform::input_monitoring_granted() {
+            platform::request_input_monitoring();
+        }
         self.refresh_permissions();
-        if kind == "inputMonitoring" {
-            let message = if granted || platform::input_monitoring_granted() {
-                "Input Monitoring granted. Restart the app to connect."
-            } else {
-                "Input Monitoring was not granted."
-            };
-            let mut permissions = self
-                .inner
-                .permissions
-                .lock()
-                .unwrap_or_else(|e| e.into_inner());
-            permissions.listener_running = false;
-            permissions.message = message.to_string();
-        }
         self.emit_status();
-        granted || platform::input_monitoring_granted()
-    }
-
-    pub fn open_privacy_settings(&self, kind: &str) {
-        if kind == "accessibility" {
-            platform::open_accessibility_settings();
-        } else {
-            platform::open_input_monitoring_settings();
-        }
     }
 
     pub fn toggle_pause(&self) {

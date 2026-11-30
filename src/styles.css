@@ -1435,26 +1435,78 @@ body.tray-menu-shell::before { display: none; }
   border-color: rgba(80, 107, 85, 0.13);
 }
 
-.connection-help {
-  align-items: flex-start;
-  gap: 14px;
-  background: rgba(246, 239, 228, 0.68);
+#page-privacy h2 {
+  margin: 18px 0 7px;
+  color: #6b5d4e;
+  font-size: 12px;
+  font-weight: 650;
 }
 
-.connection-help p {
-  margin: 0;
-  max-width: 310px;
+.input-monitoring-overview {
+  margin-top: 16px;
 }
 
-.permission-row {
-  align-items: flex-start;
-}
-
-.permission-actions {
-  display: flex;
+.input-monitoring-overview .pref-row {
   flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 6px;
+  row-gap: 8px;
+}
+
+.input-monitoring-card {
+  padding: 14px 16px;
+  color: #6b5d4e;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.input-monitoring-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.input-monitoring-heading .connection-status {
+  color: #6b5440;
+}
+
+.input-monitoring-heading .is-ready {
+  color: #435e49;
+}
+
+.input-monitoring-card p {
+  margin: 5px 0 0;
+}
+
+.input-monitoring-card button {
+  margin-top: 10px;
+}
+
+.input-monitoring-card button[aria-disabled="true"] {
+  opacity: 0.55;
+}
+
+#input-monitoring-feedback {
+  color: var(--danger);
+}
+
+#input-monitoring-feedback:empty {
+  margin: 0;
+}
+
+#input-monitoring-setup {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+#input-monitoring-setup ol {
+  margin: 0;
+  padding-inline-start: 20px;
+}
+
+#input-monitoring-setup li + li {
+  margin-top: 4px;
 }
 
 /* panel toast */

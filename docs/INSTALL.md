@@ -58,7 +58,15 @@ npm run tauri build -- --target universal-apple-darwin
 
 The resulting `.dmg` is in `src-tauri/target/universal-apple-darwin/release/bundle/dmg/`.
 
-Because the build is unsigned, first launch requires **Control-click → Open**, or **System Settings → Privacy & Security → Open Anyway**. Then open **System Settings → Privacy & Security → Input Monitoring**, enable Catz, and restart the app.
+Move **Catz.app** to **Applications** before opening it. Because the build is unsigned, first launch requires **Control-click → Open**, or **System Settings → Privacy & Security → Open Anyway**.
+
+### Set up Input Monitoring
+
+1. Open **Catz Settings → Privacy & Permissions** and select **Request Access**. Follow the macOS prompt, or use **Open System Settings** in Catz to go to **Input Monitoring**.
+2. Turn on Catz. If it’s missing from the list, click **+** and select **Catz.app** from **Applications**.
+3. Choose **Quit & Reopen** if macOS asks. Otherwise, quit and reopen Catz from **Applications**. Check **Catz Settings → Input Sync** for the connection status.
+
+On macOS 12 or earlier, the settings pane is **System Preferences → Security & Privacy → Privacy → Input Monitoring**. You can turn off access from the same pane at any time.
 
 ## Software updates
 
@@ -78,7 +86,7 @@ Open **Settings → General → Language** and choose English, 简体中文, 日
 ## First run
 
 - Windows: no permission prompt is needed.
-- macOS: Input Monitoring is required for global keyboard and mouse events.
+- macOS: [Set up Input Monitoring](#set-up-input-monitoring) for keyboard and mouse reactions in other apps.
 - The pet window is transparent and always on top. Move the pointer over the cat, keyboard or mouse for interaction; elsewhere the window is click-through.
 - Use the tray/menu-bar icon for Show/Hide, Settings, Pause and Quit.
 - To start Catz automatically on Windows or macOS, turn on **Launch at sign-in** in **Settings → General**.

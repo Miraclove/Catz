@@ -177,22 +177,6 @@ mod imp {
         true
     }
 
-    pub fn request_input_monitoring() -> bool {
-        true
-    }
-
-    pub fn accessibility_granted() -> bool {
-        false
-    }
-
-    pub fn request_accessibility() -> bool {
-        false
-    }
-
-    pub fn open_input_monitoring_settings() {}
-
-    pub fn open_accessibility_settings() {}
-
     pub fn supported() -> bool {
         true
     }
@@ -238,7 +222,6 @@ mod imp {
         fn CGEventGetLocation(event: CGEventRef) -> CGPoint;
         fn CGPreflightListenEventAccess() -> u8;
         fn CGRequestListenEventAccess() -> u8;
-        fn AXIsProcessTrusted() -> u8;
     }
 
     #[link(name = "CoreFoundation", kind = "framework")]
@@ -262,31 +245,20 @@ mod imp {
         unsafe { CGPreflightListenEventAccess() != 0 }
     }
 
-    pub fn request_input_monitoring() -> bool {
-        unsafe { CGRequestListenEventAccess() != 0 }
+    pub fn request_input_monitoring() {
+        // macOS can show a prompt before the user has made a choice.
+        unsafe { CGRequestListenEventAccess() };
     }
 
-    pub fn accessibility_granted() -> bool {
-        unsafe { AXIsProcessTrusted() != 0 }
-    }
-
-    pub fn request_accessibility() -> bool {
-        let _ = Command::new("open")
-            .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
-            .spawn();
-        accessibility_granted()
-    }
-
-    pub fn open_input_monitoring_settings() {
-        let _ = Command::new("open")
+    pub fn open_input_monitoring_settings() -> std::io::Result<()> {
+        let status = Command::new("/usr/bin/open")
             .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")
-            .spawn();
-    }
-
-    pub fn open_accessibility_settings() {
-        let _ = Command::new("open")
-            .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
-            .spawn();
+            .status()?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(std::io::Error::other(format!("Could not open Input Monitoring ({status}).")))
+        }
     }
 
     pub fn supported() -> bool {
@@ -311,22 +283,6 @@ mod imp {
     pub fn input_monitoring_granted() -> bool {
         false
     }
-
-    pub fn request_input_monitoring() -> bool {
-        false
-    }
-
-    pub fn accessibility_granted() -> bool {
-        false
-    }
-
-    pub fn request_accessibility() -> bool {
-        false
-    }
-
-    pub fn open_input_monitoring_settings() {}
-
-    pub fn open_accessibility_settings() {}
 
     pub fn supported() -> bool {
         false

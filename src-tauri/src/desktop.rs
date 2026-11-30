@@ -491,9 +491,19 @@ pub fn handle_window_event(window: &tauri::Window, event: &WindowEvent) {
         return;
     }
     if window.label() == SETTINGS_LABEL {
-        if let WindowEvent::CloseRequested { api, .. } = event {
-            api.prevent_close();
-            let _ = window.hide();
+        match event {
+            #[cfg(target_os = "macos")]
+            WindowEvent::Focused(true) => {
+                if let Some(runtime) = window.try_state::<Runtime>() {
+                    runtime.refresh_permissions();
+                    runtime.emit_status();
+                }
+            }
+            WindowEvent::CloseRequested { api, .. } => {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+            _ => {}
         }
         return;
     }
