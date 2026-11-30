@@ -400,7 +400,7 @@ const we='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19.5
   paused:["Pause input sync"],
   showKeyBubbles:["Key bubbles"],
   showKeyLabels:["Keycap labels"],
-  privacyMode:["Privacy mode", "Hides key names and positions, and mutes input sounds. Typing still shows anonymous paw taps."]
+  privacyMode:["Privacy mode", "Anonymous paw taps. Input sounds muted."]
 };
 function F(s){
   return`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${s}"/></svg>`
@@ -414,13 +414,14 @@ function y(s, { nested = false } = {}){
   </div>`
 }
 const I=["keyboard", "mouse"];
-const inputMonitoringPurpose = "Let Catz react when you type, click, or scroll in other apps.";
+const inputMonitoringPurpose = "Keyboard and mouse reactions in other apps. Input stays on this Mac.";
 const reopenForInputSync = "Quit and reopen Catz to start input sync.";
 
 function mountInputMonitoring(query) {
   const status = query("#input-monitoring-status");
   const setup = query("#input-monitoring-setup");
-  const reopen = query("#input-monitoring-reopen");
+  const enableStep = query("#input-monitoring-enable-step");
+  const help = query("#input-monitoring-help");
   const action = query("#input-monitoring-action");
   const feedback = query("#input-monitoring-feedback");
   const overview = query("#input-monitoring-overview");
@@ -433,8 +434,9 @@ function mountInputMonitoring(query) {
     const statusLabel = granted ? "Granted" : "Not allowed";
     if (status.textContent !== translate(statusLabel)) setLocalizedText(status, statusLabel);
     status.classList.toggle("is-ready", granted);
-    setup.hidden = granted;
-    reopen.hidden = !granted || permissions.listenerRunning;
+    setup.hidden = granted && permissions.listenerRunning;
+    enableStep.hidden = granted;
+    help.hidden = granted;
     overview.hidden = permissions.listenerRunning;
     setLocalizedText(query("#input-monitoring-overview-note"), granted ? reopenForInputSync : inputMonitoringPurpose);
     action.hidden = false;
@@ -561,30 +563,56 @@ function he(s){
           </section>
           <section id="page-privacy" aria-labelledby="title-privacy" hidden>
             <h1 id="title-privacy" tabindex="-1">Privacy &amp; Permissions</h1>
-            ${isMac ? `<h2>System permissions</h2>
-            <div class="pref-group input-monitoring-card">
+            ${isMac ? `<section class="pref-group input-monitoring-card" aria-labelledby="input-monitoring-title">
               <div class="input-monitoring-heading">
-                <span class="pref-label">Input Monitoring</span>
+                <h2 class="pref-label" id="input-monitoring-title">Input Monitoring</h2>
                 <span class="connection-status" id="input-monitoring-status" role="status">Checking</span>
               </div>
-              <p id="input-monitoring-purpose">${inputMonitoringPurpose}</p>
-              <p id="input-monitoring-reopen" hidden>${reopenForInputSync}</p>
-              <button class="primary-button" type="button" id="input-monitoring-action" aria-describedby="input-monitoring-purpose" hidden>Request Access…</button>
+              <div class="input-monitoring-actions">
+                <p id="input-monitoring-purpose">${inputMonitoringPurpose}</p>
+                <button class="primary-button" type="button" id="input-monitoring-action" aria-describedby="input-monitoring-purpose" hidden>Request Access…</button>
+              </div>
               <p id="input-monitoring-feedback" role="status"></p>
               <div id="input-monitoring-setup" hidden>
-                <ol>
-                  <li>In System Settings, go to Privacy &amp; Security → Input Monitoring.
-                    <p>On macOS 12 or earlier, go to System Preferences → Security &amp; Privacy → Privacy → Input Monitoring.</p>
+                <ol class="input-monitoring-guide" role="list" aria-labelledby="input-monitoring-title">
+                  <li id="input-monitoring-enable-step">
+                    <div class="input-monitoring-illustration" aria-hidden="true">
+                      <div class="input-monitoring-example">
+                        <span class="input-monitoring-example-title">Input Monitoring</span>
+                        <div class="input-monitoring-example-row">
+                          <img src="/assets/icon-master.png" alt="" width="20" height="20">
+                          <strong translate="no">Catz</strong>
+                          <span class="input-monitoring-example-switch"></span>
+                        </div>
+                      </div>
+                    </div>
+                    <p>Turn on Catz</p>
                   </li>
-                  <li>Turn on Catz. If it’s missing, click + and choose Catz from Applications.</li>
-                  <li>Choose Quit &amp; Reopen if macOS asks. Otherwise, quit and reopen Catz.</li>
+                  <li>
+                    <div class="input-monitoring-illustration input-monitoring-reopen-art" aria-hidden="true">
+                      <div class="input-monitoring-reopen-example">
+                        <img src="/assets/icon-master.png" alt="" width="38" height="38">
+                        <span>↻</span>
+                      </div>
+                    </div>
+                    <p>Quit &amp; Reopen</p>
+                  </li>
                 </ol>
-                <p>Without this access, Catz can still follow your pointer.</p>
+                <details class="input-monitoring-help" id="input-monitoring-help">
+                  <summary>Can’t find Catz?</summary>
+                  <div class="input-monitoring-help-content">
+                    <span aria-hidden="true">+</span>
+                    <div>
+                      <p>Click + and select Catz in Applications.</p>
+                      <p>Privacy &amp; Security → Input Monitoring</p>
+                      <p>On macOS 12 or earlier, go to System Preferences → Security &amp; Privacy → Privacy → Input Monitoring.</p>
+                    </div>
+                  </div>
+                </details>
               </div>
-            </div>` : ""}
-            <h2>Privacy</h2>
+            </section>` : ""}
             <div class="pref-group">${y("privacyMode")}</div>
-            <p class="pref-note">Catz processes keyboard and mouse activity in memory on this device.</p>
+            ${isMac ? "" : '<p class="pref-note">Catz processes keyboard and mouse activity in memory on this device.</p>'}
             ${L?'<p class="pref-note">Windows connects to keyboard and mouse at launch. Pause it under Input Sync, or turn on privacy mode at any time.</p>':""}
           </section>
         </div>
