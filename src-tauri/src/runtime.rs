@@ -6,10 +6,12 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::{json, Value};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
+use crate::desktop::cat_screen_edge;
 use crate::input::{self, InputState, Pulse, RawInput};
 use crate::platform;
+use crate::presence::{Presence, PresenceAction};
 use crate::settings::{self, Settings, WindowPos};
 
 #[derive(Debug, Clone, Serialize)]
@@ -80,6 +82,7 @@ struct Inner {
     input: Mutex<InputState>,
     regions: Mutex<Vec<HitRegion>>,
     permissions: Mutex<Permissions>,
+    presence: Mutex<Presence>,
     ignored: AtomicBool,
     dragging: AtomicBool,
     seq: AtomicU64,
@@ -127,6 +130,7 @@ impl Runtime {
                     listener_running: false,
                     message,
                 }),
+                presence: Mutex::new(Presence::default()),
                 ignored: AtomicBool::new(true),
                 dragging: AtomicBool::new(false),
                 seq: AtomicU64::new(0),
@@ -214,10 +218,6 @@ impl Runtime {
         let _ = self.inner.app.emit("panel-status", self.status());
     }
 
-    pub fn emit_action(&self, action: &str) {
-        let _ = self.inner.app.emit_to("main", "pet-action", action);
-    }
-
     pub fn start(&self) {
         self.start_input();
         self.start_ticker();
@@ -255,6 +255,7 @@ impl Runtime {
                     {
                         if code == "MouseLeft" && runtime.is_dragging() {
                             runtime.set_dragging(false);
+                            runtime.play_edge_peek();
                         }
                     }
                     runtime
@@ -278,6 +279,10 @@ impl Runtime {
                 let mut last_emit = Instant::now() - Duration::from_secs(1);
                 loop {
                     std::thread::sleep(Duration::from_millis(16));
+                    let expired = runtime.presence().expired(Instant::now());
+                    if let Some(id) = expired {
+                        runtime.finish_pet_motion(id);
+                    }
                     runtime.refresh_hit_test();
                     if last_emit.elapsed() >= Duration::from_millis(33)
                         && runtime.main_visible()
@@ -324,8 +329,9 @@ impl Runtime {
         if !window.is_visible().unwrap_or(false) {
             return;
         }
-        let dragging = self.inner.dragging.load(Ordering::Relaxed);
-        let ignore = if dragging {
+        let ignore = if self.presence().active() {
+            true
+        } else if self.is_dragging() {
             false
         } else {
             let settings = self.settings();
@@ -493,36 +499,104 @@ impl Runtime {
     }
 
     pub fn toggle_visible(&self) {
-        let Some(window) = self.main_window() else {
-            return;
-        };
-        let visible = window.is_visible().unwrap_or(false);
-        if visible {
-            let _ = window.hide();
-            self.emit_action("hide");
-        } else {
-            let _ = window.show();
-            self.inner.ignored.store(true, Ordering::Relaxed);
-            let _ = window.set_ignore_cursor_events(true);
-            self.emit_action("show");
-            self.refresh_hit_test();
-            self.emit_frame();
-        }
+        self.change_visibility(None);
     }
 
     pub fn show_main(&self) {
-        if let Some(window) = self.main_window() {
+        self.change_visibility(Some(true));
+    }
+
+    pub fn hide_main(&self) {
+        self.change_visibility(Some(false));
+    }
+
+    fn presence(&self) -> std::sync::MutexGuard<'_, Presence> {
+        self.inner.presence.lock().unwrap_or_else(|error| error.into_inner())
+    }
+
+    pub(crate) fn pet_presence(&self) -> PresenceAction {
+        self.presence().action()
+    }
+
+    fn change_visibility(&self, desired: Option<bool>) {
+        let runtime = self.clone();
+        let _ = self.inner.app.run_on_main_thread(move || {
+            let Some(window) = runtime.main_window() else {
+                return;
+            };
+            let current = runtime.presence().action().visible;
+            let visible = desired.unwrap_or(!current);
+            let is_visible = window.is_visible().unwrap_or(current);
+            if current == visible && is_visible == visible && !runtime.presence().active() {
+                return;
+            }
+            let settings = runtime.settings();
+            let animate = desired.is_none() && !settings.reduced_motion && !settings.paused;
+            let edge = if animate { cat_screen_edge(&window, settings.scale) } else { None };
+            let action = runtime.presence().change(visible, animate, edge, Instant::now());
+            runtime.apply_presence(&window, action, is_visible);
+        });
+    }
+
+    fn play_edge_peek(&self) {
+        let runtime = self.clone();
+        let _ = self.inner.app.run_on_main_thread(move || {
+            let settings = runtime.settings();
+            if settings.paused || settings.reduced_motion {
+                return;
+            }
+            let Some(window) = runtime.main_window().filter(|w| w.is_visible().unwrap_or(false)) else {
+                return;
+            };
+            let Some(edge) = cat_screen_edge(&window, settings.scale) else {
+                return;
+            };
+            let action = runtime.presence().peek(edge, Instant::now());
+            if let Some(action) = action {
+                runtime.apply_presence(&window, action, true);
+            }
+        });
+    }
+
+    fn apply_presence(&self, window: &WebviewWindow, action: PresenceAction, was_visible: bool) {
+        if action.motion.is_some() || action.visible {
+            self.inner.ignored.store(true, Ordering::Relaxed);
+            let _ = window.set_ignore_cursor_events(true);
+        }
+        if action.visible && !was_visible {
             let _ = window.show();
-            self.emit_action("show");
+        }
+        let sent = self.inner.app.emit_to("main", "pet-action", action).is_ok();
+        crate::tray_popup::refresh(&self.inner.app);
+        if action.motion.is_some() {
+            if !sent {
+                self.settle_presence(action.id);
+            }
+        } else if action.visible {
             self.refresh_hit_test();
+        } else {
+            let _ = window.hide();
+        }
+        if action.visible {
             self.emit_frame();
         }
     }
 
-    pub fn hide_main(&self) {
-        if let Some(window) = self.main_window() {
-            let _ = window.hide();
-            self.emit_action("hide");
+    pub(crate) fn finish_pet_motion(&self, id: u64) {
+        let runtime = self.clone();
+        let _ = self.inner.app.run_on_main_thread(move || runtime.settle_presence(id));
+    }
+
+    fn settle_presence(&self, id: u64) {
+        let visible = self.presence().finish(id);
+        match visible {
+            Some(true) => self.refresh_hit_test(),
+            Some(false) => {
+                if let Some(window) = self.main_window() {
+                    let _ = window.hide();
+                }
+            }
+            None => {}
         }
     }
 

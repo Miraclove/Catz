@@ -5,10 +5,10 @@
 Installer:
 
 ```text
-https://github.com/Miraclove/Catz/releases/download/v0.4.2/Catz_0.4.2_x64-setup.exe
+https://github.com/Miraclove/Catz/releases/download/v0.5.0/Catz_0.5.0_x64-setup.exe
 ```
 
-Compare `Get-FileHash .\Catz_0.4.2_x64-setup.exe -Algorithm SHA256` with the Windows entry in the [v0.4.2 checksums](https://github.com/Miraclove/Catz/releases/download/v0.4.2/SHA256SUMS.txt).
+Compare `Get-FileHash .\Catz_0.5.0_x64-setup.exe -Algorithm SHA256` with the Windows entry in the [v0.5.0 checksums](https://github.com/Miraclove/Catz/releases/download/v0.5.0/SHA256SUMS.txt).
 
 The installer is unsigned, so Windows SmartScreen may show "Windows protected your PC". Choose **More info → Run anyway**. The app is installed per-user under `%LOCALAPPDATA%\Catz`; no administrator rights are needed. WebView2 is installed by the bootstrapper if the machine does not already have it.
 
@@ -31,20 +31,20 @@ Tauri macOS bundles must be produced on macOS. The included GitHub Actions workf
 The workflow uploads:
 
 ```text
-catz-macos-universal/Catz_0.4.2_universal.dmg
+catz-macos-universal/Catz_0.5.0_universal.dmg
 catz-macos-universal/Catz-universal.app.zip
 ```
 
 Download:
 
 ```text
-https://github.com/Miraclove/Catz/releases/download/v0.4.2/Catz_0.4.2_universal.dmg
-https://github.com/Miraclove/Catz/releases/download/v0.4.2/Catz-universal.app.zip
+https://github.com/Miraclove/Catz/releases/download/v0.5.0/Catz_0.5.0_universal.dmg
+https://github.com/Miraclove/Catz/releases/download/v0.5.0/Catz-universal.app.zip
 ```
 
-Compare `shasum -a 256 Catz_0.4.2_universal.dmg` with the DMG entry in the [v0.4.2 checksums](https://github.com/Miraclove/Catz/releases/download/v0.4.2/SHA256SUMS.txt).
+Compare `shasum -a 256 Catz_0.5.0_universal.dmg` with the DMG entry in the [v0.5.0 checksums](https://github.com/Miraclove/Catz/releases/download/v0.5.0/SHA256SUMS.txt).
 
-Release: <https://github.com/Miraclove/Catz/releases/tag/v0.4.2>
+See the [Catz 0.5.0 release](https://github.com/Miraclove/Catz/releases/tag/v0.5.0).
 
 The GitHub release contains the Windows NSIS installer, the Universal DMG, the app zip and the combined `SHA256SUMS.txt`.
 
@@ -81,6 +81,7 @@ Open **Settings → General → Language** and choose English, 简体中文, 日
 - macOS: Input Monitoring is required for global keyboard and mouse events.
 - The pet window is transparent and always on top. Move the pointer over the cat, keyboard or mouse for interaction; elsewhere the window is click-through.
 - Use the tray/menu-bar icon for Show/Hide, Settings, Pause and Quit.
+- To start Catz automatically on Windows or macOS, turn on **Launch at sign-in** in **Settings → General**.
 - Settings are applied immediately.
 
 <a name="ai-cat-studio"></a>
@@ -99,7 +100,7 @@ The generation prompt asks for the individual cat's visible colors and markings,
 
 ## MCP and agent notifications
 
-Catz exposes a stdio MCP server and a `--notify` CLI. The exact command is shown in **Settings → MCP**. Point Claude Code, Codex, Antigravity or another MCP client at:
+Catz exposes a stdio MCP server and a `--notify` CLI. Use **Settings → Connect** for Codex, Claude Desktop or Claude Code. Use **Custom** to copy a configuration for another application. A manual connection starts Catz with this command.
 
 ```text
 Catz.exe --mcp

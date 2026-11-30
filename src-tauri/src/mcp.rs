@@ -224,7 +224,7 @@ pub fn run_notify(args: &[String]) {
     } else {
         args.join(" ")
     };
-    match notify::notify_sync(&message) {
+    match notify::notify_sync("Catz CLI", &message, "done", "", None) {
         Ok(()) => std::process::exit(0),
         Err(error) => {
             eprintln!("catz: {error}");
@@ -264,7 +264,7 @@ pub fn run_stdio() {
                         "resources": {}
                     },
                     "serverInfo": {"name": "catz", "version": env!("CARGO_PKG_VERSION")},
-                    "instructions": "Catz is a desktop cat. Call catz_notify when a task finishes, fails, or needs the user's attention. Call catz_react to make the cat react."
+                    "instructions": "Catz shows desktop notifications. Call catz_notify when the user requests a notification or needs your attention. Completion notifications can be delivered automatically by the client. Call catz_react to make the cat react."
                 }
             }),
             "ping" => json!({"jsonrpc": "2.0", "id": id, "result": {}}),
@@ -338,14 +338,16 @@ fn tools() -> Value {
     json!([
         {
             "name": "catz_notify",
-            "description": "Show a notification on the Catz desktop pet. Use this when a task completes, fails, or needs the user's attention.",
+            "description": "Show a notification on the Catz desktop pet for a task update or when the user requests one.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "source": {"type": "string", "description": "Agent or tool name, e.g. Claude Code or Codex."},
                     "message": {"type": "string", "description": "Short task result or status message."},
                     "status": {"type": "string", "enum": ["done", "failed", "attention", "running"], "description": "Task state."},
-                    "taskId": {"type": "string", "description": "Optional task identifier."}
+                    "taskId": {"type": "string", "description": "Optional task identifier."},
+                    "sessionId": {"type": "string", "description": "Optional Codex session ID for showing the local chat title."},
+                    "hook": {"type": "boolean", "description": "Return a JSON acknowledgment for a Codex lifecycle hook."}
                 },
                 "required": ["message"]
             }
@@ -388,11 +390,12 @@ fn call_tool(name: &str, arguments: &Value) -> Result<String, String> {
                 .get("taskId")
                 .and_then(Value::as_str)
                 .unwrap_or("");
-            post_local(
-                "/notify",
-                json!({"source": source, "message": message, "status": status, "taskId": task_id}),
-            )?;
-            Ok(format!("Catz notification sent: {message}"))
+            notify::notify_sync(source, message, status, task_id, arguments["sessionId"].as_str())?;
+            if arguments["hook"].as_bool() == Some(true) {
+                Ok("{}".into())
+            } else {
+                Ok(format!("Catz notification sent: {message}"))
+            }
         }
         "catz_react" => {
             let reaction = arguments

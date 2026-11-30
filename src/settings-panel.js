@@ -1,4 +1,4 @@
-import { setLocalizedText } from "./i18n.js";
+import { setLocalizedText, t as translate } from "./i18n.js";
 
 (function(){
   const t=document.createElement("link").relList;
@@ -105,20 +105,22 @@ async function ve(s, t, e){
 const B={
   width:V.windows[0].width, height:V.windows[0].height, anchorX:230, anchorY:405
 }, Y={
-  black:"Black Cat", siamese:"Siamese", huangzongzi:"Orange Tabby"
+  black:"Black Cat", siamese:"Siamese", huangzongzi:"Orange Tabby", ragdoll:"Ragdoll"
 }, z={
   "mx-clear":"MX Clear · Tactile", "mx-blue":"MX Blue · Clicky"
 }, H={
   crisp:"Crisp Click", g502:"Logitech G502"
 }, X={
   keyboardSound:!1, mouseSound:!1, keyboardTone:"mx-clear", mouseTone:"crisp", keyboardVolume:50, mouseVolume:50, breed:"black", handoverAnimation:!0, duelVoice:!0, scale:1, showKeyLabels:!1, showKeyBubbles:!0, privacyMode:!1, paused:!1, clickThrough:!1, alwaysOnTop:!0, reducedMotion:!1
-}, J="0.4.2", U="catz.preview.breed", j=["handoverAnimation", "duelVoice", "keyboardSound", "mouseSound"], f="__TAURI_INTERNALS__"in window, L=f&&navigator.platform.startsWith("Win");
+}, J="0.5.0", U="catz.preview.breed", j=["handoverAnimation", "duelVoice", "keyboardSound", "mouseSound"], f="__TAURI_INTERNALS__"in window, L=f&&navigator.platform.startsWith("Win");
 class oe{
   cleanups=[];
-  async start(t, e, o, i){
+  async start(t, e, o, i, onViewport){
     return this.cleanups.push(await E("pet-input", s=>t(s.payload), {
       target:"main"
     })), this.cleanups.push(await E("pet-settings", s=>e(s.payload))), this.cleanups.push(await E("pet-action", s=>o(s.payload))), this.cleanups.push(await E("pet-notification", s=>i?.(s.payload), {
+      target:"main"
+    })), this.cleanups.push(await E("pet-viewport", s=>onViewport?.(s.payload), {
       target:"main"
     })), b("get_state")
   }
@@ -567,11 +569,20 @@ function he(s){
     };
     const customNames = new Map((n.customCats || []).map((cat) => [cat.id, cat.name]));
     const names = new Map([...Object.entries(Y), ...customNames]);
-    g.replaceChildren(...Array.from(names, ([id, name]) => {
+    const options = [];
+    const savedCats = document.createElement("optgroup");
+    savedCats.label = translate("Saved cats");
+    for (const [id, name] of names) {
       const option = new Option(name, id);
-      if (customNames.has(id)) option.translate = false;
-      return option;
-    }));
+      if (customNames.has(id)) {
+        option.translate = false;
+        savedCats.append(option);
+      } else {
+        options.push(option);
+      }
+    }
+    if (savedCats.childElementCount) options.push(savedCats);
+    g.replaceChildren(...options);
     g.value=o.breed;
     for(const r of I){
       e(`#${r}-tone`).value=o[`${r}Tone`];

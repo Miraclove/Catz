@@ -118,11 +118,21 @@ pub fn start(app: AppHandle) -> Result<NotifyInfo, String> {
                             .chars()
                             .take(80)
                             .collect::<String>();
+                        let codex = source.eq_ignore_ascii_case("Codex");
+                        let session_id = payload.get("sessionId").and_then(Value::as_str)
+                            .filter(|id| codex && crate::codex_session::valid_id(id));
                         let event = json!({
                             "source": source,
                             "message": message,
                             "status": status,
                             "taskId": task_id,
+                            "sessionId": session_id,
+                            "sessionTitle": session_id.and_then(crate::codex_session::title),
+                            "viewport": if codex {
+                                app.get_webview_window("main").as_ref().and_then(crate::desktop::pet_viewport)
+                            } else {
+                                None
+                            },
                             "at": crate::input::now_ms(),
                         });
                         let _ = app.emit_to("main", "pet-notification", event.clone());
@@ -176,7 +186,7 @@ fn respond(request: tiny_http::Request, status: u16, body: Value) {
     let _ = request.respond(response);
 }
 
-pub fn notify_sync(message: &str) -> Result<(), String> {
+pub fn notify_sync(source: &str, message: &str, status: &str, task_id: &str, session_id: Option<&str>) -> Result<(), String> {
     let runtime = read_runtime()?;
     let url = format!("http://127.0.0.1:{}/notify", runtime.port);
     let client = reqwest::blocking::Client::builder()
@@ -186,7 +196,7 @@ pub fn notify_sync(message: &str) -> Result<(), String> {
     let response = client
         .post(url)
         .header("X-Catz-Token", runtime.token)
-        .json(&json!({"source": "Catz CLI", "message": message, "status": "done"}))
+        .json(&json!({"source": source, "message": message, "status": status, "taskId": task_id, "sessionId": session_id}))
         .send()
         .map_err(|error| format!("Catz is not reachable: {error}"))?;
     response

@@ -38,9 +38,10 @@ Starting with v0.4.0, Catz checks GitHub for new stable releases and shows a des
 
 ## Features
 
-- **A cat that reacts while you work.** The transparent overlay follows your pointer, animates typing and clicks, and lets input pass through around the pet. Choose a built-in cat and watch the handover when you switch.
+- **A cat that reacts while you work.** Choose a built-in cat, including Ragdoll, or bring your own. The cat follows your pointer, reacts to typing and clicks, and peeks out from screen edges.
 - **Add Your Cat.** Start from a portrait and an optional back photo. Use the offline palette or connect a vision provider, then refine colors and markings from the front, side, and back. [Setup guide](docs/INSTALL.md#add-your-cat)
-- **See when a task finishes.** Use the `--notify` command or connect an MCP client to display agent, build, and script results above the cat. [Agent setup](docs/AGENTS.md)
+- **See when a task finishes.** Set up Codex or Claude from **Connect**, or use the `--notify` command for scripts and other tools. Codex completion bubbles can show the chat title. [Agent setup](docs/AGENTS.md)
+- **Make the desktop pet your own.** The pet's menu and the Windows tray menu use your cat's portrait and colors. Enable **Launch at sign-in** to have Catz ready when you log on.
 - **Extend it with plugins.** Local plugins can react to pet events, send notifications, and add palette-based breeds. The Paw Counter example is available in Settings. [Plugin guide](docs/PLUGINS.md)
 
 Catz is available in English, 简体中文, 日本語, 한국어, Español, Français, Deutsch, and Português (Brasil). Switch languages in Settings.

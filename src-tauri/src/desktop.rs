@@ -4,15 +4,17 @@ use std::sync::Mutex;
 
 use tauri::image::Image;
 use tauri::menu::{ContextMenu, Menu, MenuBuilder};
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{
     App, AppHandle, Emitter, LogicalPosition, Manager, PhysicalPosition, PhysicalSize, Runtime as TauriRuntime,
     WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 
 use crate::labels;
+use crate::presence::{outer_screen_edge, DesktopRect, Motion, ScreenEdge};
 use crate::runtime::Runtime;
 use crate::settings::{Settings, WindowPos};
+use crate::tray_popup;
 
 const MAIN_LABEL: &str = "main";
 const SETTINGS_LABEL: &str = "settings";
@@ -23,10 +25,26 @@ const DESKTOP_ICON_SIZE: u32 = 32;
 #[derive(Default)]
 struct WindowIcons(Mutex<Option<crate::platform::WindowIcon>>);
 
+#[cfg(target_os = "windows")]
+struct WebviewProfile(std::path::PathBuf);
+
+#[cfg(target_os = "windows")]
+pub(crate) fn webview_profile(app: &AppHandle) -> Option<std::path::PathBuf> {
+    app.try_state::<WebviewProfile>().map(|profile| profile.0.clone())
+}
+
+#[cfg(target_os = "windows")]
+#[derive(Default)]
+struct PetMenuFocus(Mutex<Option<isize>>);
+
 pub fn setup(app: &mut App, runtime: Runtime) -> Result<(), Box<dyn Error>> {
     app.manage(runtime.clone());
+    app.manage(tray_popup::TrayPopup::default());
     #[cfg(target_os = "windows")]
-    app.manage(WindowIcons::default());
+    {
+        app.manage(WindowIcons::default());
+        app.manage(PetMenuFocus::default());
+    }
 
     #[cfg(target_os = "macos")]
     {
@@ -34,7 +52,10 @@ pub fn setup(app: &mut App, runtime: Runtime) -> Result<(), Box<dyn Error>> {
     }
 
     let settings = runtime.settings();
-    build_tray(app, &runtime)?;
+    build_tray(
+        app.handle(),
+        Image::from_bytes(include_bytes!("../icons/32x32.png"))?,
+    )?;
     let main = build_main_window(app, &settings)?;
     restore_position(app, &main, &runtime);
 
@@ -55,29 +76,48 @@ pub fn setup(app: &mut App, runtime: Runtime) -> Result<(), Box<dyn Error>> {
     if let Err(error) = build_settings_window(app.handle()) {
         eprintln!("failed to pre-create settings window: {error}");
     }
+    if tray_popup::enabled(app.handle()) {
+        if let Err(error) = tray_popup::prepare(app.handle()) {
+            eprintln!("Could not prepare Catz tray menu: {error}");
+            tray_popup::use_native_menu(app.handle());
+        }
+    }
     runtime.start();
     Ok(())
 }
 
-fn build_main_window(app: &App, settings: &Settings) -> Result<WebviewWindow, Box<dyn Error>> {
-    let window = WebviewWindowBuilder::new(
-        app,
-        MAIN_LABEL,
-        WebviewUrl::App("index.html".into()),
-    )
-    .title("Catz")
-    .inner_size(564.0, 480.0)
-    .resizable(false)
-    .decorations(false)
-    .transparent(true)
-    .shadow(false)
-    .always_on_top(settings.always_on_top)
-    .skip_taskbar(true)
-    .focusable(false)
-    .focused(false)
-    .visible(false)
-    .build()?;
-    Ok(window)
+fn build_main_window(app: &App, settings: &Settings) -> tauri::Result<WebviewWindow> {
+    let builder = || {
+        WebviewWindowBuilder::new(app, MAIN_LABEL, WebviewUrl::App("index.html".into()))
+            .title("Catz")
+            .inner_size(564.0, 480.0)
+            .resizable(false)
+            .decorations(false)
+            .transparent(true)
+            .shadow(false)
+            .always_on_top(settings.always_on_top)
+            .skip_taskbar(true)
+            .focusable(false)
+            .focused(false)
+            .visible(false)
+    };
+    #[cfg(target_os = "windows")]
+    {
+        // Use the same WebView2 storage as previous releases so plugin data survives an upgrade.
+        let profile = app.path().app_local_data_dir()?;
+        let (window, profile) = match builder().data_directory(profile.clone()).build() {
+            Ok(window) => (window, profile),
+            Err(error) => {
+                eprintln!("Could not open the Catz WebView2 profile: {error}. Trying the portable profile.");
+                let profile = std::env::current_exe()?.with_file_name("Catz.WebView2");
+                (builder().data_directory(profile.clone()).build()?, profile)
+            }
+        };
+        app.manage(WebviewProfile(profile));
+        Ok(window)
+    }
+    #[cfg(not(target_os = "windows"))]
+    builder().build()
 }
 
 fn monitor_candidates(app: &AppHandle) -> Vec<tauri::Monitor> {
@@ -88,6 +128,32 @@ fn monitor_candidates(app: &AppHandle) -> Vec<tauri::Monitor> {
         }
     }
     monitors
+}
+
+pub(crate) fn cat_screen_edge(window: &WebviewWindow, pet_scale: f64) -> Option<ScreenEdge> {
+    fn rect(origin: &PhysicalPosition<i32>, size: &PhysicalSize<u32>) -> DesktopRect {
+        DesktopRect {
+            left: origin.x,
+            top: origin.y,
+            right: origin.x + size.width as i32,
+            bottom: origin.y + size.height as i32,
+        }
+    }
+    let position = window.inner_position().ok()?;
+    let size = window.inner_size().ok()?;
+    let dpi = window.scale_factor().ok().filter(|scale| *scale > 0.0)?;
+    let monitor = window.current_monitor().ok()??;
+    let displays: Vec<_> = monitor_candidates(window.app_handle())
+        .iter()
+        .map(|other| rect(other.position(), other.size()))
+        .collect();
+    outer_screen_edge(
+        rect(&position, &size),
+        rect(monitor.position(), monitor.size()),
+        &displays,
+        dpi,
+        pet_scale,
+    )
 }
 
 fn position_is_visible(app: &AppHandle, position: WindowPos, size: PhysicalSize<u32>) -> bool {
@@ -146,6 +212,9 @@ pub fn reset_position(app: &AppHandle) -> Result<(), String> {
     if let Some(runtime) = app.try_state::<Runtime>() {
         runtime.remember_window_position(position.x, position.y);
         runtime.save_now();
+        if runtime.pet_presence().motion == Some(Motion::Peek) {
+            runtime.show_main();
+        }
     }
     Ok(())
 }
@@ -171,8 +240,8 @@ fn show_settings(app: &AppHandle, updates: bool) {
                 return;
             }
         };
-        let _ = window.set_always_on_top(true);
         let _ = window.show();
+        let _ = window.unminimize();
         let _ = window.set_focus();
         if updates {
             let _ = window.emit("show-software-update", ());
@@ -185,7 +254,7 @@ fn build_settings_window(app: &AppHandle) -> Result<WebviewWindow, Box<dyn Error
         .try_state::<Runtime>()
         .map(|runtime| runtime.settings().language)
         .unwrap_or_else(|| "en".into());
-    let window = WebviewWindowBuilder::new(
+    let builder = WebviewWindowBuilder::new(
         app,
         SETTINGS_LABEL,
         WebviewUrl::App("settings.html".into()),
@@ -196,11 +265,16 @@ fn build_settings_window(app: &AppHandle) -> Result<WebviewWindow, Box<dyn Error
     .decorations(false)
     .transparent(true)
     .shadow(true)
-    .always_on_top(true)
     .center()
     .visible(false)
-    .focused(false)
-    .build()?;
+    .focused(false);
+    #[cfg(target_os = "windows")]
+    let builder = if let Some(profile) = app.try_state::<WebviewProfile>() {
+        builder.data_directory(profile.0.clone())
+    } else {
+        builder
+    };
+    let window = builder.build()?;
     #[cfg(target_os = "windows")]
     {
         let target = window.clone();
@@ -237,6 +311,31 @@ pub fn open_pet_menu(app: &AppHandle, x: Option<f64>, y: Option<f64>) -> Result<
         .map_err(|error| error.to_string())
 }
 
+pub fn set_pet_menu_focus(window: &WebviewWindow, open: bool) -> Result<(), String> {
+    let target = window.clone();
+    window.run_on_main_thread(move || {
+        #[cfg(target_os = "windows")]
+        let previous = {
+            let state = target.state::<PetMenuFocus>();
+            let mut previous = state.0.lock().unwrap_or_else(|error| error.into_inner());
+            if open {
+                previous.get_or_insert_with(crate::platform::foreground_window);
+                None
+            } else {
+                previous.take()
+            }
+        };
+        let _ = target.set_focusable(open);
+        if open {
+            let _ = target.set_focus();
+        }
+        #[cfg(target_os = "windows")]
+        if let (Some(previous), Ok(hwnd)) = (previous, target.hwnd()) {
+            crate::platform::restore_foreground(hwnd.0 as isize, previous);
+        }
+    }).map_err(|error| error.to_string())
+}
+
 fn build_tray_menu<M: Manager<R>, R: TauriRuntime>(
     manager: &M,
     language: &str,
@@ -258,7 +357,9 @@ pub fn refresh_tray_menu(app: &AppHandle) {
         return;
     };
     let language = runtime.settings().language;
-    if let Ok(menu) = build_tray_menu(app, &language) {
+    if tray_popup::enabled(app) {
+        tray_popup::refresh(app);
+    } else if let Ok(menu) = build_tray_menu(app, &language) {
         if let Some(tray) = app.tray_by_id(TRAY_ID) {
             let _ = tray.set_menu(Some(menu));
         }
@@ -279,24 +380,13 @@ pub fn update_desktop_icon(app: &AppHandle, rgba: Vec<u8>) -> Result<(), String>
     if rgba.len() != (DESKTOP_ICON_SIZE * DESKTOP_ICON_SIZE * 4) as usize {
         return Err("The desktop icon must contain exactly 32 × 32 RGBA pixels.".into());
     }
-    let tray = app
-        .tray_by_id(TRAY_ID)
-        .ok_or("The Catz tray icon is unavailable.")?;
-    #[cfg(target_os = "windows")]
-    let window_icon = crate::platform::WindowIcon::from_rgba(&rgba, DESKTOP_ICON_SIZE)
-        .map_err(|error| error.to_string())?;
-    tray.set_icon(Some(Image::new_owned(
-        rgba,
-        DESKTOP_ICON_SIZE,
-        DESKTOP_ICON_SIZE,
-    )))
-    .map_err(|error| error.to_string())?;
-
     #[cfg(target_os = "windows")]
     {
+        let window_icon = crate::platform::WindowIcon::from_rgba(&rgba, DESKTOP_ICON_SIZE)
+            .map_err(|error| error.to_string())?;
         let owner = app.clone();
         app.run_on_main_thread(move || {
-            for label in [MAIN_LABEL, SETTINGS_LABEL] {
+            for label in [MAIN_LABEL, SETTINGS_LABEL, tray_popup::LABEL] {
                 if let Some(window) = owner.get_webview_window(label) {
                     apply_window_icon(&window, &window_icon);
                 }
@@ -306,35 +396,68 @@ pub fn update_desktop_icon(app: &AppHandle, rgba: Vec<u8>) -> Result<(), String>
         })
         .map_err(|error| error.to_string())?;
     }
-    Ok(())
+    update_tray_portrait(
+        app,
+        Image::new_owned(rgba, DESKTOP_ICON_SIZE, DESKTOP_ICON_SIZE),
+    )
 }
 
-fn build_tray(app: &App, runtime: &Runtime) -> Result<(), Box<dyn Error>> {
-    let language = runtime.settings().language;
-    let menu = build_tray_menu(app, &language)?;
+fn update_tray_portrait(app: &AppHandle, icon: Image<'static>) -> Result<(), String> {
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        match tray.set_icon(Some(icon.clone())) {
+            Ok(()) => return Ok(()),
+            Err(_) if cfg!(target_os = "windows") && matches!(tray.rect(), Ok(None)) => {
+                // Explorer no longer knows about this icon. Replace the stale registration.
+                drop(tray);
+                drop(app.remove_tray_by_id(TRAY_ID));
+            }
+            Err(error) => return Err(error.to_string()),
+        }
+    }
 
-    let icon = Image::from_bytes(include_bytes!("../icons/32x32.png"))?;
+    // Use the active portrait when Explorer next registers the icon after TaskbarCreated.
+    build_tray(app, icon.clone())
+        .and_then(|tray| tray.set_icon(Some(icon)))
+        .map_err(|error| error.to_string())
+}
 
-    TrayIconBuilder::with_id(TRAY_ID)
+fn build_tray(app: &AppHandle, icon: Image<'_>) -> tauri::Result<TrayIcon> {
+    let builder = TrayIconBuilder::with_id(TRAY_ID)
         .icon(icon)
         .tooltip("Catz")
-        .menu(&menu)
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, event| {
             if let TrayIconEvent::Click {
-                button: MouseButton::Left,
+                button,
                 button_state: MouseButtonState::Up,
+                position,
                 ..
             } = event
             {
                 let app = tray.app_handle();
-                if let Some(runtime) = app.try_state::<Runtime>() {
-                    runtime.toggle_visible();
+                match button {
+                    MouseButton::Left => {
+                        tray_popup::hide(app);
+                        if let Some(runtime) = app.try_state::<Runtime>() {
+                            runtime.toggle_visible();
+                        }
+                    }
+                    MouseButton::Right if tray_popup::enabled(app) => {
+                        if let Err(error) = tray_popup::open(app, position) {
+                            eprintln!("Could not open Catz tray menu: {error}");
+                            tray_popup::use_native_menu(app);
+                        }
+                    }
+                    _ => {}
                 }
             }
-        })
-        .build(app)?;
-    Ok(())
+        });
+    if tray_popup::enabled(app) {
+        builder.build(app)
+    } else {
+        let language = app.state::<Runtime>().settings().language;
+        builder.menu(&build_tray_menu(app, &language)?).build(app)
+    }
 }
 
 pub fn handle_menu_event(app: &AppHandle, id: &str) {
@@ -356,6 +479,17 @@ pub fn handle_menu_event(app: &AppHandle, id: &str) {
 }
 
 pub fn handle_window_event(window: &tauri::Window, event: &WindowEvent) {
+    if window.label() == tray_popup::LABEL {
+        match event {
+            WindowEvent::Focused(false) => tray_popup::hide(window.app_handle()),
+            WindowEvent::CloseRequested { api, .. } => {
+                api.prevent_close();
+                tray_popup::hide(window.app_handle());
+            }
+            _ => {}
+        }
+        return;
+    }
     if window.label() == SETTINGS_LABEL {
         if let WindowEvent::CloseRequested { api, .. } = event {
             api.prevent_close();
@@ -380,6 +514,33 @@ pub fn handle_window_event(window: &tauri::Window, event: &WindowEvent) {
         }
         _ => {}
     }
+    if matches!(
+        event,
+        WindowEvent::Moved(_) | WindowEvent::ScaleFactorChanged { .. }
+    ) {
+        if let Some(viewport) = app
+            .get_webview_window(MAIN_LABEL)
+            .as_ref()
+            .and_then(pet_viewport)
+        {
+            let _ = app.emit_to(MAIN_LABEL, "pet-viewport", viewport);
+        }
+    }
+}
+
+pub(crate) fn pet_viewport(window: &WebviewWindow) -> Option<serde_json::Value> {
+    let origin = window.inner_position().ok()?;
+    let scale = window.scale_factor().ok().filter(|scale| *scale > 0.0)?;
+    let monitor = window.current_monitor().ok()??;
+    let area = monitor.work_area();
+    let position = area.position;
+    let size = area.size;
+    let left = (f64::from(position.x) - f64::from(origin.x)) / scale;
+    let top = (f64::from(position.y) - f64::from(origin.y)) / scale;
+    Some(serde_json::json!({
+        "left": left, "right": left + f64::from(size.width) / scale,
+        "top": top, "bottom": top + f64::from(size.height) / scale,
+    }))
 }
 
 pub fn begin_drag(app: &AppHandle) -> Result<(), String> {
@@ -389,9 +550,13 @@ pub fn begin_drag(app: &AppHandle) -> Result<(), String> {
     if let Some(runtime) = app.try_state::<Runtime>() {
         runtime.set_dragging(true);
     }
-    window
-        .start_dragging()
-        .map_err(|error| error.to_string())
+    let result = window.start_dragging().map_err(|error| error.to_string());
+    if result.is_err() {
+        if let Some(runtime) = app.try_state::<Runtime>() {
+            runtime.set_dragging(false);
+        }
+    }
+    result
 }
 
 pub fn reset_window_bounds(app: &AppHandle, width: u32, height: u32) -> Result<(), String> {

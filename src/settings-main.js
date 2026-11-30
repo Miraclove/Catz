@@ -4,6 +4,7 @@ import {
   i as invoke
 } from "./settings-panel.js";
 import { installStudio } from "./studio.js";
+import { installAutostartSettings } from "./autostart.js";
 import { applyTranslations, observeTranslations, setLanguage } from "./i18n.js";
 import { installUpdateSettings } from "./updates.js";
 
@@ -30,6 +31,7 @@ try {
   panel.setSettings(state.settings);
   panel.setStatus(state.status);
   const syncStudioLanguage = installStudio({ root: app, invoke, settings: state.settings });
+  installAutostartSettings({ root: app, invoke });
   const updates = installUpdateSettings({ root: app, invoke, version: state.version, initialOffer: state.update });
 
   await listen("pet-settings", (event) => {

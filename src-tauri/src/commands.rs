@@ -9,13 +9,16 @@ use crate::notify;
 use crate::plugins;
 use crate::runtime::{HitRegion, Runtime};
 use crate::settings::CustomCat;
+use crate::tray_popup;
 
 #[tauri::command]
-pub fn get_state(runtime: State<'_, Runtime>) -> Value {
+pub fn get_state(window: WebviewWindow, runtime: State<'_, Runtime>) -> Value {
     json!({
         "settings": runtime.settings(),
         "input": runtime.frame(),
         "version": env!("CARGO_PKG_VERSION"),
+        "petPresence": runtime.pet_presence(),
+        "petViewport": desktop::pet_viewport(&window),
     })
 }
 
@@ -39,16 +42,31 @@ pub fn update_settings(
 }
 
 #[tauri::command]
-pub fn update_desktop_icon(window: WebviewWindow, rgba: Vec<u8>) -> Result<(), String> {
+pub fn update_desktop_icon(
+    window: WebviewWindow,
+    rgba: Vec<u8>,
+    appearance: Option<tray_popup::CatAppearance>,
+) -> Result<(), String> {
     if window.label() != "main" {
         return Err("Only the pet window can update the desktop icon.".into());
     }
-    desktop::update_desktop_icon(window.app_handle(), rgba)
+    desktop::update_desktop_icon(window.app_handle(), rgba)?;
+    if let Some(appearance) = appearance {
+        tray_popup::set_appearance(window.app_handle(), appearance);
+    }
+    Ok(())
 }
 
 #[tauri::command]
 pub fn set_hit_regions(runtime: State<'_, Runtime>, regions: Vec<HitRegion>) {
     runtime.set_hit_regions(regions);
+}
+
+#[tauri::command]
+pub fn finish_pet_motion(window: WebviewWindow, runtime: State<'_, Runtime>, id: u64) {
+    if window.label() == "main" {
+        runtime.finish_pet_motion(id);
+    }
 }
 
 #[tauri::command]
@@ -118,6 +136,40 @@ pub async fn open_pet_menu(
     y: Option<f64>,
 ) -> Result<(), String> {
     desktop::open_pet_menu(&app, x, y)
+}
+
+#[tauri::command]
+pub async fn set_pet_menu_focus(window: WebviewWindow, open: bool) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("Only the pet window can open the pet menu.".into());
+    }
+    desktop::set_pet_menu_focus(&window, open)
+}
+
+#[tauri::command]
+pub async fn pet_menu_action(window: WebviewWindow, action: String) -> Result<(), String> {
+    if !matches!(action.as_str(), "settings" | "updates" | "pause" | "privacy" | "toggle" | "quit") {
+        return Err("Invalid pet menu action.".into());
+    }
+    if window.label() == "main" {
+        desktop::handle_menu_event(window.app_handle(), &action);
+        Ok(())
+    } else {
+        tray_popup::on_main(&window, move |app| {
+            tray_popup::hide(app);
+            desktop::handle_menu_event(app, &action);
+        })
+    }
+}
+
+#[tauri::command]
+pub async fn tray_menu_ready(window: WebviewWindow) -> Result<(), String> {
+    tray_popup::on_main(&window, tray_popup::ready)
+}
+
+#[tauri::command]
+pub async fn close_tray_menu(window: WebviewWindow) -> Result<(), String> {
+    tray_popup::on_main(&window, tray_popup::hide)
 }
 
 #[tauri::command]

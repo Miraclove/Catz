@@ -277,17 +277,13 @@ impl Default for Settings {
 
 impl Settings {
     pub fn sanitize(&mut self) {
-        self.custom_cats.retain(|cat| {
-            !cat.id.is_empty()
-                && !matches!(cat.id.as_str(), "black" | "huangzongzi" | "siamese")
-                && cat.id.starts_with("custom-")
-        });
+        self.custom_cats.retain(|cat| cat.id.starts_with("custom-"));
         for cat in &mut self.custom_cats {
             cat.sanitize();
         }
         self.custom_cats.dedup_by(|a, b| a.id == b.id);
 
-        if !matches!(self.breed.as_str(), "black" | "huangzongzi" | "siamese")
+        if !matches!(self.breed.as_str(), "black" | "huangzongzi" | "siamese" | "ragdoll")
             && !self.custom_cats.iter().any(|cat| cat.id == self.breed)
         {
             self.breed = "black".into();
@@ -460,4 +456,19 @@ pub fn now_id() -> u64 {
         .map(|value| value.as_millis() as u64)
         .unwrap_or(0);
     timestamp ^ ((rand::random::<u32>() as u64) << 20)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn ragdoll_is_available_in_fresh_settings() {
+        let settings = Settings::default()
+            .merged_with(&json!({ "breed": "ragdoll" }))
+            .unwrap();
+        assert_eq!(settings.breed, "ragdoll");
+        assert!(settings.custom_cats.is_empty());
+    }
 }

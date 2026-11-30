@@ -1,15 +1,31 @@
-import { cp, mkdir, rm } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
 
-await rm(dist, { recursive: true, force: true });
-await mkdir(dist, { recursive: true });
-
-for (const entry of ["index.html", "settings.html", "src", "assets"]) {
-  await cp(path.join(root, entry), path.join(dist, entry), { recursive: true });
+const runtime = [
+  "index.html", "settings.html", "tray-menu.html",
+  "src/ai-studio.js", "src/autostart.js", "src/back-markings.js",
+  "src/cat-preview-editor.js", "src/cat-speech.js", "src/connect.js",
+  "src/desk-devices.js", "src/face-markings.js", "src/i18n-data.js", "src/i18n.js",
+  "src/pet-menu.js", "src/pet-stage.js", "src/plugin-host.js",
+  "src/settings-main.js", "src/settings-panel.js", "src/studio.js", "src/styles.css",
+  "src/tray-menu.js", "src/updates.js", "src/vision-provider.js",
+  "assets/keyboard-mx-blue.wav", "assets/keyboard-mx-clear.wav", "assets/meow-handover.wav",
+  "assets/mouse-crisp.wav", "assets/mouse-g502.wav",
+];
+const debugEntrypoints = /__mosslingDebug|__catzPluginHost|qa_tray_rendered|Catz Upgrade Fixture/;
+for (const entry of runtime.filter((file) => !file.startsWith("assets/"))) {
+  if (debugEntrypoints.test(await readFile(path.join(root, entry), "utf8"))) {
+    throw new Error(`Development-only entry point in ${entry}`);
+  }
 }
+
+await rm(dist, { recursive: true, force: true });
+await Promise.all(["src", "assets"].map((dir) => mkdir(path.join(dist, dir), { recursive: true })));
+
+await Promise.all(runtime.map((entry) => copyFile(path.join(root, entry), path.join(dist, entry))));
 
 console.log(`frontend built → ${path.relative(root, dist)}`);

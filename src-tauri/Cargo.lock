@@ -441,11 +441,12 @@ dependencies = [
 
 [[package]]
 name = "catz"
-version = "0.4.2"
+version = "0.5.0"
 dependencies = [
  "atomicwrites",
  "dirs 6.0.0",
  "keyring",
+ "plist",
  "rand",
  "rdev",
  "reqwest",
@@ -456,6 +457,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tauri-plugin-single-instance",
+ "tempfile",
  "tiny_http",
  "winreg",
 ]

@@ -7,6 +7,9 @@ import { drawFaceMarkings, fillFurMarking, hasFaceMarkings } from "./face-markin
 import { drawBackMarkings, flankDepth } from "./back-markings.js";
 import { applyTranslations, observeTranslations, setLanguage, setLocalizedAttribute, setLocalizedText, t as translate } from "./i18n.js";
 import { watchForUpdates } from "./updates.js";
+import { createDeskDevices } from "./desk-devices.js";
+import { createCatSpeech } from "./cat-speech.js";
+import { createPetMenu } from "./pet-menu.js";
 const D={
   x:118, y:331, width:276, height:72
 }, Vt=8, se=11.8, zt=D.x+D.width/2, Xe=D.y+D.height, it=520, Ge=.68, Fe=340;
@@ -155,6 +158,37 @@ function Xn(t, e){
     x:(t.x-C.anchorX)*n+C.anchorX, y:(t.y-C.anchorY)*n+C.anchorY
   }
   
+}
+function meowMouth(pose, project){
+  return project(0, pose.gaze.y * .55 + 6 * pose.keyboardReady + 33, 35);
+}
+function speechHead(pose, scale){
+  const { project, contour, crownControl } = _e(pose.headYaw, pose.headPitch);
+  const lean = kt(pose);
+  const angle = oe(pose);
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  const toStage = ([x, y]) => Xn({
+    x: 231 + lean.x + x * cos - y * sin,
+    y: 126 + lean.y + pose.breath + x * sin + y * cos,
+  }, scale);
+  const mouth = toStage(meowMouth(pose, project));
+  const points = [crownControl];
+  // The projected ear and cheek control points bound the curved outline.
+  for (const side of [-1, 1]) {
+    const ear = Jt(project, side, side < 0 ? pose.earLeft : pose.earRight);
+    points.push(ear.temple, ear.outerBase, ear.outerTip, ear.tip, ear.innerTip, ear.innerBase, ear.inner,
+      contour(side * 64, 23, 0), contour(side * 64, 36, 2), contour(side * 58, 43, 5),
+      contour(side * 36, 59, 12), project(side * 49, 38 + 6 * pose.keyboardReady, 51));
+  }
+  let left = mouth.x, right = mouth.x, top = mouth.y, bottom = mouth.y;
+  for (const point of points) {
+    const { x, y } = toStage(point);
+    left = Math.min(left, x);
+    right = Math.max(right, x);
+    top = Math.min(top, y);
+    bottom = Math.max(bottom, y);
+  }
+  return { ...mouth, left, right, top, bottom };
 }
 function ke(t, e, n, s, o=!1){
   if(s){
@@ -531,6 +565,7 @@ function _(t, e, n){
   };
   return`rgb(${i(16)},${i(8)},${i(0)})`
 }
+export { _ as mixCoatColors };
 function transparentCoatColor(color){
   return /^#[a-f\d]{6}$/i.test(color) ? color+"00" : "transparent";
 }
@@ -631,8 +666,19 @@ const Dt={
     fur:Qe, edge:"#8c603d", iris:"#b7be73", whisker:"#fff5df", tabby:!0
   }, siamese:{
     fur:"#eee2cf", edge:"#6c594a", iris:"#69d1ff", whisker:"#675044", point:"#3d2c22"
-  }
-  
+  }, ragdoll:paletteFromProfile({
+    source:"local",
+    fur:"#f3eee6",
+    edge:"#b8aa99",
+    iris:"#7eb7d7",
+    whisker:"#ffffff",
+    point:"#8b7d70",
+    faceMask:"#8b7d70",
+    muzzle:"#fffdf8",
+    blaze:true,
+    chest:"#fffdf8",
+    paws:"#fffdf8",
+  }),
 };
 function ct(t, e, n, s, o, i, r=0){
   t.beginPath(), t.ellipse(e, n, s, o, r, 0, Math.PI*2), t.fillStyle=i, t.fill()
@@ -961,6 +1007,19 @@ function nn(t, e, n, s=0, o=0, i, mirror=false){
     t.beginPath(), t.moveTo(-3.4, 0), t.quadraticCurveTo(0, -2.3, 3.4, 0);
     t.quadraticCurveTo(0, 5, -3.4, 0), t.fillStyle="#a96c65", t.fill(), t.restore()
   }
+  if(e.meow > 0){
+    const [mouthX, mouthY] = meowMouth(e, a);
+    const width = 3.5 + 1.4 * e.meow;
+    const height = 1 + 4.4 * e.meow;
+    t.save();
+    t.clip(face);
+    t.globalAlpha *= I(e.meow, 0, .18);
+    ct(t, mouthX, mouthY, width + .75, height + .55, _(n.edge, "#af787c", .42));
+    ct(t, mouthX, mouthY, width, height, "#38292e");
+    t.clip();
+    ct(t, mouthX, mouthY + height, width * .76, height * .53, "#c68a8e");
+    t.restore();
+  }
   t.lineWidth=1.35;
   for(const[v, L]of[[E, 1-o*o], [k, 1]])L!==0&&(t.save(), t.globalAlpha*=L, t.strokeStyle=n.tabby?"#f2e4cd":"#676269", t.stroke(v), t.clip(g), t.strokeStyle=n.whisker, t.stroke(v), t.restore());
   t.restore()
@@ -1282,20 +1341,39 @@ function un(t, e){
     return[M(o*h, c, t.stand), M(i, M(i, u, l)+d+e.bob, t.stand)]
   })
 }
-function xt(t, e, n, s, o, torso){
-  const i=Math.abs(e.heading), r=n.landingArms[o?1:0], a=(y, b)=>z(e, n, y, b, o, !0), l=new Path2D, h=a(8, 4);
-  l.moveTo(...h);
-  for(let y=9;
-  y<=12;
-  y++)l.bezierCurveTo(...a(y, 0), ...a(y, 2), ...a(y, 4));
-  const u=(y, b)=>({
-    x:(y[0]+b[0])/2, y:(y[1]+b[1])/2
-  }), d=u(h, a(12, 4)), c=u(a(9, 4), a(11, 4)), f=u(a(9, 0), a(12, 2)), p={
-    x:1.5*f.x-.5*d.x, y:1.5*f.y-.5*d.y
-  }, g=Math.round(i*255)/255, x=g>0?{
-    amount:g, far:o, top:o?-137:-148+n.bob, bottom:a(10, 4)[1]
-  }:void 0;
-  rn(t, l, d, p, c, r.width, s, 0, x, o, torso)
+function xt(ctx, pose, rig, coat, far, torso){
+  const vertex=(segment, axis)=>z(pose, rig, segment, axis, far, true);
+  const start=vertex(8, 4);
+  const shoulder=At(W(start, vertex(12, 4), .5));
+  const bend=At(W(vertex(9, 0), vertex(12, 2), .5));
+  let wrist=At(W(vertex(9, 4), vertex(11, 4), .5));
+  let elbow=vs(shoulder, bend, 1.5);
+  const reach=far?null:rig.reach;
+  let extended;
+  if(reach){
+    const dx=reach.target.x-shoulder.x, dy=reach.target.y-shoulder.y;
+    const length=Math.hypot(dx, dy)||1;
+    const extension=Math.min(125, Math.max(23, length-9))/length;
+    const reachingWrist={x:shoulder.x+dx*extension, y:shoulder.y+dy*extension};
+    const reachingElbow={x:M(shoulder.x,reachingWrist.x,.44)-7, y:M(shoulder.y,reachingWrist.y,.51)+21};
+    extended=on(shoulder, reachingElbow, reachingWrist).contour;
+    wrist=vs(wrist, reachingWrist, reach.amount);
+    elbow=vs(elbow, reachingElbow, reach.amount);
+  }
+  // Both foreleg poses use the same cubic segments from shoulder to paw.
+  const point=(segment, axis)=>{
+    const normal=segment===8?start:vertex(segment, axis);
+    const index=segment===8?0:1+(segment-9)*3+axis/2;
+    return extended?W(normal, extended[index], reach.amount):normal;
+  };
+  const outline=new Path2D();
+  outline.moveTo(...point(8, 4));
+  for(let segment=9; segment<=12; segment++){
+    outline.bezierCurveTo(...point(segment, 0), ...point(segment, 2), ...point(segment, 4));
+  }
+  const amount=Math.round(Math.abs(pose.heading)*255)/255;
+  const shading=amount>0?{amount, far, top:far?-137:-148+rig.bob, bottom:point(10, 4)[1]}:undefined;
+  rn(ctx, outline, shoulder, elbow, wrist, rig.landingArms[far?1:0].width, coat, 0, shading, far, torso);
 }
 function cn(t, e, n, s, chest){
   const o=n.stand*Math.abs(n.heading);
@@ -1532,6 +1610,470 @@ function drawGroundShadow(context, x, y, width, height, opacity){
   context.restore();
 }
 
+const floor = 330;
+const catX = 231;
+const range = (t, start, end) => q(I(t, start, end));
+const beat = (t, start, up, down, end) => range(t, start, up) * (1 - range(t, down, end));
+const approachTime = 1.43;
+const peekLeaveTime = .20;
+const peekWalkTime = 1.12;
+const firstPawContact = .43;
+const secondPawContact = 1.46;
+const stepAfterPaws = 1.72;
+const peekPullBackTime = .34;
+const peekSeatTime = 1.15;
+const peekReturnTime = 1.42;
+let deskDevices;
+
+function motionDuration({ motion, edge, visible }) {
+  if (motion === "peek" && edge && visible) return Infinity;
+  return { arrival: 3.58, farewell: 2.10 }[motion] ?? 0;
+}
+
+function motionRoute(settings, edge, side) {
+  const edgeOfScreen = edge?.side === side;
+  const direction = side === "right" ? 1 : -1;
+  const x = edgeOfScreen ? edge.x : direction > 0 ? C.width : 0;
+  const boundary = mt({ x, y: C.anchorY }, settings.scale).x;
+  const room = direction * (boundary - catX);
+  // On an interior canvas boundary, finish the fade before the window can
+  // crop the walking silhouette. At a display edge, the screen crops it.
+  const distance = Math.max(24, room + (edgeOfScreen ? 148 : -99));
+  return { direction, distance, opacity: edgeOfScreen ? () => 1 : (d) => 1 - range(d, Math.max(0, distance - 77), distance) };
+}
+
+function drawDeskShadows(ctx, pose) {
+  drawGroundShadow(ctx, 257, 382, 140, 7, .1);
+  drawGroundShadow(ctx, pose.mouse.x - 4, pose.mouse.y + 20, 19, 4.3, .2);
+}
+
+function deskProps(ctx, pose = wt, settings = $e, time = 10000) {
+  drawDeskShadows(ctx, pose);
+  drawSeatedScene(ctx, null, null, pose, settings, time);
+}
+
+function paintTail(ctx, points, coat, width = 9) {
+  if (coat.custom) {
+    drawFurTail(ctx, points, coat, width);
+    return;
+  }
+  ctx.beginPath();
+  ctx.moveTo(...points[0]);
+  ctx.bezierCurveTo(...points[1], ...points[2], ...points[3]);
+  ctx.bezierCurveTo(...points[4], ...points[5], ...points[6]);
+  ctx.lineWidth = 2 * width + 1.5;
+  ctx.strokeStyle = coat.edge;
+  ctx.stroke();
+  ctx.lineWidth = 2 * width;
+  ctx.strokeStyle = coat.point ?? coat.fur;
+  ctx.stroke();
+  if (coat.tabby) Ze(ctx, points[3], points[4], points[5], points[6], 2 * width);
+}
+
+const seatedTailPoints = [[282, 288], [304, 289], [314, 297], [325, 279], [335, 262], [343, 252], [363, 252]];
+function seatedTail(ctx, coat, t, accent = 1) {
+  paintTail(ctx, seatedTailPoints.map(([x, y], index) => {
+    const u = index / 6;
+    const elapsed = t - u * .088;
+    const envelope = beat(elapsed, .14, .34, .53, .79);
+    const wave = Math.sin((elapsed - .14) * 13) * envelope * accent;
+    return [x - 13 * u ** 2 * Math.abs(wave), y + u ** 1.45 * (32 * wave + 2 * Math.sin(t * 3.1))];
+  }), coat, 8.5);
+}
+
+function restingPose(t, extras = {}) {
+  return {
+    ...wt,
+    breath: .7 * Math.sin(t * 5),
+    closed: beat(t, .18, .237, .257, .35),
+    ...extras,
+  };
+}
+
+function blendSeatedPose(live, target, blend) {
+  if (!live || blend === 1) return target;
+  const pose = { ...target };
+  for (const key of ["left", "right", "trunk", "headLean", "gaze", "mouse"]) pose[key] = vs(live[key], target[key], blend);
+  for (const key of ["headYaw", "headPitch", "breath", "closed", "earLeft", "earRight", "turn", "mouseReach", "keyboardReady", "tail", "tailTip"]) {
+    pose[key] = M(live[key], target[key], blend);
+  }
+  return pose;
+}
+
+function frontPaws(ctx, pose, coat, torso, elbows) {
+  for (const side of ["left", "right"]) {
+    const { start, control, paw, grip } = Ms(pose, side);
+    control.x += elbows?.[side]?.x ?? 0;
+    control.y += elbows?.[side]?.y ?? 0;
+    ns(ctx, start, control, paw, grip, coat, 0, side === "right", torso);
+  }
+}
+
+function paintSeated(ctx, coat, t, pose, options = {}) {
+  drawGroundShadow(ctx, catX, floor + 3, 78, 6, .20);
+  seatedTail(ctx, coat, t, options.tail ?? 1);
+  options.behind?.();
+  const torso = en(ctx, pose, coat);
+  if (options.devices) options.devices();
+  frontPaws(ctx, pose, coat, torso, options.elbows);
+  nn(ctx, pose, coat);
+}
+
+function walkDistance(t, start, end, distance) {
+  const amount = I(t, start, end);
+  const acceleration = .22;
+  return distance * (amount < acceleration ? amount ** 2 / (2 * acceleration) : amount - acceleration / 2) / (1 - acceleration / 2);
+}
+
+function footfall(distance, offset, amount, cycle = 128) {
+  const progress = (distance / cycle + offset) % 1;
+  const planted = .56;
+  const reach = cycle * planted / 2;
+  if (progress < planted) return { x: (reach - cycle * progress) * amount, y: 0 };
+  const swing = (progress - planted) / (1 - planted);
+  return { x: M(-reach, reach, q(swing)) * amount, y: -18 * Math.sin(Math.PI * swing) ** 1.25 * amount };
+}
+
+function paintWalkingRig(ctx, coat, t, pose, distance, face, { profile = 1, tailMotion = 1, head, tail, reach, edgeMotion = false } = {}) {
+  const { stand, stride, direction, opacity } = pose;
+  if (opacity <= 0) return;
+  const rig = ln(pose, coat);
+  Object.assign(rig, {
+    fore: footfall(distance, .08, stride), farFore: footfall(distance, .58, stride),
+    hind: footfall(distance, .38, stride), farHind: footfall(distance, .88, stride),
+    reach,
+  });
+  ctx.save();
+  ctx.globalAlpha *= opacity;
+  if (edgeMotion) drawGroundShadow(ctx, pose.x - 2, floor + 3 * stand, M(75, 98, stand), M(6, 7, stand), M(.23, .19, stand));
+  else drawGroundShadow(ctx, pose.x, floor + 3, M(78, 98, stand), 7, .19);
+  ctx.translate(pose.x, pose.y);
+  const points = un(pose, rig).map(([x, y], index) => {
+    const u = index / 6;
+    const wave = Math.sin(t * 9 - u * 2);
+    const swing = x + 5 * u * wave * tailMotion;
+    const tailX = direction < 0 ? M(seatedTailPoints[index][0] - catX, -swing, pose.heading) : swing;
+    const idle = edgeMotion ? 0 : 2 * u ** 1.45 * Math.sin(t * 3.1);
+    return [tailX, y + M(idle, 9 * u ** 1.6 * wave, tailMotion)];
+  });
+  paintTail(ctx, tail ?? points, coat, M(edgeMotion && coat.custom ? 9 : 8.5, 10.2, stand));
+  ctx.scale(direction, 1);
+  const outline = gs(ctx, pose, rig, coat);
+  const torso = outline && { path: outline, transform: ctx.getTransform() };
+  const turn = head?.turn ?? 1;
+  ctx.translate(M(head?.x ?? rig.headX, rig.headX, turn), M(head?.y ?? rig.headY, rig.headY, turn));
+  ctx.rotate(M(head?.roll ?? rig.nod, rig.nod, turn));
+  ctx.translate(-catX, -126);
+  nn(ctx, restingPose(t, face), coat, 0, rig.profile * profile * turn, torso, direction < 0);
+  ctx.restore();
+}
+
+function paintWalk(ctx, coat, t, start, end, route, crouch = 0) {
+  const distance = walkDistance(t, start + .06, end, route.distance);
+  const stand = range(t, start, start + .30);
+  const heading = range(t, start + .075, start + .42);
+  const stride = range(distance, 1, 87);
+  const pose = {
+    x: catX + route.direction * distance, y: floor, stand, heading, stride,
+    direction: route.direction, opacity: route.opacity(distance),
+    look: M(crouch ? 0 : .29, .51, heading), pitch: -.035 * (crouch ? heading : 1),
+    step: distance * Math.PI * 2 / 128, crouch: .27 * beat(t, start, start + .12, start + .16, start + .39) + crouch * heading,
+    tension: 0, lean: 2.6, settlingAtKeys: true,
+  };
+  const lookBack = beat(t, start + .44, start + .62, start + .73, start + .99);
+  paintWalkingRig(ctx, coat, t, pose, distance, {
+    headYaw: pose.look - .22 * lookBack, headPitch: pose.pitch,
+    gaze: { x: 4 * (crouch ? heading : 1) - 7 * lookBack, y: crouch ? -heading : -1 },
+    closed: beat(t, start + .2, start + .27, start + .29, start + .37),
+    breath: crouch ? 0 : .7 * Math.sin(t * 5), earRight: 4 * (crouch ? stand : 1) * Math.sin(t * 8),
+  }, { profile: 1 - .4 * lookBack, tailMotion: crouch ? stand : 1, edgeMotion: crouch > 0 });
+}
+
+function farewell(ctx, coat, t, route, live) {
+  const start = .69;
+  if (t < start) {
+    const attention = range(t, .12, .58);
+    const press = beat(t, .48, .62, .67, .76);
+    const pose = restingPose(t, {
+      headYaw: .29 * attention, headPitch: M(.04, -.035, attention),
+      gaze: { x: 4 * attention, y: -attention },
+      headLean: { x: 4 * press, y: 5 * press },
+      trunk: { x: 2 * press, y: 6 * press },
+      earRight: 8 * beat(t, .07, .19, .27, .48),
+    });
+    const swinging = blendSeatedPose(live, pose, range(t, 0, .19));
+    paintSeated(ctx, coat, t, swinging, { devices: () => deskProps(ctx, swinging) });
+  } else {
+    paintWalk(ctx, coat, t, start, 1.98, route);
+    ctx.save();
+    ctx.globalAlpha *= 1 - range(t, 1.88, 2.10);
+    deskProps(ctx);
+    ctx.restore();
+  }
+}
+
+function placePaw(home, contact, grip, lift) {
+  const paw = vs(home, contact, grip);
+  paw.y -= Math.sin(Math.PI * grip) * lift;
+  return paw;
+}
+
+function paintApproach(ctx, coat, t, route) {
+  const remaining = walkDistance(1.28 - t, 0, 1.22, route.distance);
+  const distance = route.distance - remaining;
+  const stand = 1 - range(t, 1.03, approachTime);
+  const heading = 1 - range(t, .97, 1.40);
+  const stride = 1 - range(t, 1.02, 1.29);
+  const pose = {
+    x: catX + route.direction * remaining, y: floor, stand, heading, stride,
+    direction: -route.direction, opacity: route.opacity(remaining),
+    look: .51 * heading, pitch: -.045 * heading,
+    step: distance * Math.PI * 2 / 128, crouch: .20 * beat(t, 1.04, 1.18, 1.23, approachTime),
+    tension: 0, lean: 2.6, settlingAtKeys: true,
+  };
+  paintWalkingRig(ctx, coat, t, pose, distance, {
+    headYaw: pose.look, headPitch: pose.pitch, gaze: { x: 4.2 * heading, y: -heading },
+    closed: beat(t, 1.13, 1.19, 1.21, 1.29), earRight: 3.2 * heading * Math.sin(t * 8),
+  }, { tailMotion: stand });
+}
+
+function getDeskDevices() {
+  return deskDevices ??= createDeskDevices({
+    board: D, keys: Ue, boardHeight: Vt, keyHeight: se, project: Q,
+    camera: [zt, it + Xe, (it + Xe - D.y) * Ge], mouseRest: Wn({ x: Qt.x, y: Qt.y + 7 }),
+    drawGroundShadow,
+  });
+}
+
+function arrival(ctx, coat, t, route) {
+  if (t < approachTime) {
+    paintApproach(ctx, coat, t, route);
+    return;
+  }
+
+  const devices = getDeskDevices();
+  const keyboardDepth = M(359, 330, range(t, 2.10, 2.35));
+  const mouseDepth = M(359, 320, range(t, 2.70, 3.05));
+  const keyboard = devices.keyboard(t, keyboardDepth);
+  const mouse = devices.mouse(t, mouseDepth);
+
+  const keyboardGripAmount = beat(t, 1.43, 1.59, 2.43, 2.66);
+  const mouseGripAmount = beat(t, 2.25, 2.46, 3.16, 3.43);
+  const boardLook = beat(t, 1.43, 1.65, 2.28, 2.51);
+  const mouseLook = beat(t, 2.24, 2.57, 3.04, 3.38);
+  const headDip = 8 * range(t, 1.97, 2.34) * (1 - range(t, 3.04, 3.35));
+  const leanToKeyboard = beat(t, 2.03, 2.32, 2.47, 2.71);
+  const leanToMouse = beat(t, 2.66, 2.98, 3.15, 3.47);
+  const pose = restingPose(t, {
+    left: placePaw(O.left, mouse.grip, mouseGripAmount, 10),
+    right: placePaw(O.right, keyboard.grip, keyboardGripAmount, 13),
+    trunk: { x: -6 * boardLook + 6 * mouseLook + 14 * leanToKeyboard - 41 * leanToMouse,
+      y: 5 * boardLook + 7 * mouseLook + 29 * leanToKeyboard + 31 * leanToMouse },
+    headLean: { x: 9 * boardLook - 11 * mouseLook + 7 * leanToKeyboard - 22 * leanToMouse,
+      y: 5 * boardLook + 8 * mouseLook + headDip + 12 * leanToKeyboard + 14 * leanToMouse },
+    headYaw: .31 * boardLook - .30 * mouseLook,
+    headPitch: .11 * boardLook + .16 * mouseLook + .027 * headDip,
+    gaze: { x: 5 * boardLook - 6 * mouseLook, y: .6 * headDip + 2 * mouseLook },
+    earRight: 7 * beat(t, 1.45, 1.55, 1.62, 1.76),
+    earLeft: 6 * beat(t, 2.22, 2.33, 2.39, 2.52),
+    closed: beat(t, 3.27, 3.33, 3.36, 3.46),
+  });
+  devices.shadow(ctx, keyboard, range(t, 1.77, 2.24));
+  devices.shadow(ctx, mouse, range(t, 2.71, 3.04));
+  paintSeated(ctx, coat, t, pose, {
+    elbows: {
+      left: { x: 12 * leanToMouse, y: 13 * mouseGripAmount },
+      right: { x: 9 * leanToKeyboard, y: 21 * keyboardGripAmount },
+    },
+    behind: () => {
+      devices.paint(ctx, keyboard, false);
+      devices.paint(ctx, mouse, false);
+    },
+    devices: () => {
+      devices.paint(ctx, keyboard, true);
+      devices.paint(ctx, mouse, true);
+    },
+  });
+}
+
+function edgeModelX(edge, scale) {
+  return mt({ x: edge.x, y: C.anchorY }, scale).x;
+}
+
+function schedulePeek(after, previous) {
+  const kinds = ["ear", "eyes", "tail"].filter((kind) => kind !== previous?.kind);
+  const kind = kinds[Math.floor(Math.random() * kinds.length)];
+  const start = after + (previous ? M(2.1, 4.2, Math.random()) : M(.40, 1.08, Math.random()));
+  const duration = { ear: 1.05, eyes: 2.82, tail: 1.31 }[kind] + Math.random() * (kind === "eyes" ? .85 : .23);
+  return { kind, start, duration };
+}
+
+function advancePeek(playback, cursor, scale, seconds) {
+  const { edge, reach, scout } = playback;
+  if (!edge || reach?.returnAt != null) return;
+  const valid = Number.isFinite(cursor?.x) && Number.isFinite(cursor?.y)
+    && !(cursor.x === -1e4 && cursor.y === -1e4);
+  const target = valid ? mt(cursor, scale) : null;
+  const dt = seconds - (playback.pointerSampleTime ?? seconds);
+  playback.pointerSampleTime = seconds;
+  if (target) {
+    playback.pointerAtHide ??= cursor;
+    const { x, y } = playback.pointerAtHide;
+    playback.pointerMoved ||= Math.hypot(cursor.x - x, cursor.y - y) >= 5;
+    playback.lookTarget = playback.lookTarget
+      ? vs(playback.lookTarget, target, 1 - Math.exp(-dt / .075)) : target;
+  }
+  if (seconds < peekWalkTime) return;
+  if (reach?.cancelAt != null) {
+    if (seconds >= reach.cancelAt + peekPullBackTime) {
+      playback.reach = undefined;
+      playback.scout = schedulePeek(seconds, scout);
+    }
+    return;
+  }
+  const inward = target && (target.x - edgeModelX(edge, scale)) * (edge.side === "left" ? 1 : -1);
+  const nearby = target && inward >= 0 && inward <= 142 && target.y >= 142 && target.y <= 389;
+  if (!reach) {
+    if (seconds >= scout.start + scout.duration) playback.scout = schedulePeek(seconds, scout);
+    if (nearby && playback.pointerMoved) playback.reach = { start: seconds, target, lastNearby: seconds };
+    return;
+  }
+  if (nearby) {
+    reach.target = vs(reach.target, target, 1 - Math.exp(-dt / .054));
+    reach.lastNearby = seconds;
+  }
+  const t = seconds - reach.start;
+  reach.firstTouch ||= nearby && t >= firstPawContact && t <= .75;
+  reach.secondTouch ||= nearby && t >= secondPawContact && t <= stepAfterPaws;
+  if (nearby && reach.firstTouch && reach.secondTouch && t >= stepAfterPaws) {
+    reach.returnAt = seconds;
+  } else if (seconds - reach.lastNearby > .15 || t >= 2.03) {
+    reach.cancelAt = seconds;
+  }
+}
+
+function peekAt({ kind, duration }, t, remaining) {
+  const ear = kind === "ear" ? remaining * beat(t, 0, .31, duration - .32, duration) : 0;
+  const eyes = kind === "eyes" ? remaining * beat(t, 0, .44, duration - .43, duration) : 0;
+  const tail = kind === "tail" ? remaining * beat(t, 0, .34, duration - .32, duration) : 0;
+  const twitch = beat(t, .31, .43, .49, .64);
+  return {
+    active: ear > 0 || eyes > 0 || tail > 0, tail, eyes,
+    bodyInset: 138 - 52 * eyes,
+    inset: 76 - 35 * ear - 103 * eyes,
+    height: 181 + 22 * ear - 17 * eyes,
+    roll: .58 * ear + (.19 + .045 * Math.sin(t * 2.5)) * eyes,
+    yaw: .09 * ear + .12 * eyes,
+    pitch: .06 * ear - .045 * eyes,
+    blink: eyes * beat(t, 1.32, 1.39, 1.42, 1.53),
+    flick: (ear * 8 + eyes * 4) * twitch,
+  };
+}
+
+const peekingTailPoints = [[70, 303], [50, 309], [28, 309], [11, 291], [-2, 260], [-31, 253], [-48, 264]];
+function paintPeekingCat(ctx, coat, edge, outward, { seconds, scout: gesture, reach, lookTarget, returnSeconds }) {
+  const t = reach ? (reach.cancelAt ?? seconds) - reach.start : 0;
+  const remaining = reach?.cancelAt == null ? 1 : 1 - range(seconds, reach.cancelAt, reach.cancelAt + peekPullBackTime);
+  const waiting = seconds - gesture.start;
+  const scout = peekAt(gesture, waiting, remaining);
+  if (!reach && !scout.active) return;
+
+  // Both swipes grow from the same shoulder. The second paw lowers into the first step.
+  const attention = remaining * range(t, 0, .24);
+  const stepTime = returnSeconds ?? 0;
+  const turn = range(stepTime, .04, .46);
+  const walkInset = 54;
+  const distance = (walkInset - outward * (catX - edge)) * range(stepTime, 0, 1.06);
+  const x = edge + outward * (M(scout.bodyInset, walkInset, attention) - distance);
+  const lookDown = beat(stepTime, .60, .83, .96, peekSeatTime);
+  const stand = M(.94, 1, turn) * (1 - range(stepTime, .51, peekSeatTime));
+  const heading = M(.76, 1, turn) * (1 - range(stepTime, .54, 1.08));
+  const stride = range(distance, 0, 27) * (1 - range(stepTime, .68, 1.07));
+  const recoil = beat(t, .64, .82, .89, 1.10) * attention;
+  const spring = beat(t, .99, 1.16, 1.26, 1.50) * attention;
+  const pose = {
+    x, y: floor, direction: -outward, opacity: 1, stand, heading, stride,
+    look: .48 * heading, pitch: -.034 * heading + .12 * lookDown,
+    step: distance * Math.PI * 2 / 128,
+    crouch: M(.19 + .25 * attention + .25 * recoil + .28 * spring, 0, turn) + .22 * lookDown,
+    tension: 0, lean: 2.6, settlingAtKeys: true,
+  };
+  const first = beat(t, .09, firstPawContact, .61, .92);
+  const second = beat(t, 1.04, secondPawContact, 1.70, 2.05);
+  const paw = remaining * (first + second);
+  const lift = 16 * beat(t, 1.07, 1.22, 1.33, secondPawContact);
+  const tail = scout.tail * (1 - attention);
+  const headInset = M(scout.inset, -13 + 7 * recoil - 5 * second, attention);
+  const headHeight = M(scout.height, 174 + 7 * spring + 4 * recoil, attention);
+  const gazeX = lookTarget ? Math.tanh(((edge - lookTarget.x) * outward + headInset) / 110) : .4;
+  const gazeY = lookTarget ? Math.tanh((lookTarget.y - headHeight - 16) / 105) : 0;
+  const focus = Math.max(scout.eyes, attention);
+  paintWalkingRig(ctx, coat, seconds, pose, distance, {
+    headYaw: M(scout.yaw + (.19 + .12 * attention) * gazeX * focus, pose.look, turn),
+    headPitch: M(scout.pitch + (.16 + .11 * attention) * gazeY * focus, pose.pitch, turn),
+    gaze: {
+      x: M(M(2, 9 * gazeX, focus), 4 * heading, turn),
+      y: M(M(1, 7 * gazeY, focus), 3 * lookDown - heading, turn),
+    },
+    closed: scout.blink * (1 - attention) + attention * beat(t, .76, .83, .86, .95)
+      + beat(stepTime, .90, .96, .99, 1.11),
+    breath: 0,
+    earRight: M(scout.flick, 6 * beat(t, .02, .14, .20, .34) + 4 * spring, attention),
+  }, {
+    head: {
+      x: (edge + outward * headInset - x) * -outward,
+      y: headHeight - floor,
+      roll: M(scout.roll, .16 + .14 * recoil - .08 * second, attention),
+      turn,
+    },
+    tail: tail ? peekingTailPoints.map(([px, py], index) => {
+      const u = index / 6;
+      return [edge + outward * (px + (1 - tail) * 76) - x, py - floor + 20 * u ** 1.5 * Math.sin(waiting * 9 - u * 2)];
+    }) : null,
+    tailMotion: stand,
+    reach: paw ? { amount: paw, target: { x: (reach.target.x - x) * -outward, y: reach.target.y - floor - lift } } : null,
+    edgeMotion: true,
+  });
+}
+
+function paintEdgeMotion(ctx, coat, settings, playback, currentPose, time) {
+  const { seconds, edge, live, returnSeconds } = playback;
+  const outward = edge.side === "right" ? 1 : -1;
+  const x = edgeModelX(edge, settings.scale);
+  ctx.save();
+  ctx.beginPath();
+  if (edge.side === "right") ctx.rect(x - 2000, -1000, 2000, 2400);
+  else ctx.rect(x, -1000, 2000, 2400);
+  ctx.clip();
+
+  const desk = { ...wt, mouse: live.mouse };
+  const releasing = seconds < peekLeaveTime;
+  if (releasing || returnSeconds >= peekSeatTime) {
+    const seated = releasing
+      ? blendSeatedPose(live, desk, range(seconds, 0, peekLeaveTime))
+      : blendSeatedPose(desk, currentPose, range(returnSeconds, peekSeatTime, peekReturnTime));
+    drawGroundShadow(ctx, 229, floor, 75, 6, .23);
+    drawDeskShadows(ctx, seated);
+    drawSeatedScene(ctx, seated, coat, seated, settings, time);
+  } else {
+    if (seconds < peekWalkTime) {
+      const route = motionRoute(settings, edge, edge.side);
+      paintWalk(ctx, coat, seconds, peekLeaveTime, peekWalkTime, route, .32);
+    } else {
+      paintPeekingCat(ctx, coat, x, outward, playback);
+    }
+    deskProps(ctx, desk, settings, time);
+  }
+  ctx.restore();
+}
+
+function paintPresence(ctx, coat, settings, playback, currentPose, time) {
+  const { motion, edge, seconds, live } = playback;
+  if (motion === "arrival") arrival(ctx, coat, seconds, motionRoute(settings, edge, "left"));
+  else if (motion === "peek" && edge) paintEdgeMotion(ctx, coat, settings, playback, currentPose, time);
+  else farewell(ctx, coat, seconds, motionRoute(settings, edge, edge?.side ?? "right"), live);
+}
+
 function paletteFromProfile(cat){
   return {
     fur:cat.fur||"#19171b",
@@ -1575,6 +2117,10 @@ export function drawDesktopIcon(canvas, coat=Dt.black){
   context.lineJoin=context.lineCap="round";
   nn(context,wt,coat);
   context.restore();
+}
+
+export function defaultMenuCat() {
+  return { coat: Dt.black, label: Dn.black, custom: false };
 }
 
 function desktopIconPixels(coat){
@@ -1677,17 +2223,25 @@ class Ts{
     const e=Math.min(window.devicePixelRatio||1, 2.5);
     this.canvas.width=Math.round(C.width*e), this.canvas.height=Math.round(C.height*e), this.canvas.style.width="100%", this.canvas.style.height="100%"
   }
-  draw(e, n, s, o=null){
+  clear(){
+    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+  }
+  draw(e, n, s, o=null, playback=null){
     const i=this.ctx, r=this.canvas.width/C.width;
     i.setTransform(r, 0, 0, r, 0, 0), i.clearRect(0, 0, C.width, C.height), i.save(), i.translate(C.anchorX, C.anchorY), i.scale(n.scale*ut, n.scale*ut), i.translate(-230, -405), i.lineJoin="round", i.lineCap="round";
+    if(playback){
+      paintPresence(i, Dt[n.breed], n, playback, e, s);
+      i.restore();
+      return;
+    }
     const a=o?new Path2D:null;
     if(o&&a){
       a.rect(o.leftEdge, -480, o.rightEdge-o.leftEdge, 3*C.height), i.save(), i.clip(a);
       for(const u of[o.resident, o.visitor])u&&drawGroundShadow(i, u.x, u.y, 75, 6, .23);
       i.restore()
     }else drawGroundShadow(i, 229, 330, 75, 6, .23);
-    drawGroundShadow(i, 257, 382, 140, 7, .1);
-    drawGroundShadow(i, e.mouse.x-4, e.mouse.y+20, 19, 4.3, .2);
+    drawDeskShadows(i, e);
     let l=o?null:e, h=Dt[n.breed];
     if(o&&a){
       const{
@@ -1767,6 +2321,7 @@ export function mountDesktopPet(fn){
     <section class="pet-stage" aria-label="${vt} desktop companion">
       <canvas id="pet" role="img" aria-label="Desktop cat"></canvas>
       <div class="notification-stack" id="pet-notifications" aria-live="polite"></div>
+      <div class="cat-speech-layer" id="pet-speech" aria-live="polite"></div>
       <div class="preview-tag"><span></span>Browser preview · This page only</div>
       <div class="pet-controls">
         <span class="status-pill" id="status" hidden><span class="status-dot"></span><span id="status-text"></span></span>
@@ -1777,7 +2332,9 @@ export function mountDesktopPet(fn){
   </div>
   <section class="preview-footer" aria-label="Preview controls"><div class="demo-buttons"><button data-demo="typing">Try typing</button><button data-demo="hold">Hold keys</button><button data-demo="mouse">Move mouse</button><button data-demo="petting">Pet the cat</button><button id="preview-prefs">Settings</button></div><p>This is an appearance and interaction preview. Global input sync, transparent overlay and passthrough need the desktop app.</p></section>
 `;
-  const X=t=>document.querySelector(t), Ct=X("#pet"), yn=new Ts(Ct);
+  const X=t=>document.querySelector(t), Ct=X("#pet"), yn=new Ts(Ct), stage=X(".pet-stage");
+  const systemReducedMotion=matchMedia("(prefers-reduced-motion: reduce)");
+  let presencePlayback=null, lastPresenceId=-1;
   let R={
     ...$e
   };
@@ -1802,7 +2359,6 @@ export function mountDesktopPet(fn){
     selectBreed:selectPluginBreed,
     getSettings:()=>R
   });
-  window.__catzPluginHost=pluginHost;
   const H=new Je(R), ft=new os, le=new An, pn=new Ss;
   let J=null, De=0, yt=null, rt, j, We, Ie="", Ht=performance.now(), St=Ht, Ye="", gn=[], Bt=null, Nt=!1, bn=[];
   const tt=t=>Math.round(t/3)*3;
@@ -1810,9 +2366,47 @@ export function mountDesktopPet(fn){
     const e=kt(t);
     return[Math.round(t.mouse.x), Math.round(t.mouse.y), tt(t.tail), tt(t.tailTip), tt(e.x), tt(e.y), tt(t.trunk.x), tt(t.trunk.y), Math.round(t.headYaw*16), Math.round(t.headPitch*20), Math.round(oe(t)*45), tt(t.earLeft), tt(t.earRight), Math.round(t.breath)]
   }
-  let mn=!1, vn=!1, ee="", pt=!0, qe=0;
+  let mn=!1, pt=!0, qe=0;
   let updateChecks;
+  const quietSpeech = () => R.reducedMotion || R.paused || systemReducedMotion.matches;
+  const catSpeech = createCatSpeech(X("#pet-speech"), {
+    stage, scene: C,
+    canSpeak: () => pt && !presencePlayback && !ft.playing && (F || !document.hidden),
+    head: (pose = H.pose) => speechHead(pose, R.scale),
+    quiet: quietSpeech,
+    onChange: Et,
+  });
+  const menuBreed = () => J?.resident?.breed ?? J?.visitor?.breed ?? R.breed;
+  function menuCat(breed){
+    return {
+      coat: Dt[breed] ?? Dt.black, label: Dn[breed] ?? Dn.black,
+      custom: !!R.customCats?.some((profile) => profile.id === breed),
+    };
+  }
+  const petMenu = F ? createPetMenu(stage, {
+    scene: C,
+    settings: () => R,
+    cat: () => menuCat(menuBreed()),
+    head: () => J ? null : speechHead(H.pose, R.scale),
+    portrait: drawDesktopIcon,
+    mix: _,
+    onAction: (action) => invoke("pet_menu_action", { action }),
+    onFocus: (open) => invoke("set_pet_menu_focus", { open }),
+    onChange: () => wn(),
+    onError: $t,
+  }) : null;
+  function setPetViewport(viewport){
+    catSpeech.setViewport(viewport);
+    petMenu?.setViewport(viewport);
+  }
   function showPetNotification(n){
+    if (typeof n?.source === "string" && n.source.toLowerCase() === "codex"
+        && (n.status ?? "done") === "done" && !n.updateVersion && !n.changedTool) {
+      catSpeech.enqueue(n);
+      const { sessionTitle, sessionId, viewport, ...notice } = n;
+      pluginHost.emit("notification", notice);
+      return;
+    }
     const stack=X("#pet-notifications");
     if(!stack)return;
     const card=document.createElement("article");
@@ -1843,7 +2437,7 @@ export function mountDesktopPet(fn){
       setLocalizedText(message, "{tool} changed", { tool:n.changedTool });
     }else{
       message.textContent=n?.message||"Task finished";
-      if(message.textContent!=="Task finished")message.translate=false;
+      if(message.textContent!=="Task finished"&&!(n?.source==="Codex"&&message.textContent==="Test notification"))message.translate=false;
     }
     card.append(head,message);
     if(updateVersion){
@@ -1877,16 +2471,22 @@ export function mountDesktopPet(fn){
     console.error(t), ks(typeof t=="string"?t:"That action did not complete. Try again from the menu bar.")
   }
   function he(t){
+    const previousBreed = menuBreed();
     J=ft.frame(t, R.scale), pn.sync(R.duelVoice?ft.duelStart:null, t), pluginHost.emit("pet:frame", {
       input:t, settings:R
-    })
+    });
+    if (previousBreed !== menuBreed()) petMenu?.sync();
   }
   function It(t){
     zc(t), setLanguage(t.language||"en"), le.configure(R, t), R={
       ...t
     }, H.configure(R);
     const e=performance.now();
-    ft.select(R.breed, e, R.handoverAnimation&&pt&&(F||!document.hidden)&&!R.reducedMotion&&!R.paused), he(e), de(), rt?.setSettings(t), document.body.classList.toggle("is-private", R.privacyMode), document.body.classList.toggle("is-paused", R.paused), X("#recover-interaction").hidden=!R.clickThrough, Tn(), Et(), pluginHost.sync(R)
+    ft.select(R.breed, e, R.handoverAnimation&&pt&&!presencePlayback&&(F||!document.hidden)&&!R.reducedMotion&&!R.paused), he(e), de(), rt?.setSettings(t), document.body.classList.toggle("is-private", R.privacyMode), document.body.classList.toggle("is-paused", R.paused), X("#recover-interaction").hidden=!R.clickThrough;
+    if (ft.playing) catSpeech.suspend();
+    else catSpeech.layout();
+    petMenu?.sync();
+    Tn(), Et(), pluginHost.sync(R)
   }
   function zc(settings){
     for(const cat of settings.customCats||[]){
@@ -1899,15 +2499,16 @@ export function mountDesktopPet(fn){
     if(!F)return;
     const coat=Dt[R.breed];
     if(!coat)return;
+    const appearance = menuCat(R.breed);
     const fingerprint=JSON.stringify([
-      R.breed,coat.fur,coat.edge,coat.iris,coat.whisker,coat.ears,coat.faceMask,
+      R.breed,appearance.label,appearance.custom,coat.fur,coat.edge,coat.iris,coat.whisker,coat.ears,coat.faceMask,
       coat.muzzle,coat.blaze,coat.tabby,coat.custom,coat.chest,coat.point,coat.faceMarkings,
     ]);
     if(fingerprint===requestedDesktopIcon)return;
     requestedDesktopIcon=fingerprint;
     iconUpdate=iconUpdate.then(()=>{
       if(requestedDesktopIcon===fingerprint){
-        return invoke("update_desktop_icon",{rgba:desktopIconPixels(coat)});
+        return invoke("update_desktop_icon",{rgba:desktopIconPixels(coat), appearance});
       }
     }).catch((error)=>{
       if(requestedDesktopIcon===fingerprint)requestedDesktopIcon=undefined;
@@ -1966,7 +2567,7 @@ export function mountDesktopPet(fn){
     status.classList.toggle("private-status", !F && R.privacyMode);
   }
   async function Et(){
-    const t=[], e=X(".pet-stage").getBoundingClientRect();
+    const t=[], e=stage.getBoundingClientRect();
     if(R.clickThrough){
       const n=X("#recover-interaction").getBoundingClientRect();
       e.width>0&&e.height>0&&n.width>0&&t.push({
@@ -1986,13 +2587,18 @@ export function mountDesktopPet(fn){
   async function wn(t=xn(H.pose)){
     bn=t;
     const[e, n, s, o, i, r, a, l]=t, h=Yt(H.pose), u=J?ms(J, H.pose):void 0;
-    if(Bt=[...On(R.scale, {
+    const close = R.clickThrough ? null : catSpeech.closeRegion();
+    const menuHit = R.clickThrough ? null : petMenu?.hitRegion();
+    Bt=[...On(R.scale, {
       x:e, y:n
     }, s, o, {
       x:i, y:r
     }, {
       x:a, y:l
-    }, h, u), ...gn], !Nt){
+    }, h, u), ...gn];
+    if (close) Bt.push(close);
+    if (menuHit) Bt.push(menuHit);
+    if(!Nt){
       Nt=!0;
       try{
         for(;
@@ -2020,7 +2626,11 @@ export function mountDesktopPet(fn){
     }), rt.setSettings(R), yt&&rt.setStatus(yt), j.querySelector("#close-settings")?.focus())
   }
   function He(t){
-    le.receive(t, R, pt&&(F||!document.hidden)), yt=t, H.receive(t), Tn(), rt?.setStatus(t);
+    const active=pt&&(!presencePlayback||presencePlayback.returningToDesk);
+    le.receive(t, R, active&&(F||!document.hidden)), yt=t;
+    if(active)H.receive(t);
+    else if(t.pulses.length)H.seenPulse=Math.max(H.seenPulse, t.pulses.at(-1).id);
+    Tn(), rt?.setStatus(t);
     const e=performance.now();
     F&&pt&&e-Ht>90&&Pn(e)
   }
@@ -2031,30 +2641,53 @@ export function mountDesktopPet(fn){
       for(let e=0;
       e<2&&!t();
       e++)try{
-        ee=await Z.resetWindowBounds(Math.round(C.width*devicePixelRatio), Math.round(C.height*devicePixelRatio)), await new Promise(n=>setTimeout(n, 300))
+        await Z.resetWindowBounds(Math.round(C.width*devicePixelRatio), Math.round(C.height*devicePixelRatio));
+        await new Promise(n=>setTimeout(n, 300))
       }
       catch(n){
         console.warn("Window size calibration failed", n)
       }
-      t()||(vn=!0, console.warn("Viewport and scene mismatch", window.innerWidth, window.innerHeight, window.devicePixelRatio))
+      if (!t()) console.warn("Viewport and scene mismatch", window.innerWidth, window.innerHeight, window.devicePixelRatio);
     }
 
   }
-  function Ps(){
-    const t=Ct.getContext("2d");
-    if(!t)return;
-    t.save(), t.setTransform(1, 0, 0, 1, 0, 0), t.fillStyle="#b3261e", t.font=`600 ${Math.round(13*devicePixelRatio)}px sans-serif`;
-    const e=`Viewport ${window.innerWidth}×${window.innerHeight} @${devicePixelRatio.toFixed(2)}x${ee?`·${
-      ee
-    }
-  `:""}`;
-    t.fillText(e, 8*devicePixelRatio, 18*devicePixelRatio), t.restore()
-  }
   function Pn(t){
-    const e=H.update(Math.min((t-St)/1e3, .06), Date.now()), n=J!==null;
-    he(t), (n||J)&&(e.bubbles.length=0), n&&!J&&de(), yn.draw(e, R, Date.now(), J), St=t, Ht=t, vn&&Ps();
+    if(presencePlayback){
+      const playback = presencePlayback;
+      const seconds = Math.max(0, (t - playback.start) / 1e3);
+      if (playback.motion === "peek") advancePeek(playback, yt?.cursor, R.scale, seconds);
+      const returnSeconds = playback.reach?.returnAt == null ? undefined : seconds - playback.reach.returnAt;
+      const returned = returnSeconds >= peekReturnTime;
+      const now = Date.now();
+      if (returnSeconds >= peekSeatTime - .13) {
+        if (!playback.returningToDesk) {
+          playback.returningToDesk = true;
+          H.resetInput();
+          H.lastAction = now;
+          if (yt) H.receive(yt, now);
+        }
+        H.update((t - St) / 1e3, now);
+      }
+      if(seconds < playback.duration && !returned && !R.reducedMotion && !R.paused && !systemReducedMotion.matches){
+        yn.draw(H.pose, R, now, null, { ...playback, seconds, returnSeconds });
+        St=t, Ht=t;
+        return;
+      }
+      finishPresence(presencePlayback);
+      if(!pt)return;
+      St=t;
+    }
+    const now=Date.now(), e=H.update(Math.min((t-St)/1e3, .06), now), n=J!==null;
+    he(t), (n||J)&&(e.bubbles.length=0), n&&!J&&de();
+    const meow = catSpeech.update(t);
+    const displayPose = meow > 0 ? {
+      ...e, meow, headLean: { ...e.headLean, y: e.headLean.y - 2.2 * meow },
+      earRight: e.earRight - 4 * meow, earLeft: e.earLeft + 2 * meow,
+    } : e;
+    yn.draw(displayPose, R, now, J), St=t, Ht=t;
+    const speechMoved = catSpeech.follow(displayPose);
     const s=xn(e);
-    (J?t-De>=33:n||s.some((o, i)=>o!==bn[i]))&&(De=t, wn(s))
+    (speechMoved || (J?t-De>=33:n||s.some((o, i)=>o!==bn[i])))&&(De=t, wn(s))
   }
   function ne(t){
     if(mn)return;
@@ -2062,7 +2695,12 @@ export function mountDesktopPet(fn){
       St=t, requestAnimationFrame(ne);
       return
     }
-    const n=(H.pose.active||ft.playing)&&!R.paused?1e3/60:1e3/24;
+    const scout = presencePlayback?.scout;
+    const elapsed = scout ? (t - presencePlayback.start) / 1000 : 0;
+    const waiting = scout && !presencePlayback.reach && elapsed >= peekWalkTime
+      && (elapsed < scout.start || elapsed >= scout.start + scout.duration);
+    const speaking = catSpeech.speaking();
+    const n = waiting ? 1e3/30 : presencePlayback || (H.pose.active || ft.playing || speaking) && !R.paused ? 1e3/60 : 1e3/24;
     t-Ht>=n-1&&Pn(t), requestAnimationFrame(ne)
   }
   X("#recover-interaction").addEventListener("click", ()=>{
@@ -2070,14 +2708,15 @@ export function mountDesktopPet(fn){
       clickThrough:!1
     })
   });
-  X(".pet-stage").addEventListener("contextmenu", t=>{
-    t.preventDefault(), F&&Z.openMenu?.({
-      x:t.clientX, y:t.clientY
-    }).catch($t)
+  stage.addEventListener("contextmenu", t=>{
+    t.preventDefault();
+    if (!petMenu || presencePlayback || !pt || petMenu.contains(t.target)) return;
+    const { clientX: x, clientY: y } = t;
+    if (R.clickThrough || !petMenu.open(x, y)) Z.openMenu({ x, y }).catch($t);
   });
   let st=null;
   Ct.addEventListener("pointerdown", t=>{
-    t.button===0&&!t.ctrlKey&&F&&(st={
+    t.button===0&&!t.ctrlKey&&F&&!presencePlayback&&(st={
       x:t.clientX, y:t.clientY
     })
   });
@@ -2095,11 +2734,58 @@ export function mountDesktopPet(fn){
     const t=performance.now();
     ft.select(R.breed, t, !1), he(t), de(), Et()
   }
+  function changePresence(action){
+    if(!action||!Number.isSafeInteger(action.id)||action.id<=lastPresenceId)return;
+    lastPresenceId=action.id;
+    const start=performance.now();
+    const duration=motionDuration(action);
+    if(action.motion || !action.visible) {
+      petMenu?.close();
+      catSpeech.suspend();
+    }
+    st=null;
+    Cn();
+    if(action.motion==="arrival"){
+      H.pose.mouse={...Qt};
+      H.resetInput();
+      H.lastAction=Date.now();
+    }
+    presencePlayback={...action, start, duration, live:blendSeatedPose(H.pose, wt, 0)};
+    if (action.motion === "peek") {
+      presencePlayback.pointerAtHide = yt?.cursor;
+      presencePlayback.scout = schedulePeek(peekWalkTime);
+    }
+    pt=true;
+    stage.classList.add("pet-in-motion");
+    Pn(start);
+  }
+  function finishPresence({ motion, id, visible }){
+    presencePlayback=null;
+    pt=visible;
+    stage.classList.toggle("pet-in-motion", !visible);
+    if(visible){
+      if(yt)H.receive(yt);
+      updateChecks?.showPending();
+      catSpeech.resume();
+      Et();
+    }else{
+      H.resetInput();
+      yn.clear();
+    }
+    if(motion&&F)invoke("finish_pet_motion", {id}).catch(console.warn);
+  }
   document.addEventListener("visibilitychange", ()=>{
-    H.resetInput(), St=performance.now(), !F&&document.hidden&&Cn()
+    H.resetInput(), St=performance.now();
+    if(!F&&document.hidden){
+      Cn();
+      catSpeech.suspend();
+    }else catSpeech.resume();
   });
   window.addEventListener("resize", ()=>{
-    yn.resize(), Et(), kn()
+    yn.resize(), catSpeech.layout(), petMenu?.sync(), Et(), kn()
+  });
+  systemReducedMotion.addEventListener("change", () => {
+    catSpeech.layout(), Et()
   });
   for(const t of document.querySelectorAll("[data-demo]"))t.addEventListener("click", ()=>{
     Z.demo(t.dataset.demo), t.classList.add("playing"), setTimeout(()=>t.classList.remove("playing"), 1400)
@@ -2110,37 +2796,17 @@ export function mountDesktopPet(fn){
       let t=!1;
       const e=await Z.start(He, s=>{
         t=!0, It(s)
-      }, s=>{
-        if(s==="hide"){
-          pt=false;
-          H.resetInput();
-          Cn();
-        }else if(s==="show"){
-          pt=true;
-          H.resetInput();
-          St=performance.now();
-          updateChecks?.showPending();
-        }
-      }, showPetNotification);
-      t||It(e.settings), He(e.input), pluginHost.emit("app:ready", R), observeTranslations(), applyTranslations(document), await Et(), kn();
+      }, changePresence, showPetNotification, setPetViewport);
+      if (e.petViewport) setPetViewport(e.petViewport);
+      t||It(e.settings), changePresence(e.petPresence), He(e.input), pluginHost.emit("app:ready", R), observeTranslations(), applyTranslations(document), await Et(), kn();
       if(F){
         updateChecks=watchForUpdates({
-          invoke, isVisible:()=>pt,
+          invoke, isVisible:()=>pt&&!presencePlayback,
           notify:({version})=>showPetNotification({source:"Catz", updateVersion:version}),
         });
       }
       const n=new URLSearchParams(location.search).get("demo");
-      !F&&n&&setTimeout(()=>Z.demo(n), 600), !F&&new URLSearchParams(location.search).has("settings")&&setTimeout(()=>Sn(), 700), Object.assign(window, {
-        __mosslingDebug:{
-          demo:s=>Z.demo(s), openSettings:Sn, setSettings:s=>Mn(s), snapshot:()=>({
-            settings:R, input:yt, pose:{
-              ...H.pose, pressed:[...H.pose.pressed], buttons:[...H.pose.buttons], flashes:[...H.pose.flashes]
-            }
-
-          })
-        }
-
-      })
+      !F&&n&&setTimeout(()=>Z.demo(n), 600), !F&&new URLSearchParams(location.search).has("settings")&&setTimeout(()=>Sn(), 700);
     }
     catch(t){
       $t(t);

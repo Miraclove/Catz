@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Core window and event access for the pet and settings windows.",
-  "windows": ["main", "settings"],
+  "description": "Core window and event access for the pet, settings, and tray menu windows.",
+  "windows": ["main", "settings", "tray-menu"],
   "permissions": ["core:default"]
 }

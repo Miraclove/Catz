@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const releaseVersion = "0.4.2";
+const releaseVersion = JSON.parse(await readFile(path.join(root, "package.json"), "utf8")).version;
 const SKIP = new Set(["node_modules", "target", ".git", "dist", ".toolchain", "artifacts", ".tmp"]);
 const TEXT_EXTENSIONS = new Set([".js", ".json", ".html", ".css", ".md", ".toml", ".yml", ".yaml", ".rs", ".ps1", ".mjs"]);
 const errors = [];
@@ -62,12 +62,12 @@ for (const [locale, values] of Object.entries(TRANSLATIONS)) {
 const read = (file) => readFile(path.join(root, file), "utf8");
 const lockfile = JSON.parse(await read("package-lock.json"));
 const versions = {
-  "package.json": JSON.parse(await read("package.json")).version,
   "package-lock.json": lockfile.version,
   "package-lock.json root": lockfile.packages[""].version,
   "tauri.conf.json": JSON.parse(await read("src-tauri/tauri.conf.json")).version,
   "Cargo.toml": (await read("src-tauri/Cargo.toml")).match(/^version = "([^"]+)"/m)?.[1],
   "Cargo.lock": (await read("src-tauri/Cargo.lock")).match(/\[\[package\]\]\r?\nname = "catz"\r?\nversion = "([^"]+)"/)?.[1],
+  "browser settings": (await read("src/settings-panel.js")).match(/\bJ="([^"]+)", U="catz\.preview\.breed"/)?.[1],
 };
 for (const [file, version] of Object.entries(versions)) {
   if (version !== releaseVersion) errors.push(`${file} is not at version ${releaseVersion}`);

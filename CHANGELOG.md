@@ -2,6 +2,24 @@
 
 All notable changes to Catz. The release page uses the matching file under `docs/releases/`.
 
+## 0.5.0 — 2026-11-29
+
+### Added
+
+- **Connect** sets up Codex, Claude Desktop and Claude Code, with copyable setup prompts and a custom connection.
+- Launch at sign-in and a built-in Ragdoll.
+- Cat-themed menus on the pet and in the Windows system tray, with the active cat's portrait and colors.
+- A walk-on entrance, a tail-flick farewell, and screen-edge play with repeated paw reaches.
+
+### Changed
+
+- Codex completion bubbles use the chat title when it is available locally and follow the cat's head as it moves.
+
+### Fixed
+
+- Settings can sit behind other windows while the pet stays on top.
+- Windows restores the system tray icon when its registration goes stale.
+
 ## 0.4.2 — 2026-11-29
 
 ### Added

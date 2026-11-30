@@ -17,6 +17,7 @@ Do not bump the version for every commit, documentation change or CI change. A v
 - `0.4.0` — GitHub updates, named vision providers and a three-view editor for custom cats.
 - `0.4.1` — Add Your Cat naming across settings, the website and the setup guide.
 - `0.4.2` — In-place Windows updates and automatic restart, including upgrades from earlier builds.
+- `0.5.0` — Connect, launch at sign-in, interactive screen-edge cats and menus themed to the active cat.
 
 ## Release checklist
 

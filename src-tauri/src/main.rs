@@ -1,7 +1,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod agent_links;
+mod codex_session;
 mod ai;
 mod ai_providers;
+mod autostart;
 mod commands;
 mod desktop;
 mod input;
@@ -10,8 +13,10 @@ mod mcp;
 mod notify;
 mod platform;
 mod plugins;
+mod presence;
 mod runtime;
 mod settings;
+mod tray_popup;
 mod updates;
 
 use std::error::Error;
@@ -55,9 +60,12 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             commands::get_state,
             commands::get_settings_state,
+            autostart::get_autostart,
+            autostart::set_autostart,
             commands::update_settings,
             commands::update_desktop_icon,
             commands::set_hit_regions,
+            commands::finish_pet_motion,
             commands::request_permission,
             commands::open_privacy_settings,
             commands::begin_drag,
@@ -70,7 +78,13 @@ fn main() {
             updates::download_update,
             updates::open_update_release,
             commands::open_pet_menu,
+            commands::set_pet_menu_focus,
+            commands::pet_menu_action,
+            commands::tray_menu_ready,
+            commands::close_tray_menu,
             commands::get_mcp_config,
+            agent_links::connect_agent,
+            agent_links::test_codex_notification,
             commands::ai_providers,
             commands::save_ai_key,
             commands::clear_ai_key,
@@ -90,12 +104,17 @@ fn main() {
             desktop::handle_window_event(window, event);
         })
         .setup(|app| {
-            let runtime = Runtime::new(app.handle().clone()).map_err(|error| {
-                Box::new(io::Error::new(io::ErrorKind::Other, error)) as Box<dyn Error>
-            })?;
-            ai::migrate_legacy_openai_key(&runtime.settings());
-            desktop::setup(app, runtime)?;
-            if let Err(error) = notify::start(app.handle().clone()) {
+            let startup: Result<(), Box<dyn Error>> = (|| {
+                let runtime = Runtime::new(app.handle().clone()).map_err(io::Error::other)?;
+                ai::migrate_legacy_openai_key(&runtime.settings());
+                desktop::setup(app, runtime)
+            })();
+            if let Err(error) = startup {
+                let message = format!("Could not start Catz: {error}");
+                eprintln!("{message}");
+                let _ = std::fs::write(std::env::temp_dir().join("catz-startup-error.log"), message);
+                app.handle().exit(1);
+            } else if let Err(error) = notify::start(app.handle().clone()) {
                 eprintln!("failed to start local notification API: {error}");
             }
             Ok(())

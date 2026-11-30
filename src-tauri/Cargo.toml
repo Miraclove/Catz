@@ -1,6 +1,6 @@
 [package]
 name = "catz"
-version = "0.4.2"
+version = "0.5.0"
 license = "MIT"
 description = "A small cat that keeps you company while you type."
 authors = ["Miraclove"]
@@ -31,6 +31,12 @@ semver = "1"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56"
+
+[dev-dependencies]
+tempfile = "3"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+plist = "1"
 
 [patch.crates-io]
 embed-resource = { path = "vendor/embed-resource" }

@@ -16,6 +16,9 @@ mod imp {
     #[link(name = "user32")]
     extern "system" {
         fn GetCursorPos(point: *mut Point) -> i32;
+        fn GetForegroundWindow() -> isize;
+        fn SetForegroundWindow(hwnd: isize) -> i32;
+        fn IsWindow(hwnd: isize) -> i32;
         fn SetWindowDisplayAffinity(hwnd: isize, affinity: u32) -> i32;
         fn CreateIcon(
             instance: isize,
@@ -154,6 +157,20 @@ mod imp {
         let mut point = Point { x: 0, y: 0 };
         let ok = unsafe { GetCursorPos(&mut point) };
         (ok != 0).then_some((point.x as f64, point.y as f64))
+    }
+
+    pub fn foreground_window() -> isize {
+        unsafe { GetForegroundWindow() }
+    }
+
+    pub fn restore_foreground(owner: isize, previous: isize) {
+        if previous != 0 && previous != owner && foreground_window() == owner {
+            unsafe {
+                if IsWindow(previous) != 0 {
+                    SetForegroundWindow(previous);
+                }
+            }
+        }
     }
 
     pub fn input_monitoring_granted() -> bool {
