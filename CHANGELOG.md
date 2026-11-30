@@ -2,6 +2,12 @@
 
 All notable changes to Catz. The release page uses the matching file under `docs/releases/`.
 
+## 0.5.1 — 2026-11-29
+
+### Fixed
+
+- macOS input monitoring uses physical key codes and skips keyboard-layout lookups that could cause intermittent crashes with Chinese input methods.
+
 ## 0.5.0 — 2026-11-29
 
 ### Added

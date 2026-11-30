@@ -73,6 +73,7 @@ features = [
 ]
 
 [features]
+macos-keycodes-only = []
 serialize = ["serde"]
 unstable_grab = [
     "evdev-rs",

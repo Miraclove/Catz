@@ -133,8 +133,9 @@ pub unsafe fn convert(
         _ => None,
     };
     if let Some(event_type) = option_type {
+        // Physical-key listeners can avoid querying the input method on the event tap thread.
         let name = match event_type {
-            EventType::KeyPress(_) => {
+            EventType::KeyPress(_) if !cfg!(feature = "macos-keycodes-only") => {
                 let code =
                     cg_event.get_integer_value_field(EventField::KEYBOARD_EVENT_KEYCODE) as u32;
                 let flags = cg_event.get_flags();
@@ -149,4 +150,28 @@ pub unsafe fn convert(
         });
     }
     None
+}
+
+#[cfg(all(test, feature = "macos-keycodes-only"))]
+mod tests {
+    use super::*;
+    use crate::rdev::Key;
+    use core_graphics::event_source::{CGEventSource, CGEventSourceStateID};
+
+    #[test]
+    fn converts_key_press_and_release_without_translating_text() {
+        let mut keyboard = Keyboard::new().unwrap();
+        let ansi_a = 0;
+        for (is_down, event_type, expected) in [
+            (true, CGEventType::KeyDown, EventType::KeyPress(Key::KeyA)),
+            (false, CGEventType::KeyUp, EventType::KeyRelease(Key::KeyA)),
+        ] {
+            let source = CGEventSource::new(CGEventSourceStateID::HIDSystemState).unwrap();
+            let native_event = CGEvent::new_keyboard_event(source, ansi_a, is_down).unwrap();
+            let event = unsafe { convert(event_type, &native_event, &mut keyboard) }.unwrap();
+
+            assert_eq!(event.event_type, expected);
+            assert_eq!(event.name, None);
+        }
+    }
 }

@@ -1,6 +1,6 @@
 [package]
 name = "catz"
-version = "0.5.0"
+version = "0.5.1"
 license = "MIT"
 description = "A small cat that keeps you company while you type."
 authors = ["Miraclove"]
@@ -37,6 +37,7 @@ tempfile = "3"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 plist = "1"
+rdev = { version = "0.5", features = ["macos-keycodes-only"] }
 
 [patch.crates-io]
 embed-resource = { path = "vendor/embed-resource" }
