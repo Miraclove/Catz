@@ -54,7 +54,7 @@ const downloadErrors = {
 
 const restartingMessage = "Installing update… Catz will restart.";
 
-export function installUpdateSettings({ root, invoke, version, initialOffer }) {
+export function installUpdateSettings({ root, invoke, version, initialOffer, storeUpdates }) {
   const section = document.createElement("section");
   section.innerHTML = `
     <h3>Software Update</h3>
@@ -82,6 +82,25 @@ export function installUpdateSettings({ root, invoke, version, initialOffer }) {
   let offer = initialOffer;
   let phase = "idle";
   let checked = Boolean(offer);
+
+  function show() {
+    root.querySelector('[data-page="general"]').click();
+    section.scrollIntoView({ block: "nearest" });
+    if (storeUpdates) {
+      status.focus({ preventScroll: true });
+      return;
+    }
+    action.focus({ preventScroll: true });
+    if (!offer && phase === "idle") check();
+  }
+
+  if (storeUpdates) {
+    status.tabIndex = -1;
+    setLocalizedText(status, "Microsoft Store manages updates.");
+    action.hidden = true;
+    return { show };
+  }
+
   function updateButtons() {
     const canInstall = offer?.installerAvailable;
     const installAction = offer?.restartAfterInstall ? "Update and restart" : "Download and open installer";
@@ -165,11 +184,6 @@ export function installUpdateSettings({ root, invoke, version, initialOffer }) {
       progress.value = percent;
       if (percent === 100) setLocalizedText(status, phase === "updating" ? restartingMessage : "Opening installer…");
     },
-    show() {
-      root.querySelector('[data-page="general"]').click();
-      section.scrollIntoView({ block: "nearest" });
-      action.focus({ preventScroll: true });
-      if (!offer && phase === "idle") check();
-    },
+    show,
   };
 }

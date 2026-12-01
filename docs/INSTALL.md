@@ -20,6 +20,14 @@ The installer places `Catz.exe`, `WebView2Loader.dll`, the uninstaller and the r
 
 Uninstall through **Settings → Apps → Catz** or the uninstaller in the install directory.
 
+### Microsoft Store build
+
+Reserve the app name in Partner Center and open **Product management → Product identity**. Run **Build Microsoft Store MSIX** in GitHub Actions with the reserved display name and the three manifest values `Name`, `Publisher` and `PublisherDisplayName`. Download the `catz-store-msix` artifact and upload its `.msix` to the app’s submission. Microsoft Store signs the package after certification. Add the [privacy policy](PRIVACY.md) as the submission’s privacy policy URL.
+
+The Store package targets x64 Windows 10 version 2004 and later. Microsoft Store handles updates, and the launch-at-sign-in switch uses the Windows startup task. The package version uses `(Catz major + 1).minor.patch.0` for Store versioning.
+
+For certification, describe the full-trust desktop behavior. Catz draws a desktop overlay and listens to keyboard and mouse activity on the device to animate the cat. Test by starting Catz, moving the pointer, typing in another app and opening Catz Settings from the tray. No account is needed to test the desktop pet.
+
 ## macOS
 
 Tauri macOS bundles must be produced on macOS. The included GitHub Actions workflow builds an unsigned Universal `.dmg` and a zipped `.app`:

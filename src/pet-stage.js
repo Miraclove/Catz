@@ -2799,7 +2799,7 @@ export function mountDesktopPet(fn){
       }, changePresence, showPetNotification, setPetViewport);
       if (e.petViewport) setPetViewport(e.petViewport);
       t||It(e.settings), changePresence(e.petPresence), He(e.input), pluginHost.emit("app:ready", R), observeTranslations(), applyTranslations(document), await Et(), kn();
-      if(F){
+      if(F && !e.storeUpdates){
         updateChecks=watchForUpdates({
           invoke, isVisible:()=>pt&&!presencePlayback,
           notify:({version})=>showPetNotification({source:"Catz", updateVersion:version}),

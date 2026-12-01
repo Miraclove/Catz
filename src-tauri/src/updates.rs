@@ -326,6 +326,9 @@ fn download(
 
 #[tauri::command]
 pub async fn check_for_updates(app: AppHandle) -> Result<Option<UpdateOffer>, UpdateError> {
+    if platform::has_package_identity() {
+        return Ok(None);
+    }
     let updater = app.clone();
     let offer = tauri::async_runtime::spawn_blocking(move || {
         updater
@@ -341,7 +344,7 @@ pub async fn check_for_updates(app: AppHandle) -> Result<Option<UpdateOffer>, Up
 
 #[tauri::command]
 pub async fn download_update(window: WebviewWindow, version: String) -> Result<bool, UpdateError> {
-    if window.label() != "settings" {
+    if window.label() != "settings" || platform::has_package_identity() {
         return Err(UpdateError::Unavailable);
     }
     let app = window.app_handle().clone();
@@ -381,6 +384,9 @@ pub async fn download_update(window: WebviewWindow, version: String) -> Result<b
 
 #[tauri::command]
 pub fn open_update_release(app: AppHandle) -> Result<(), UpdateError> {
+    if platform::has_package_identity() {
+        return Err(UpdateError::Unavailable);
+    }
     let offer = app.state::<Updates>().offer();
     let url = offer.map_or_else(
         || format!("{RELEASE_PAGE}/latest"),

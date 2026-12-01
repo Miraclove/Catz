@@ -348,6 +348,8 @@ export const SOURCE = [
   "Resume input sync",
   "Hide cat",
   "Show cat",
+  "Microsoft Store manages updates.",
+  "Manage Catz in Windows Startup apps.",
 ];
 
 export const TRANSLATIONS = {
@@ -701,6 +703,8 @@ export const TRANSLATIONS = {
     "继续输入同步",
     "隐藏猫咪",
     "显示猫咪",
+    "Microsoft Store 负责更新。",
+    "在 Windows 的「启动应用」中管理 Catz。",
   ],
   "ja": [
     "Codex のタスク",
@@ -1052,6 +1056,8 @@ export const TRANSLATIONS = {
     "入力同期を再開",
     "猫を隠す",
     "猫を表示",
+    "更新は Microsoft Store が管理します。",
+    "Windows の「スタートアップ アプリ」で Catz を管理してください。",
   ],
   "ko": [
     "Codex 작업",
@@ -1403,6 +1409,8 @@ export const TRANSLATIONS = {
     "입력 동기화 재개",
     "고양이 숨기기",
     "고양이 표시",
+    "Microsoft Store에서 업데이트를 관리합니다.",
+    "Windows의 시작 앱 설정에서 Catz를 관리하세요.",
   ],
   "es": [
     "Tarea de Codex",
@@ -1754,6 +1762,8 @@ export const TRANSLATIONS = {
     "Reanudar la sincronización",
     "Ocultar el gato",
     "Mostrar el gato",
+    "Microsoft Store gestiona las actualizaciones.",
+    "Gestiona Catz en Aplicaciones de inicio de Windows.",
   ],
   "fr": [
     "Tâche Codex",
@@ -2105,6 +2115,8 @@ export const TRANSLATIONS = {
     "Reprendre la synchronisation",
     "Masquer le chat",
     "Afficher le chat",
+    "Microsoft Store gère les mises à jour.",
+    "Gérez Catz dans les applications de démarrage de Windows.",
   ],
   "de": [
     "Codex-Aufgabe",
@@ -2456,6 +2468,8 @@ export const TRANSLATIONS = {
     "Eingabesynchronisierung fortsetzen",
     "Katze ausblenden",
     "Katze anzeigen",
+    "Der Microsoft Store verwaltet Updates.",
+    "Verwalte Catz in den Autostart-Apps von Windows.",
   ],
   "pt-BR": [
     "Tarefa do Codex",
@@ -2807,5 +2821,7 @@ export const TRANSLATIONS = {
     "Retomar a sincronização",
     "Ocultar o gato",
     "Mostrar o gato",
+    "A Microsoft Store gerencia as atualizações.",
+    "Gerencie o Catz nos aplicativos de inicialização do Windows.",
   ]
 };

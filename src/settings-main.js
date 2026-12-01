@@ -32,7 +32,9 @@ try {
   panel.setStatus(state.status);
   const syncStudioLanguage = installStudio({ root: app, invoke, settings: state.settings });
   installAutostartSettings({ root: app, invoke });
-  const updates = installUpdateSettings({ root: app, invoke, version: state.version, initialOffer: state.update });
+  const updates = installUpdateSettings({
+    root: app, invoke, version: state.version, initialOffer: state.update, storeUpdates: state.storeUpdates,
+  });
 
   await listen("pet-settings", (event) => {
     setLanguage(event.payload.language || "en");
@@ -40,8 +42,8 @@ try {
     panel.setSettings(event.payload);
   });
   await listen("panel-status", (event) => panel.setStatus(event.payload));
-  await listen("software-update", (event) => updates.setOffer(event.payload));
-  await listen("update-progress", (event) => updates.setProgress(event.payload));
+  await listen("software-update", (event) => updates.setOffer?.(event.payload));
+  await listen("update-progress", (event) => updates.setProgress?.(event.payload));
   await listen("show-software-update", () => updates.show());
   observeTranslations();
   applyTranslations(app);
