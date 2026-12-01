@@ -2,6 +2,17 @@
 
 All notable changes to Catz. The release page uses the matching file under `docs/releases/`.
 
+## 0.5.2 — 2026-12-01
+
+### Fixed
+
+- On macOS, switching between Chinese and English with Caps Lock no longer leaves the cat holding a key.
+- Modifier keys release independently, and Catz recovers when macOS misses a key release.
+
+### Changed
+
+- macOS Settings guides you through Input Monitoring, refreshes permission status when you return, and shows when Catz needs to be reopened.
+
 ## 0.5.1 — 2026-11-29
 
 ### Fixed
