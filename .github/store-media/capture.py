@@ -69,7 +69,7 @@ def prepare_desktop(width, height, path):
     win32gui.EnumWindows(hide_icon_view, None)
 
 
-def wait_for_window(process, is_settings):
+def wait_for_window(process, title):
     for _ in range(50):
         windows = []
 
@@ -78,8 +78,7 @@ def wait_for_window(process, is_settings):
                 return
             if not win32gui.IsWindowVisible(handle):
                 return
-            title = win32gui.GetWindowText(handle)
-            if title and ((title != "Catz") == is_settings):
+            if win32gui.GetWindowText(handle) == title:
                 windows.append(handle)
 
         win32gui.EnumWindows(collect, None)
@@ -92,7 +91,7 @@ def wait_for_window(process, is_settings):
         error_log = Path(os.environ["TEMP"]) / filename
         if error_log.exists():
             print(error_log.read_text(encoding="utf-8", errors="replace")[:2000])
-    raise RuntimeError(f"Couldn't find Catz {'Settings' if is_settings else 'desktop'} window")
+    raise RuntimeError(f"Couldn't find the {title} window")
 
 
 def move_window(handle, left, top):
@@ -163,7 +162,7 @@ def main(package, output):
     settings_path.write_text(json.dumps(settings), encoding="utf-8")
     process = subprocess.Popen([str(binary)])
     try:
-        pet = wait_for_window(process, is_settings=False)
+        pet = wait_for_window(process, "Catz")
         win32api.SetCursorPos((width // 2 + 50, height // 2))
         time.sleep(2)
         grab(box).save(output / "01-desktop.png")
@@ -175,11 +174,10 @@ def main(package, output):
 
         scenes = {"pointer": record(output / "pointer", 5, move_pointer, box)}
         subprocess.Popen([str(binary)])
-        panel = wait_for_window(process, is_settings=True)
+        panel = wait_for_window(process, "Catz Settings")
         time.sleep(0.5)
         move_window(pet, max(0, width // 4 - 240), height // 2 - 215)
-        left, top, right, bottom = win32gui.GetWindowRect(panel)
-        panel_width = right - left
+        _, top, _, bottom = win32gui.GetWindowRect(panel)
         panel_height = bottom - top
         move_window(panel, int(width * 0.46), (height - panel_height) // 2)
         time.sleep(1.2)
