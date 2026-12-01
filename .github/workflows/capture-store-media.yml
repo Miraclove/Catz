@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/capture-store-media.yml
       - .github/store-media/capture.py
+      - .github/store-media/capture_typing.py
 
 permissions:
   actions: read
@@ -26,13 +27,13 @@ jobs:
       - name: Install capture dependencies
         shell: pwsh
         run: python -m pip install --disable-pip-version-check Pillow pywin32
-      - name: Capture the submitted Catz binary
+      - name: Capture typing and mouse input on the submitted Catz binary
         shell: pwsh
-        run: python .github/store-media/capture.py store-package/Catz_0.5.1_x64.msix capture
+        run: python .github/store-media/capture_typing.py store-package/Catz_0.5.1_x64.msix capture
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: catz-windows-capture
+          name: catz-windows-typing
           path: capture/
           if-no-files-found: error
           retention-days: 14
