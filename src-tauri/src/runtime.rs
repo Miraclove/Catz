@@ -287,6 +287,13 @@ impl Runtime {
                     if last_emit.elapsed() >= Duration::from_millis(33)
                         && runtime.main_visible()
                     {
+                        #[cfg(target_os = "macos")]
+                        runtime
+                            .inner
+                            .input
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .reconcile_keys(Instant::now(), rdev::is_key_down);
                         runtime.emit_frame();
                         last_emit = Instant::now();
                     }

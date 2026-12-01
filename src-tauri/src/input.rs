@@ -1,5 +1,7 @@
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::mpsc::{self, Receiver};
+#[cfg(target_os = "macos")]
+use std::time::Duration;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use rdev::{Event, EventType, Key};
@@ -7,6 +9,8 @@ use serde::Serialize;
 
 pub const PULSE_LIFETIME_MS: u64 = 1500;
 const MAX_PULSES: usize = 48;
+#[cfg(target_os = "macos")]
+const KEY_STATE_GRACE: Duration = Duration::from_millis(100);
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -18,15 +22,26 @@ pub struct Pulse {
 
 #[derive(Debug, Clone)]
 pub enum RawInput {
-    Key { code: String, pressed: bool },
-    Button { code: String, pressed: bool },
-    Wheel { up: bool },
+    Key {
+        key: Key,
+        code: &'static str,
+        pressed: bool,
+    },
+    #[cfg(target_os = "macos")]
+    CapsLockTap,
+    Button {
+        code: String,
+        pressed: bool,
+    },
+    Wheel {
+        up: bool,
+    },
     Error(String),
 }
 
 #[derive(Debug, Default)]
 pub struct InputState {
-    pub keys: HashSet<String>,
+    keys: HashMap<Key, Instant>,
     pub buttons: HashSet<String>,
     pub pulses: VecDeque<Pulse>,
     pub last_key_at: Option<Instant>,
@@ -36,15 +51,21 @@ pub struct InputState {
 impl InputState {
     pub fn handle(&mut self, raw: RawInput) {
         match raw {
-            RawInput::Key { code, pressed } => {
+            RawInput::Key { key, code, pressed } => {
                 if pressed {
-                    self.last_key_at = Some(Instant::now());
-                    if self.keys.insert(code.clone()) {
-                        self.push_pulse(code);
+                    let now = Instant::now();
+                    self.last_key_at = Some(now);
+                    if self.keys.insert(key, now).is_none() {
+                        self.push_pulse(code.into());
                     }
                 } else {
-                    self.keys.remove(&code);
+                    self.keys.remove(&key);
                 }
+            }
+            #[cfg(target_os = "macos")]
+            RawInput::CapsLockTap => {
+                self.last_key_at = Some(Instant::now());
+                self.push_pulse("CapsLock".into());
             }
             RawInput::Button { code, pressed } => {
                 if pressed {
@@ -98,9 +119,23 @@ impl InputState {
     }
 
     pub fn sorted_keys(&self) -> Vec<String> {
-        let mut keys: Vec<_> = self.keys.iter().cloned().collect();
-        keys.sort();
-        keys
+        let mut codes: Vec<_> = self
+            .keys
+            .keys()
+            .filter_map(|&key| key_code(key))
+            .map(str::to_owned)
+            .collect();
+        codes.sort_unstable();
+        codes
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn reconcile_keys(&mut self, now: Instant, mut is_down: impl FnMut(Key) -> Option<bool>) {
+        // The HID state can lag the event tap just after a key press.
+        self.keys.retain(|key, last_press| {
+            now.saturating_duration_since(*last_press) < KEY_STATE_GRACE
+                || is_down(*key) != Some(false)
+        });
     }
 
     pub fn sorted_buttons(&self) -> Vec<String> {
@@ -143,14 +178,18 @@ pub fn start_listener() -> Receiver<RawInput> {
 
 fn convert(event: EventType) -> Option<RawInput> {
     match event {
-        EventType::KeyPress(key) => key_code(key).map(|code| RawInput::Key {
-            code,
-            pressed: true,
-        }),
-        EventType::KeyRelease(key) => key_code(key).map(|code| RawInput::Key {
-            code,
-            pressed: false,
-        }),
+        // Quartz reports the Caps Lock toggle. The animation needs a momentary tap.
+        #[cfg(target_os = "macos")]
+        EventType::KeyPress(Key::CapsLock) | EventType::KeyRelease(Key::CapsLock) => {
+            Some(RawInput::CapsLockTap)
+        }
+        EventType::KeyPress(key) | EventType::KeyRelease(key) => {
+            key_code(key).map(|code| RawInput::Key {
+                key,
+                code,
+                pressed: matches!(event, EventType::KeyPress(_)),
+            })
+        }
         EventType::ButtonPress(button) => button_code(button).map(|code| RawInput::Button {
             code,
             pressed: true,
@@ -159,7 +198,9 @@ fn convert(event: EventType) -> Option<RawInput> {
             code,
             pressed: false,
         }),
-        EventType::Wheel { delta_y, .. } if delta_y != 0 => Some(RawInput::Wheel { up: delta_y > 0 }),
+        EventType::Wheel { delta_y, .. } if delta_y != 0 => {
+            Some(RawInput::Wheel { up: delta_y > 0 })
+        }
         _ => None,
     }
 }
@@ -173,7 +214,7 @@ fn button_code(button: rdev::Button) -> Option<String> {
     }
 }
 
-fn key_code(key: Key) -> Option<String> {
+fn key_code(key: Key) -> Option<&'static str> {
     let code = match key {
         Key::Alt => "AltLeft",
         Key::AltGr => "AltRight",
@@ -281,5 +322,50 @@ fn key_code(key: Key) -> Option<String> {
         Key::KpDelete => "NumpadDecimal",
         Key::Function | Key::Unknown(_) => return None,
     };
-    Some(code.into())
+    Some(code)
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn macos_caps_lock_toggles_tap_without_holding_the_key() {
+        let mut input = InputState::default();
+
+        for (index, event) in [
+            EventType::KeyPress(Key::CapsLock),
+            EventType::KeyRelease(Key::CapsLock),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            input.handle(convert(event).unwrap());
+            assert!(input.sorted_keys().is_empty(), "Caps Lock stayed held");
+            assert_eq!(input.pulses().len(), index + 1);
+            assert_eq!(input.pulses().last().unwrap().code, "CapsLock");
+        }
+    }
+
+    #[test]
+    fn macos_recovers_a_missing_release_while_preserving_a_held_key() {
+        let mut input = InputState::default();
+        for key in [Key::RightArrow, Key::ShiftLeft] {
+            input.handle(convert(EventType::KeyPress(key)).unwrap());
+        }
+
+        let first_press = input.keys[&Key::RightArrow];
+        input.reconcile_keys(first_press, |_| Some(false));
+        assert_eq!(input.sorted_keys(), ["ArrowRight", "ShiftLeft"]);
+
+        let last_key_at = input.last_key_at.unwrap();
+        input.reconcile_keys(last_key_at + KEY_STATE_GRACE, |key| {
+            Some(key == Key::ShiftLeft)
+        });
+        assert_eq!(input.sorted_keys(), ["ShiftLeft"]);
+
+        input.handle(convert(EventType::KeyRelease(Key::ShiftLeft)).unwrap());
+        assert!(input.sorted_keys().is_empty());
+        assert_eq!(input.pulses().len(), 2);
+    }
 }
