@@ -6,7 +6,12 @@
 </p>
 
 <p align="center">
-  <a href="https://apps.microsoft.com/detail/9P3W9MB4WQFP"><strong>Microsoft Store (Windows, recommended)</strong></a> ·
+  <a href="https://apps.microsoft.com/detail/9P3W9MB4WQFP?mode=direct">
+    <img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Get Catz from Microsoft Store" width="200">
+  </a>
+</p>
+
+<p align="center">
   <a href="https://github.com/Miraclove/Catz/releases/latest">GitHub releases</a> ·
   <a href="https://miraclove.github.io/Catz/">Try in your browser</a> ·
   <a href="docs/INSTALL.md">Installation guide</a>
