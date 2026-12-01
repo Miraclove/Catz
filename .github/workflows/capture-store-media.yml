@@ -25,7 +25,7 @@ jobs:
           path: store-package
       - name: Install capture dependencies
         shell: pwsh
-        run: python -m pip install --disable-pip-version-check Pillow pywin32 websocket-client
+        run: python -m pip install --disable-pip-version-check Pillow pywin32
       - name: Capture the submitted Catz binary
         shell: pwsh
         run: python .github/store-media/capture.py store-package/Catz_0.5.1_x64.msix capture

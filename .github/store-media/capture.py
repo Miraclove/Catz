@@ -7,12 +7,10 @@ from pathlib import Path
 import subprocess
 import sys
 import time
-from urllib.request import urlopen
 import zipfile
 
 from PIL import Image, ImageDraw, ImageGrab
 import pywintypes
-import websocket
 import win32api
 import win32con
 import win32gui
@@ -20,7 +18,6 @@ import win32process
 
 
 DIGEST = "ff1ff8f46ba5a4a4db54a2ba80b7da1973894c2ac1c68fb54ea3575f1b0d19fd"
-DEBUG_PORT = 9783
 REVISION = "df39ac3606e167301a8fd42bd1ccd835acd1f294"
 
 
@@ -61,6 +58,8 @@ def prepare_desktop(width, height, path):
         print("Windows did not accept the capture wallpaper", flush=True)
 
     def hide_icon_view(handle, _):
+        if win32gui.GetClassName(handle) in ("CASCADIA_HOSTING_WINDOW_CLASS", "ConsoleWindowClass"):
+            win32gui.ShowWindow(handle, win32con.SW_MINIMIZE)
         folder = win32gui.FindWindowEx(handle, 0, "SHELLDLL_DefView", None)
         if folder:
             icons = win32gui.FindWindowEx(folder, 0, "SysListView32", None)
@@ -103,36 +102,29 @@ def move_window(handle, left, top):
     )
 
 
-def evaluate_settings(expression):
-    with urlopen(f"http://localhost:{DEBUG_PORT}/json/list", timeout=5) as response:
-        targets = json.load(response)
-    target = next(page for page in targets if "settings.html" in page.get("url", ""))
-    connection = websocket.create_connection(target["webSocketDebuggerUrl"], timeout=5, suppress_origin=True)
-    try:
-        connection.send(json.dumps({
-            "id": 1,
-            "method": "Runtime.evaluate",
-            "params": {"expression": expression, "returnByValue": True, "awaitPromise": True},
-        }))
-        result = json.loads(connection.recv())["result"]
-    finally:
-        connection.close()
-    if "exceptionDetails" in result:
-        raise RuntimeError(result["exceptionDetails"])
-    return result["result"].get("value")
+def click_panel(panel, x_fraction, y_fraction):
+    left, top, right, bottom = win32gui.GetWindowRect(panel)
+    win32api.SetCursorPos((int(left + x_fraction * (right - left)), int(top + y_fraction * (bottom - top))))
+    win32api.mouse_event(win32con.MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
+    win32api.mouse_event(win32con.MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
 
 
-def grab():
-    return ImageGrab.grab(include_layered_windows=True).convert("RGB")
+def tap_key(key):
+    win32api.keybd_event(key, 0, 0, 0)
+    win32api.keybd_event(key, 0, win32con.KEYEVENTF_KEYUP, 0)
 
 
-def record(folder, seconds, action):
+def grab(box):
+    return ImageGrab.grab(bbox=box, include_layered_windows=True).convert("RGB")
+
+
+def record(folder, seconds, action, box):
     folder.mkdir()
     count = 0
     started = time.perf_counter()
     while (elapsed := time.perf_counter() - started) < seconds:
         action(elapsed)
-        grab().save(folder / f"{count:04d}.jpg", quality=79, subsampling="4:2:0")
+        grab(box).save(folder / f"{count:04d}.jpg", quality=82, subsampling="4:2:0")
         count += 1
         time.sleep(max(0, started + count / 20 - time.perf_counter()))
     elapsed = time.perf_counter() - started
@@ -148,6 +140,9 @@ def main(package, output):
     width, height = configure_display()
     print(f"Windows display: {width}×{height}", flush=True)
     prepare_desktop(width, height, output.parent / "capture-wallpaper.bmp")
+    # Crop the edges of the CI monitor while preserving the native app pixels.
+    inset_x, inset_y = (width - 1600) // 2, (height - 900) // 2
+    box = (inset_x, inset_y - 24, width - inset_x, height - inset_y - 24) if width >= 1920 and height >= 1080 else None
 
     binary = output.parent / "catz.exe"
     with zipfile.ZipFile(package) as archive:
@@ -166,45 +161,55 @@ def main(package, output):
         "window": {"x": width // 2 - 282, "y": height // 2 - 215},
     }
     settings_path.write_text(json.dumps(settings), encoding="utf-8")
-    environment = os.environ.copy()
-    environment["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = (
-        f"--remote-debugging-port={DEBUG_PORT} --remote-debugging-address=127.0.0.1"
-    )
-    process = subprocess.Popen([str(binary)], env=environment)
+    process = subprocess.Popen([str(binary)])
     try:
         pet = wait_for_window(process, is_settings=False)
         win32api.SetCursorPos((width // 2 + 50, height // 2))
         time.sleep(2)
-        grab().save(output / "01-desktop.png")
+        grab(box).save(output / "01-desktop.png")
 
         def move_pointer(elapsed):
             x = int(width / 2 + width * 0.24 * math.sin(elapsed * 1.8))
             y = int(height / 2 + height * 0.14 * math.cos(elapsed * 2.1))
             win32api.SetCursorPos((x, y))
 
-        scenes = {"pointer": record(output / "pointer", 5, move_pointer)}
-        subprocess.Popen([str(binary)], env=environment)
+        scenes = {"pointer": record(output / "pointer", 5, move_pointer, box)}
+        subprocess.Popen([str(binary)])
         panel = wait_for_window(process, is_settings=True)
-        move_window(pet, max(0, width // 4 - 282), height // 2 - 215)
+        time.sleep(0.5)
+        move_window(pet, max(0, width // 4 - 240), height // 2 - 215)
         left, top, right, bottom = win32gui.GetWindowRect(panel)
         panel_width = right - left
         panel_height = bottom - top
-        move_window(panel, max(0, width - panel_width - width // 16), (height - panel_height) // 2)
+        move_window(panel, int(width * 0.46), (height - panel_height) // 2)
         time.sleep(1.2)
-        grab().save(output / "03-settings-en.png")
+        print(f"Catz settings window: {win32gui.GetWindowRect(panel)}", flush=True)
+        grab(box).save(output / "03-settings-en.png")
 
-        breed = evaluate_settings(
-            "(() => { const field = document.querySelector('#breed');"
-            "field.value = 'ragdoll'; field.dispatchEvent(new Event('change', {bubbles: true}));"
-            "return field.value; })()"
-        )
-        if breed != "ragdoll":
+        selected = False
+
+        def choose_ragdoll(elapsed):
+            nonlocal selected
+            if elapsed > 0.55 and not selected:
+                click_panel(panel, 0.83, 0.29)
+                time.sleep(0.16)
+                tap_key(win32con.VK_END)
+                tap_key(win32con.VK_RETURN)
+                selected = True
+
+        scenes["handover"] = record(output / "handover", 5, choose_ragdoll, box)
+        actual_breed = json.loads(settings_path.read_text(encoding="utf-8"))["settings"]["breed"]
+        print(f"Breed selected through Settings: {actual_breed}", flush=True)
+        if actual_breed != "ragdoll":
             raise RuntimeError("The Catz breed picker did not set Ragdoll")
-        scenes["handover"] = record(output / "handover", 5, move_pointer)
-        evaluate_settings("document.querySelector('#close-settings').click()")
+
+        click_panel(panel, 0.12, 0.22)
+        time.sleep(0.6)
+        grab(box).save(output / "04-input-sync-en.png")
+        win32gui.ShowWindow(panel, win32con.SW_HIDE)
         move_window(pet, width // 2 - 282, height // 2 - 215)
         time.sleep(2)
-        grab().save(output / "02-ragdoll.png")
+        grab(box).save(output / "02-ragdoll.png")
 
         last_key = -1
 
@@ -214,16 +219,16 @@ def main(package, output):
             tick = int(elapsed * 5)
             if tick != last_key:
                 key = ord("CATZ"[tick % 4])
-                win32api.keybd_event(key, 0, 0, 0)
-                win32api.keybd_event(key, 0, win32con.KEYEVENTF_KEYUP, 0)
+                tap_key(key)
                 last_key = tick
 
-        scenes["typing"] = record(output / "typing", 5, type_keys)
+        scenes["typing"] = record(output / "typing", 5, type_keys, box)
         (output / "capture.json").write_text(json.dumps({
             "source": "catz.exe from the Catz Microsoft Store MSIX",
             "msix_sha256": DIGEST,
             "revision": REVISION,
             "display": [width, height],
+            "capture_box": box,
             "scenes": scenes,
         }, indent=2), encoding="utf-8")
     finally:
