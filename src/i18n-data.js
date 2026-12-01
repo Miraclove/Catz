@@ -350,6 +350,10 @@ export const SOURCE = [
   "Show cat",
   "Microsoft Store manages updates.",
   "Manage Catz in Windows Startup apps.",
+  "Mac App Store manages updates.",
+  "Open Microsoft Store",
+  "Open App Store",
+  "Could not open the Store.",
 ];
 
 export const TRANSLATIONS = {
@@ -705,6 +709,10 @@ export const TRANSLATIONS = {
     "显示猫咪",
     "Microsoft Store 负责更新。",
     "在 Windows 的「启动应用」中管理 Catz。",
+    "Mac App Store 负责更新。",
+    "打开 Microsoft Store",
+    "打开 App Store",
+    "无法打开商店。",
   ],
   "ja": [
     "Codex のタスク",
@@ -1058,6 +1066,10 @@ export const TRANSLATIONS = {
     "猫を表示",
     "更新は Microsoft Store が管理します。",
     "Windows の「スタートアップ アプリ」で Catz を管理してください。",
+    "更新は Mac App Store が管理します。",
+    "Microsoft Store を開く",
+    "App Store を開く",
+    "ストアを開けませんでした。",
   ],
   "ko": [
     "Codex 작업",
@@ -1411,6 +1423,10 @@ export const TRANSLATIONS = {
     "고양이 표시",
     "Microsoft Store에서 업데이트를 관리합니다.",
     "Windows의 시작 앱 설정에서 Catz를 관리하세요.",
+    "Mac App Store에서 업데이트를 관리합니다.",
+    "Microsoft Store 열기",
+    "App Store 열기",
+    "스토어를 열 수 없습니다.",
   ],
   "es": [
     "Tarea de Codex",
@@ -1764,6 +1780,10 @@ export const TRANSLATIONS = {
     "Mostrar el gato",
     "Microsoft Store gestiona las actualizaciones.",
     "Gestiona Catz en Aplicaciones de inicio de Windows.",
+    "Mac App Store gestiona las actualizaciones.",
+    "Abrir Microsoft Store",
+    "Abrir App Store",
+    "No se pudo abrir la tienda.",
   ],
   "fr": [
     "Tâche Codex",
@@ -2117,6 +2137,10 @@ export const TRANSLATIONS = {
     "Afficher le chat",
     "Microsoft Store gère les mises à jour.",
     "Gérez Catz dans les applications de démarrage de Windows.",
+    "Le Mac App Store gère les mises à jour.",
+    "Ouvrir Microsoft Store",
+    "Ouvrir l’App Store",
+    "Impossible d’ouvrir la boutique.",
   ],
   "de": [
     "Codex-Aufgabe",
@@ -2470,6 +2494,10 @@ export const TRANSLATIONS = {
     "Katze anzeigen",
     "Der Microsoft Store verwaltet Updates.",
     "Verwalte Catz in den Autostart-Apps von Windows.",
+    "Der Mac App Store verwaltet Updates.",
+    "Microsoft Store öffnen",
+    "App Store öffnen",
+    "Der Store konnte nicht geöffnet werden.",
   ],
   "pt-BR": [
     "Tarefa do Codex",
@@ -2823,5 +2851,9 @@ export const TRANSLATIONS = {
     "Mostrar o gato",
     "A Microsoft Store gerencia as atualizações.",
     "Gerencie o Catz nos aplicativos de inicialização do Windows.",
+    "A Mac App Store gerencia as atualizações.",
+    "Abrir Microsoft Store",
+    "Abrir App Store",
+    "Não foi possível abrir a loja.",
   ]
 };

@@ -70,9 +70,11 @@ Because the build is unsigned, first launch requires **Control-click → Open**,
 
 ## Software updates
 
-Catz checks GitHub for a newer stable release shortly after startup and every 12 hours while it runs. It shows one desktop reminder for each new version. Open **Settings → General → Software Update** or choose **Software Update** from the tray menu to check manually.
+The Windows and macOS GitHub builds check GitHub for a newer stable release shortly after startup and every 12 hours. Store builds open Microsoft Store or App Store from **Settings → General → Software Update**. The store handles checking for and installing the update.
 
-Catz verifies the download against the GitHub release's SHA-256 checksum.
+The build embeds the update channel. The GitHub workflow uses `CATZ_DISTRIBUTION_CHANNEL=github`, the MSIX builder uses `microsoft-store` and the Mac App Store channel is `mac-app-store`. A Mac App Store submission also requires an App Sandbox build and App Store distribution signing. Developer ID signing and notarization are for the macOS GitHub build.
+
+Catz verifies GitHub downloads against the release's SHA-256 checksum.
 
 - On an installed Windows copy, choose **Update and restart**. Catz saves your settings, updates the existing installation and restarts automatically. Windows v0.4.0 and v0.4.1 show **Download and open installer**. That button also starts an in-place upgrade when the new installer supports it.
 - On macOS, choose **Download and open installer**, then replace Catz in Applications from the disk image.

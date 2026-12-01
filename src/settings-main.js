@@ -33,7 +33,8 @@ try {
   const syncStudioLanguage = installStudio({ root: app, invoke, settings: state.settings });
   installAutostartSettings({ root: app, invoke });
   const updates = installUpdateSettings({
-    root: app, invoke, version: state.version, initialOffer: state.update, storeUpdates: state.storeUpdates,
+    root: app, invoke, version: state.version, initialOffer: state.update,
+    distributionChannel: state.distributionChannel,
   });
 
   await listen("pet-settings", (event) => {

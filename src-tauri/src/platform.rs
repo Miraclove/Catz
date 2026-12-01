@@ -236,6 +236,15 @@ mod imp {
         Command::new("open").arg(target).spawn().map(|_| ())
     }
 
+    pub fn open_app_store() -> std::io::Result<()> {
+        let status = Command::new("/usr/bin/open").args(["-b", "com.apple.AppStore"]).status()?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(std::io::Error::other(format!("Could not open the App Store ({status})")))
+        }
+    }
+
     #[repr(C)]
     struct CGPoint {
         x: f64,

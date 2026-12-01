@@ -54,7 +54,12 @@ const downloadErrors = {
 
 const restartingMessage = "Installing update… Catz will restart.";
 
-export function installUpdateSettings({ root, invoke, version, initialOffer, storeUpdates }) {
+const storeUpdates = new Map([
+  ["microsoftStore", { status: "Microsoft Store manages updates.", action: "Open Microsoft Store" }],
+  ["macAppStore", { status: "Mac App Store manages updates.", action: "Open App Store" }],
+]);
+
+export function installUpdateSettings({ root, invoke, version, initialOffer, distributionChannel }) {
   const section = document.createElement("section");
   section.innerHTML = `
     <h3>Software Update</h3>
@@ -82,22 +87,29 @@ export function installUpdateSettings({ root, invoke, version, initialOffer, sto
   let offer = initialOffer;
   let phase = "idle";
   let checked = Boolean(offer);
+  const store = storeUpdates.get(distributionChannel);
 
   function show() {
     root.querySelector('[data-page="general"]').click();
     section.scrollIntoView({ block: "nearest" });
-    if (storeUpdates) {
-      status.focus({ preventScroll: true });
-      return;
-    }
     action.focus({ preventScroll: true });
-    if (!offer && phase === "idle") check();
+    if (!store && !offer && phase === "idle") check();
   }
 
-  if (storeUpdates) {
-    status.tabIndex = -1;
-    setLocalizedText(status, "Microsoft Store manages updates.");
-    action.hidden = true;
+  if (store) {
+    setLocalizedText(status, store.status);
+    setLocalizedText(action, store.action);
+    action.addEventListener("click", async () => {
+      action.disabled = true;
+      try {
+        await invoke("open_update_store");
+        setLocalizedText(status, store.status);
+      } catch {
+        setLocalizedText(status, "Could not open the Store.");
+      } finally {
+        action.disabled = false;
+      }
+    });
     return { show };
   }
 

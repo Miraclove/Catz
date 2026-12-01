@@ -7,6 +7,7 @@ mod ai_providers;
 mod autostart;
 mod commands;
 mod desktop;
+mod distribution;
 mod input;
 mod labels;
 mod mcp;
@@ -77,6 +78,7 @@ fn main() {
             updates::check_for_updates,
             updates::download_update,
             updates::open_update_release,
+            updates::open_update_store,
             commands::open_pet_menu,
             commands::set_pet_menu_focus,
             commands::pet_menu_action,

@@ -41,8 +41,10 @@ if (-not $makeAppx) {
 }
 
 $staging = Join-Path ([System.IO.Path]::GetTempPath()) "catz-msix-$([guid]::NewGuid())"
+$previousChannel = $env:CATZ_DISTRIBUTION_CHANNEL
 Push-Location $repo
 try {
+    $env:CATZ_DISTRIBUTION_CHANNEL = 'microsoft-store'
     npm run tauri build -- --target $target --no-bundle
     if ($LASTEXITCODE -ne 0) { throw "Tauri build failed with exit code $LASTEXITCODE." }
 
@@ -74,6 +76,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "MakeAppx failed with exit code $LASTEXITCODE." }
     Write-Host "Built $package with MSIX identity $PackageName ($packageVersion)."
 } finally {
+    $env:CATZ_DISTRIBUTION_CHANNEL = $previousChannel
     Pop-Location
     if (Test-Path -LiteralPath $staging) {
         Remove-Item -LiteralPath $staging -Recurse -Force
