@@ -62,7 +62,7 @@ jobs:
         id: installer
         shell: pwsh
         run: |
-          $version = '0.5.2'
+          $version = '0.5.1'
           $installer = Join-Path $env:GITHUB_WORKSPACE "windows-installer\Catz_${version}_x64-setup.exe"
           if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) {
             throw "Expected Windows installer was not found at $installer."
