@@ -1,0 +1,38 @@
+name: Capture Catz Store media
+
+on:
+  push:
+    branches: [codex/store-listing-capture]
+    paths:
+      - .github/workflows/capture-store-media.yml
+      - .github/store-media/capture.py
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  capture:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: catz-store-msix
+          run-id: 46681118782
+          github-token: ${{ github.token }}
+          path: store-package
+      - name: Install capture dependencies
+        shell: pwsh
+        run: python -m pip install --disable-pip-version-check Pillow pywin32 websocket-client
+      - name: Capture the submitted Catz binary
+        shell: pwsh
+        run: python .github/store-media/capture.py store-package/Catz_0.5.1_x64.msix capture
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: catz-windows-capture
+          path: capture/
+          if-no-files-found: error
+          retention-days: 14
