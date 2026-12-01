@@ -6,7 +6,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Miraclove/Catz/releases/latest"><strong>Download Catz</strong></a> ·
+  <a href="https://apps.microsoft.com/detail/9P3W9MB4WQFP"><strong>Microsoft Store (Windows, recommended)</strong></a> ·
+  <a href="https://github.com/Miraclove/Catz/releases/latest">GitHub releases</a> ·
   <a href="https://miraclove.github.io/Catz/">Try in your browser</a> ·
   <a href="docs/INSTALL.md">Installation guide</a>
 </p>
@@ -21,20 +22,22 @@
 
 ## Install
 
-Open the [latest GitHub release](https://github.com/Miraclove/Catz/releases/latest) and choose your package under **Assets**.
+For **Windows 10 or 11 (x64)**, we recommend [installing Catz from the Microsoft Store](https://apps.microsoft.com/detail/9P3W9MB4WQFP). The Store manages installation and updates for this edition.
 
-| Platform | Package |
+For macOS or a manual Windows install, open the [latest GitHub release](https://github.com/Miraclove/Catz/releases/latest) and choose your package under **Assets**.
+
+| Platform | GitHub package |
 | --- | --- |
 | Windows 10 or 11 (x64) | `Catz_*_x64-setup.exe` |
 | macOS 10.15+ (Intel and Apple silicon) | `Catz_*_universal.dmg` |
 
-Releases include `SHA256SUMS.txt`. The current builds are unsigned. The [installation guide](docs/INSTALL.md) covers checksums, first launch, and the **Input Monitoring** permission on macOS.
+GitHub releases include `SHA256SUMS.txt`. The [installation guide](docs/INSTALL.md) covers checksums, first launch, and the **Input Monitoring** permission on macOS.
 
 Drag the cat to move it. Right-click it or use the tray or menu bar to open **Settings**, pause input, or hide the pet.
 
 ### Updates
 
-Starting with v0.4.0, Catz checks GitHub for new stable releases and shows a desktop reminder when one is available. To check manually, open **Settings → General → Software Update**. Catz verifies the downloaded package with SHA-256. An installed Windows copy can update in place and restart automatically. [Software Update guide](docs/INSTALL.md#software-updates)
+Starting with v0.4.0, GitHub editions of Catz check for new stable releases and show a desktop reminder when one is available. To check manually, open **Settings → General → Software Update**. Catz verifies the downloaded package with SHA-256. Windows installations from GitHub can update in place and restart automatically. [Software Update guide](docs/INSTALL.md#software-updates)
 
 ## Features
 
