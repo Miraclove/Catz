@@ -113,6 +113,7 @@ const B={
 }, X={
   keyboardSound:!1, mouseSound:!1, keyboardTone:"mx-clear", mouseTone:"crisp", keyboardVolume:50, mouseVolume:50, breed:"black", handoverAnimation:!0, duelVoice:!0, scale:1, showKeyLabels:!1, showKeyBubbles:!0, privacyMode:!1, paused:!1, clickThrough:!1, alwaysOnTop:!0, reducedMotion:!1
 }, J="0.5.1", U="catz.preview.breed", j=["handoverAnimation", "duelVoice", "keyboardSound", "mouseSound"], f="__TAURI_INTERNALS__"in window, L=f&&navigator.platform.startsWith("Win");
+const isMac = f && navigator.platform.startsWith("Mac");
 class oe{
   cleanups=[];
   async start(t, e, o, i, onViewport){
@@ -132,11 +133,6 @@ class oe{
   hitRegions(t){
     return b("set_hit_regions", {
       regions:t
-    })
-  }
-  async permission(t, e=!1){
-    return b(e?"open_privacy_settings":"request_permission", {
-      kind:t
     })
   }
   drag(){
@@ -167,7 +163,7 @@ class oe{
   
 }
 const G=()=>({
-  inputMonitoring:!1, accessibility:!1, supported:!1, listenerRunning:!1, message:"Browser preview only reacts to input on this page. Install the desktop app for global sync."
+  inputMonitoring:!1, supported:!1, listenerRunning:!1, message:"Browser preview only reacts to input on this page. Install the desktop app for global sync."
 });
 class ne{
   settings={
@@ -275,9 +271,6 @@ class ne{
   }
   async hitRegions(){
     
-  }
-  async permission(){
-    return G()
   }
   async drag(){
     
@@ -407,7 +400,7 @@ const we='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19.5
   paused:["Pause input sync"],
   showKeyBubbles:["Key bubbles"],
   showKeyLabels:["Keycap labels"],
-  privacyMode:["Privacy mode", "Shows only anonymous paw taps while hiding key names and positions."]
+  privacyMode:["Privacy mode", "Anonymous paw taps. Input sounds muted."]
 };
 function F(s){
   return`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${s}"/></svg>`
@@ -421,6 +414,67 @@ function y(s, { nested = false } = {}){
   </div>`
 }
 const I=["keyboard", "mouse"];
+const inputMonitoringPurpose = "Keyboard and mouse reactions in other apps. Input stays on this Mac.";
+const reopenForInputSync = "Quit and reopen Catz to start input sync.";
+
+function mountInputMonitoring(query) {
+  const status = query("#input-monitoring-status");
+  const setup = query("#input-monitoring-setup");
+  const enableStep = query("#input-monitoring-enable-step");
+  const help = query("#input-monitoring-help");
+  const action = query("#input-monitoring-action");
+  const feedback = query("#input-monitoring-feedback");
+  const overview = query("#input-monitoring-overview");
+  let permissions;
+  let requestedAccess = false;
+  let pending = false;
+
+  function render() {
+    const granted = permissions.inputMonitoring;
+    const statusLabel = granted ? "Granted" : "Not allowed";
+    if (status.textContent !== translate(statusLabel)) setLocalizedText(status, statusLabel);
+    status.classList.toggle("is-ready", granted);
+    setup.hidden = granted && permissions.listenerRunning;
+    enableStep.hidden = granted;
+    help.hidden = granted;
+    overview.hidden = permissions.listenerRunning;
+    setLocalizedText(query("#input-monitoring-overview-note"), granted ? reopenForInputSync : inputMonitoringPurpose);
+    action.hidden = false;
+    action.classList.toggle("primary-button", !granted);
+    action.classList.toggle("secondary-button", granted);
+    setLocalizedText(action, granted || requestedAccess ? "Open System Settings" : "Request Access…");
+  }
+
+  action.addEventListener("click", async () => {
+    if (pending || !permissions) return;
+    pending = true;
+    action.setAttribute("aria-disabled", "true");
+    setLocalizedText(feedback, "");
+    const request = !permissions.inputMonitoring && !requestedAccess;
+    try {
+      await b(request ? "request_input_monitoring" : "open_input_monitoring_settings");
+    } catch (error) {
+      console.warn("Input Monitoring action failed", error);
+      setLocalizedText(feedback, request
+        ? "Couldn’t request access. You can open System Settings to continue."
+        : "Couldn’t open System Settings. Search your Mac’s settings for Input Monitoring.");
+    } finally {
+      if (request) requestedAccess = true;
+      pending = false;
+      action.removeAttribute("aria-disabled");
+      render();
+    }
+  });
+
+  return (next) => {
+    if (next.inputMonitoring && permissions?.inputMonitoring === false) {
+      setLocalizedText(feedback, "");
+    }
+    permissions = next;
+    render();
+  };
+}
+
 function he(s){
   const t=s==="keyboard"?"Keyboard":"Mouse", e=s==="keyboard"?z:H;
   return`<div class="pref-group">
@@ -455,6 +509,12 @@ function he(s){
   </strong><span>${J}</span></div>
             <button class="icon-button" id="quit" type="button" aria-label="Quit ${m}" title="Quit ${m}">${F("M12 3v8m-4.5-6a8 8 0 1 0 9 0")}</button></footer>
         </aside><div class="panel-scroll"><section id="page-general"aria-labelledby="title-general"><h1 id="title-general">General</h1>
+            ${isMac ? `<div class="pref-group input-monitoring-overview" id="input-monitoring-overview" hidden>
+              <div class="pref-row">
+                <div><span class="pref-label">Input Monitoring</span><p id="input-monitoring-overview-note"></p></div>
+                <button class="secondary-button" type="button" data-open-privacy>View Input Monitoring</button>
+              </div>
+            </div>` : ""}
             <h3>Appearance &amp; motion</h3><div class="pref-group"><div class="pref-row"><label class="pref-label"for="breed">Cat breed</label>
                 <select id="breed" class="breed-select">
                   ${Object.entries(Y).map(([n,c])=>`<option value="${n}">${c}</option>`).join("")}
@@ -491,10 +551,9 @@ function he(s){
                 <div><span class="pref-label">Global keyboard &amp; mouse</span><p id="permission-description">Checking connection…</p></div>
                 <span class="connection-status" id="permission-badge" role="status">Checking</span>
               </div>
-              <div class="pref-row connection-help" id="connection-help" hidden>
-                <p>Open System Settings → Privacy &amp; Security → Input Monitoring and enable ${m}.</p>
-                <button type="button" class="secondary-button" data-open-privacy>Open permissions</button>
-              </div>
+              ${isMac ? `<div class="pref-row" id="connection-help" hidden>
+                <button type="button" class="secondary-button" data-open-privacy>View Input Monitoring</button>
+              </div>` : ""}
               ${y("paused")}
             </div>
             <h3>Keyboard feedback</h3>
@@ -503,31 +562,65 @@ function he(s){
             ${I.map(he).join("")}
           </section>
           <section id="page-privacy" aria-labelledby="title-privacy" hidden>
-            <h1 id="title-privacy">Privacy &amp; Permissions</h1>
-            <h3>Privacy</h3>
+            <h1 id="title-privacy" tabindex="-1">Privacy &amp; Permissions</h1>
+            ${isMac ? `<section class="pref-group input-monitoring-card" aria-labelledby="input-monitoring-title">
+              <div class="input-monitoring-heading">
+                <h2 class="pref-label" id="input-monitoring-title">Input Monitoring</h2>
+                <span class="connection-status" id="input-monitoring-status" role="status">Checking</span>
+              </div>
+              <div class="input-monitoring-actions">
+                <p id="input-monitoring-purpose">${inputMonitoringPurpose}</p>
+                <button class="primary-button" type="button" id="input-monitoring-action" aria-describedby="input-monitoring-purpose" hidden>Request Access…</button>
+              </div>
+              <p id="input-monitoring-feedback" role="status"></p>
+              <div id="input-monitoring-setup" hidden>
+                <ol class="input-monitoring-guide" role="list" aria-labelledby="input-monitoring-title">
+                  <li id="input-monitoring-enable-step">
+                    <div class="input-monitoring-illustration" aria-hidden="true">
+                      <div class="input-monitoring-example">
+                        <span class="input-monitoring-example-title">Input Monitoring</span>
+                        <div class="input-monitoring-example-row">
+                          <img src="/assets/icon-master.png" alt="" width="20" height="20">
+                          <strong translate="no">Catz</strong>
+                          <span class="input-monitoring-example-switch"></span>
+                        </div>
+                      </div>
+                    </div>
+                    <p>Turn on Catz</p>
+                  </li>
+                  <li>
+                    <div class="input-monitoring-illustration input-monitoring-reopen-art" aria-hidden="true">
+                      <div class="input-monitoring-reopen-example">
+                        <img src="/assets/icon-master.png" alt="" width="38" height="38">
+                        <span>↻</span>
+                      </div>
+                    </div>
+                    <p>Quit &amp; Reopen</p>
+                  </li>
+                </ol>
+                <details class="input-monitoring-help" id="input-monitoring-help">
+                  <summary>Can’t find Catz?</summary>
+                  <div class="input-monitoring-help-content">
+                    <span aria-hidden="true">+</span>
+                    <div>
+                      <p>Click + and select Catz in Applications.</p>
+                      <p>Privacy &amp; Security → Input Monitoring</p>
+                      <p>On macOS 12 or earlier, go to System Preferences → Security &amp; Privacy → Privacy → Input Monitoring.</p>
+                    </div>
+                  </div>
+                </details>
+              </div>
+            </section>` : ""}
             <div class="pref-group">${y("privacyMode")}</div>
-            <p class="pref-note">Keyboard and mouse state is processed in memory only. When secure input is active, the cat pauses keyboard feedback.</p>
-            <h3>System permissions</h3>
+            ${isMac ? "" : '<p class="pref-note">Catz processes keyboard and mouse activity in memory on this device.</p>'}
             ${L?'<p class="pref-note">Windows connects to keyboard and mouse at launch. Pause it under Input Sync, or turn on privacy mode at any time.</p>':""}
-            <div class="pref-group" ${L?"hidden":""}>
-              <div class="pref-row permission-row">
-                <div><span class="pref-label">Input Monitoring</span><p id="input-permission-note">Allows the cat to follow keyboard and mouse in other apps.</p></div>
-                <div class="permission-actions">
-                  <button class="primary-button" id="request-input" type="button">Enable Input Monitoring</button>
-                  <button class="secondary-button" id="open-input-settings" type="button">System Settings ↗</button>
-                </div>
-              </div>
-              <div class="pref-row permission-row">
-                <div><span class="pref-label">Accessibility</span><p>Helps detect some password fields. Turn on privacy mode when entering sensitive information.</p></div>
-                <button class="secondary-button" id="request-accessibility" type="button">Grant Accessibility</button>
-              </div>
-            </div>
           </section>
         </div>
       </div>
       <div class="toast" id="panel-toast" role="status" hidden></div>
     </section>`;
   const d=e("#settings"), u=e("#scale"), g=e("#breed"), Q=[...d.querySelectorAll("[data-setting]")];
+  const updateInputMonitoring = isMac ? mountInputMonitoring(e) : null;
   function C(n){
     for(const{
       id:c
@@ -542,9 +635,12 @@ function he(s){
     id:n
   }
   of D)e(`[data-page="${n}"]`).addEventListener("click", ()=>C(n));
-  e("[data-open-privacy]").addEventListener("click", ()=>{
-    C("privacy"), e('[data-page="privacy"]').focus()
-  });
+  for (const button of d.querySelectorAll("[data-open-privacy]")) {
+    button.addEventListener("click", () => {
+      C("privacy");
+      e("#title-privacy").focus();
+    });
+  }
   function N(n){
     e("#scale-value").textContent=`${n}%`, u.setAttribute("aria-valuetext", `${n}%`);
     const c=(n-Number(u.min))/(Number(u.max)-Number(u.min));
@@ -608,29 +704,51 @@ function he(s){
     }
     
   }
-  function R(n){
-    const c=n.permissions, r=c.listenerRunning, p=n.paused||o.paused?"Sync is paused. The cat will not react to input.":n.systemPrivacy?"Secure input is active. Keyboard feedback is paused.":o.privacyMode?"Privacy mode is on. Typing shows only anonymous paw taps.":"";
+  function R(state){
+    const { permissions } = state;
+    const { listenerRunning, inputMonitoring, supported, message } = permissions;
     const description = e("#permission-description");
-    const disconnected = "Input sync disconnected: ";
+    const badge = e("#permission-badge");
+    let connection = "Needs permission";
+    let detail = "";
+    let detailValues;
+
     if (!f) {
-      description.textContent = "Browser preview only reacts to this page.";
-    } else if (r) {
-      description.textContent = p;
-    } else if (c.supported === false) {
-      description.textContent = "Global input is not supported on this system.";
+      connection = "Preview";
+      detail = "Browser preview only reacts to this page.";
+    } else if (listenerRunning) {
+      connection = "Connected";
+      if (state.paused || o.paused) {
+        detail = "Sync is paused. The cat will not react to input.";
+      } else if (state.systemPrivacy) {
+        detail = "Secure input is active. Keyboard feedback is paused.";
+      } else if (o.privacyMode) {
+        detail = "Privacy mode is on. Typing shows only anonymous paw taps.";
+      }
+    } else if (supported === false) {
+      detail = "Global input is not supported on this system.";
+    } else if (isMac) {
+      if (inputMonitoring) connection = "Input sync disconnected";
+      detail = inputMonitoring ? reopenForInputSync : inputMonitoringPurpose;
     } else if (L) {
-      description.textContent = "Connecting to keyboard and mouse. If it stays disconnected, quit and reopen the app.";
-    } else if (c.message?.startsWith(disconnected)) {
-      setLocalizedText(description, "Input sync disconnected. {error}", { error: c.message.slice(disconnected.length) });
+      if (inputMonitoring) connection = "Connecting";
+      detail = "Connecting to keyboard and mouse. If it stays disconnected, quit and reopen the app.";
+    } else if (message?.startsWith("Input sync disconnected: ")) {
+      detail = "Input sync disconnected. {error}";
+      detailValues = { error: message.slice("Input sync disconnected: ".length) };
     } else {
-      description.textContent = c.message || "Waiting for Input Monitoring.";
+      detail = message || "Waiting for Input Monitoring.";
     }
-    const _=e("#permission-badge");
-    _.textContent=f?r?"Connected":c.inputMonitoring?"Connecting":"Needs permission":"Preview", _.classList.toggle("is-ready", f&&r), e("#connection-help").hidden=!f||r||c.inputMonitoring;
-    const P=c.inputMonitoring||r;
-    e("#input-permission-note").textContent=f?P?"The cat can listen to keyboard and mouse in other apps.":`Open Privacy & Security → Input Monitoring, enable ${m}, then reopen as prompted.`:"The desktop app can enable global listening.", e("#request-input").hidden=!f||P, e("#open-input-settings").disabled=!f;
-    const K=e("#request-accessibility");
-    K.disabled=!f||c.accessibility, K.textContent=c.accessibility?"Granted":"Grant Accessibility"
+
+    if (description.textContent !== translate(detail, detailValues)) {
+      setLocalizedText(description, detail, detailValues);
+    }
+    if (badge.textContent !== translate(connection)) setLocalizedText(badge, connection);
+    badge.classList.toggle("is-ready", f && listenerRunning);
+    if (updateInputMonitoring) {
+      e("#connection-help").hidden = listenerRunning;
+      updateInputMonitoring(permissions);
+    }
   }
   function ee(n){
     a=n, R(n)
@@ -678,12 +796,6 @@ function he(s){
     $({
       breed:g.value
     })
-  }), e("#request-input").addEventListener("click", ()=>{
-    w.permission("inputMonitoring").then(()=>k(`Enable ${m} in the system prompt or under Privacy & Security → Input Monitoring.`)).catch(v)
-  }), e("#open-input-settings").addEventListener("click", ()=>{
-    w.permission("inputMonitoring", !0).catch(v)
-  }), e("#request-accessibility").addEventListener("click", ()=>{
-    w.permission("accessibility").then(()=>k(`Enable Accessibility for ${m} in System Settings.`)).catch(v)
   }), e("#reset-position").addEventListener("click", ()=>{
     w.reset().then(()=>k(f?"The cat is back in a visible desktop position.":"The desktop app can recover the window position.")).catch(v)
   }), e("#quit").addEventListener("click", ()=>{

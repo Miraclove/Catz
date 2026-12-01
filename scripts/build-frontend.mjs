@@ -13,7 +13,7 @@ const runtime = [
   "src/pet-menu.js", "src/pet-stage.js", "src/plugin-host.js",
   "src/settings-main.js", "src/settings-panel.js", "src/studio.js", "src/styles.css",
   "src/tray-menu.js", "src/updates.js", "src/vision-provider.js",
-  "assets/keyboard-mx-blue.wav", "assets/keyboard-mx-clear.wav", "assets/meow-handover.wav",
+  "assets/icon-master.png", "assets/keyboard-mx-blue.wav", "assets/keyboard-mx-clear.wav", "assets/meow-handover.wav",
   "assets/mouse-crisp.wav", "assets/mouse-g502.wav",
 ];
 const debugEntrypoints = /__mosslingDebug|__catzPluginHost|qa_tray_rendered|Catz Upgrade Fixture/;

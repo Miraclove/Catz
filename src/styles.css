@@ -1435,26 +1435,227 @@ body.tray-menu-shell::before { display: none; }
   border-color: rgba(80, 107, 85, 0.13);
 }
 
-.connection-help {
-  align-items: flex-start;
-  gap: 14px;
-  background: rgba(246, 239, 228, 0.68);
+#page-privacy > .pref-group {
+  margin-top: 14px;
 }
 
-.connection-help p {
+#page-privacy > h1 + .pref-group {
+  margin-top: 18px;
+}
+
+.input-monitoring-overview {
+  margin-top: 16px;
+}
+
+.input-monitoring-overview .pref-row {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.input-monitoring-card {
+  padding: 14px 16px;
+  color: #6b5d4e;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.input-monitoring-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.input-monitoring-heading h2 {
   margin: 0;
-  max-width: 310px;
 }
 
-.permission-row {
-  align-items: flex-start;
+.input-monitoring-heading .connection-status {
+  color: #6b5440;
 }
 
-.permission-actions {
+.input-monitoring-heading .is-ready {
+  color: #435e49;
+}
+
+.input-monitoring-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px 16px;
+  margin-top: 5px;
+}
+
+.input-monitoring-actions p {
+  flex: 1 1 235px;
+  margin: 0;
+}
+
+.input-monitoring-actions button[aria-disabled="true"] {
+  opacity: 0.55;
+}
+
+#input-monitoring-feedback {
+  margin: 5px 0 0;
+  color: var(--danger);
+}
+
+#input-monitoring-feedback:empty {
+  margin: 0;
+}
+
+#input-monitoring-setup {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.input-monitoring-guide {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.input-monitoring-guide li > p {
+  margin: 6px 0 0;
+  color: var(--ink);
+  font-weight: 650;
+  text-align: center;
+}
+
+.input-monitoring-illustration {
+  display: grid;
+  place-items: center;
+  min-height: 82px;
+  padding: 8px;
+  border: 1px solid rgba(92, 73, 52, 0.09);
+  border-radius: 11px;
+  background: #f5f0e7;
+}
+
+.input-monitoring-example {
+  width: min(100%, 146px);
+  border: 1px solid rgba(92, 73, 52, 0.12);
+  border-radius: 8px;
+  background: #fffdf8;
+  box-shadow: 0 3px 8px -5px rgba(52, 45, 38, 0.5);
+}
+
+.input-monitoring-example-title {
+  display: block;
+  padding: 4px 7px;
+  border-bottom: 1px solid var(--line);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.input-monitoring-example-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 7px;
+  color: var(--ink);
+  font-size: 11px;
+}
+
+.input-monitoring-example-switch {
+  flex: 0 0 auto;
+  width: 26px;
+  padding: 2px;
+  margin-inline-start: auto;
+  border-radius: 999px;
+  background: #608366;
+}
+
+.input-monitoring-example-switch::after {
+  display: block;
+  width: 11px;
+  height: 11px;
+  margin-inline-start: auto;
+  border-radius: 50%;
+  background: #fffdfa;
+  content: "";
+}
+
+.input-monitoring-reopen-art {
+  border-color: rgba(80, 107, 85, 0.12);
+  background: #ebf0e6;
+}
+
+.input-monitoring-reopen-example {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.input-monitoring-reopen-example span {
+  color: #48684f;
+  font: 600 32px/1 system-ui, sans-serif;
+}
+
+#input-monitoring-enable-step[hidden] + li {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 10px;
+}
+
+#input-monitoring-enable-step[hidden] + li .input-monitoring-illustration {
+  min-height: 0;
+  padding: 5px 8px;
+}
+
+#input-monitoring-enable-step[hidden] + li img {
+  width: 24px;
+  height: 24px;
+}
+
+#input-monitoring-enable-step[hidden] + li .input-monitoring-reopen-example span {
+  font-size: 22px;
+}
+
+#input-monitoring-enable-step[hidden] + li p {
+  margin: 0;
+  text-align: start;
+}
+
+.input-monitoring-help {
+  margin-top: 10px;
+}
+
+.input-monitoring-help summary {
+  width: fit-content;
+  color: var(--sage-deep);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.input-monitoring-help-content {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.input-monitoring-help-content > span {
+  display: grid;
+  flex: 0 0 24px;
+  height: 24px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.input-monitoring-help-content p {
+  margin: 0 0 3px;
 }
 
 /* panel toast */
