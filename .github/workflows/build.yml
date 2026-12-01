@@ -87,21 +87,89 @@ jobs:
           path: src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
 
+  windows-sign:
+    name: Sign Windows installer
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: windows
+    runs-on: windows-latest
+    environment: windows-signing
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download Windows installer
+        uses: actions/download-artifact@v4
+        with:
+          name: catz-windows-x64
+          path: windows-installer
+
+      - name: Locate release installer
+        id: installer
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          $installer = Join-Path $env:GITHUB_WORKSPACE "windows-installer\Catz_${version}_x64-setup.exe"
+          if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) {
+            throw "Expected Windows installer was not found at $installer."
+          }
+          "path=$installer" >> $env:GITHUB_OUTPUT
+
+      - name: Sign in to Azure
+        uses: azure/login@v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sign with Azure Artifact Signing
+        uses: azure/artifact-signing-action@v2.0.0
+        with:
+          endpoint: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+          files: ${{ steps.installer.outputs.path }}
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: Verify installer signature and timestamp
+        shell: pwsh
+        env:
+          INSTALLER_PATH: ${{ steps.installer.outputs.path }}
+        run: |
+          $signature = Get-AuthenticodeSignature -LiteralPath $env:INSTALLER_PATH
+          if ($signature.Status -ne 'Valid' -or $null -eq $signature.TimeStamperCertificate) {
+            throw "Windows installer signature or timestamp is invalid ($($signature.Status))."
+          }
+
+      - name: Upload signed Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: catz-windows-x64-signed
+          path: ${{ steps.installer.outputs.path }}
+          if-no-files-found: error
+
   publish:
     name: Publish release
-    if: startsWith(github.ref, 'refs/tags/')
-    needs: [macos, windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [macos, windows-sign]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download installers
+      - name: Download macOS installers
         uses: actions/download-artifact@v4
         with:
+          name: catz-macos-universal
           path: release-assets
-          merge-multiple: true
+
+      - name: Download signed Windows installer
+        uses: actions/download-artifact@v4
+        with:
+          name: catz-windows-x64-signed
+          path: release-assets
 
       - name: Checksums and inventory
         run: |
