@@ -4,6 +4,7 @@ use tauri::{AppHandle, Manager, State, WebviewWindow};
 use crate::ai;
 use crate::ai_providers::{Connection, Provider, PROVIDERS};
 use crate::desktop;
+use crate::distribution::Channel;
 use crate::mcp;
 use crate::notify;
 use crate::plugins;
@@ -17,6 +18,7 @@ pub fn get_state(window: WebviewWindow, runtime: State<'_, Runtime>) -> Value {
         "settings": runtime.settings(),
         "input": runtime.frame(),
         "version": env!("CARGO_PKG_VERSION"),
+        "distributionChannel": Channel::current(),
         "petPresence": runtime.pet_presence(),
         "petViewport": desktop::pet_viewport(&window),
     })
@@ -31,6 +33,7 @@ pub fn get_settings_state(runtime: State<'_, Runtime>, updates: State<'_, crate:
         "settings": runtime.settings(),
         "status": runtime.status(),
         "version": env!("CARGO_PKG_VERSION"),
+        "distributionChannel": Channel::current(),
         "update": updates.offer(),
     })
 }
@@ -183,7 +186,7 @@ pub async fn close_tray_menu(window: WebviewWindow) -> Result<(), String> {
 
 #[tauri::command]
 pub fn get_mcp_config() -> Value {
-    let command = std::env::current_exe()
+    let command = crate::platform::agent_command()
         .map(|path| path.display().to_string())
         .unwrap_or_else(|_| "Catz".into());
     json!({

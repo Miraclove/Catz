@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
-use crate::{platform, runtime::Runtime};
+use crate::{distribution::Channel, platform, runtime::Runtime};
 
 const RELEASE_API: &str = "https://api.github.com/repos/Miraclove/Catz/releases/latest";
 const RELEASE_PAGE: &str = "https://github.com/Miraclove/Catz/releases";
@@ -326,6 +326,9 @@ fn download(
 
 #[tauri::command]
 pub async fn check_for_updates(app: AppHandle) -> Result<Option<UpdateOffer>, UpdateError> {
+    if !Channel::current().uses_github_updates() {
+        return Ok(None);
+    }
     let updater = app.clone();
     let offer = tauri::async_runtime::spawn_blocking(move || {
         updater
@@ -341,7 +344,7 @@ pub async fn check_for_updates(app: AppHandle) -> Result<Option<UpdateOffer>, Up
 
 #[tauri::command]
 pub async fn download_update(window: WebviewWindow, version: String) -> Result<bool, UpdateError> {
-    if window.label() != "settings" {
+    if window.label() != "settings" || !Channel::current().uses_github_updates() {
         return Err(UpdateError::Unavailable);
     }
     let app = window.app_handle().clone();
@@ -381,12 +384,35 @@ pub async fn download_update(window: WebviewWindow, version: String) -> Result<b
 
 #[tauri::command]
 pub fn open_update_release(app: AppHandle) -> Result<(), UpdateError> {
+    if !Channel::current().uses_github_updates() {
+        return Err(UpdateError::Unavailable);
+    }
     let offer = app.state::<Updates>().offer();
     let url = offer.map_or_else(
         || format!("{RELEASE_PAGE}/latest"),
         |offer| format!("{RELEASE_PAGE}/tag/v{}", offer.version),
     );
     platform::open_external(url.as_ref()).map_err(|_| UpdateError::OpenFailed)
+}
+
+#[tauri::command]
+pub async fn open_update_store(window: WebviewWindow) -> Result<(), UpdateError> {
+    if window.label() != "settings" {
+        return Err(UpdateError::Unavailable);
+    }
+    tauri::async_runtime::spawn_blocking(|| {
+        let result = match Channel::current() {
+            Channel::MicrosoftStore => {
+                platform::open_external("ms-windows-store://downloadsandupdates".as_ref())
+            }
+            #[cfg(target_os = "macos")]
+            Channel::MacAppStore => platform::open_app_store(),
+            _ => return Err(UpdateError::Unavailable),
+        };
+        result.map_err(|_| UpdateError::OpenFailed)
+    })
+    .await
+    .map_err(|_| UpdateError::OpenFailed)?
 }
 
 #[cfg(test)]

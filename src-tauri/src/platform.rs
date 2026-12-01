@@ -13,6 +13,18 @@ mod imp {
         y: i32,
     }
 
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetCurrentPackageFullName(length: *mut u32, name: *mut u16) -> i32;
+    }
+
+    pub fn has_package_identity() -> bool {
+        const ERROR_INSUFFICIENT_BUFFER: i32 = 122;
+        let mut length = 0;
+        let result = unsafe { GetCurrentPackageFullName(&mut length, std::ptr::null_mut()) };
+        result == ERROR_INSUFFICIENT_BUFFER
+    }
+
     #[link(name = "user32")]
     extern "system" {
         fn GetCursorPos(point: *mut Point) -> i32;
@@ -208,6 +220,15 @@ mod imp {
         Command::new("open").arg(target).spawn().map(|_| ())
     }
 
+    pub fn open_app_store() -> std::io::Result<()> {
+        let status = Command::new("/usr/bin/open").args(["-b", "com.apple.AppStore"]).status()?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(std::io::Error::other(format!("Could not open the App Store ({status})")))
+        }
+    }
+
     #[repr(C)]
     struct CGPoint {
         x: f64,
@@ -294,6 +315,20 @@ mod imp {
 }
 
 pub use imp::*;
+
+#[cfg(not(target_os = "windows"))]
+pub fn has_package_identity() -> bool {
+    false
+}
+
+pub fn agent_command() -> std::io::Result<std::path::PathBuf> {
+    if has_package_identity() {
+        return dirs::data_local_dir()
+            .map(|path| path.join("Microsoft").join("WindowsApps").join("catz.exe"))
+            .ok_or_else(|| std::io::Error::other("Could not locate the Catz app execution alias"));
+    }
+    std::env::current_exe()
+}
 
 #[cfg(not(target_os = "windows"))]
 pub fn can_update_in_place() -> bool {
