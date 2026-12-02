@@ -1,0 +1,70 @@
+#!/bin/bash
+set -euo pipefail
+
+project=$(cd "$(dirname "$0")/.." && pwd)
+repo=$(dirname "$project")
+mode=${1:-run}
+case "$mode" in
+  run|--settings|--build-only|--universal) ;;
+  *) echo "Usage: $0 [--settings|--build-only|--universal]" >&2; exit 2 ;;
+esac
+
+dist="$project/dist"
+scratch="$repo/.tmp/macos-swift"
+app="$dist/Catz Swift Preview.app"
+mkdir -p "$dist" "$scratch/modules"
+export SWIFTPM_MODULECACHE_OVERRIDE="$scratch/modules"
+export CLANG_MODULE_CACHE_PATH="$scratch/modules"
+stage=$(mktemp -d "$dist/.stage.XXXXXX")
+cleanup() {
+  if [[ ! -e "$app" && -d "$stage/Previous.app" ]]; then
+    mv "$stage/Previous.app" "$app"
+  fi
+  rm -rf "$stage"
+}
+trap cleanup EXIT
+contents="$stage/Catz Swift Preview.app/Contents"
+mkdir -p "$contents/MacOS" "$contents/Resources"
+binary="$contents/MacOS/CatzMac"
+
+build_binary() {
+  local configuration=$1 arch=$2 output=$3
+  local -a swift_options=(--package-path "$project" --scratch-path "$scratch/$arch" --configuration "$configuration" --arch "$arch")
+  swift build "${swift_options[@]}"
+  local bin_path
+  bin_path=$(swift build "${swift_options[@]}" --show-bin-path)
+  /usr/bin/install -m 755 "$bin_path/CatzMac" "$output"
+}
+
+if [[ "$mode" == --universal ]]; then
+  build_binary release arm64 "$stage/CatzMac-arm64"
+  build_binary release x86_64 "$stage/CatzMac-x86_64"
+  /usr/bin/lipo -create "$stage/CatzMac-arm64" "$stage/CatzMac-x86_64" -output "$binary"
+  /usr/bin/lipo -verify_arch arm64 x86_64 "$binary"
+else
+  build_binary debug "$(uname -m)" "$binary"
+fi
+
+cp "$project/support/Info.plist" "$contents/Info.plist"
+cp "$project/support/Labels.json" "$contents/Resources/Labels.json"
+cp "$repo/src-tauri/icons/icon.icns" "$contents/Resources/Catz.icns"
+cp "$repo/assets/keyboard-mx-clear.wav" "$repo/assets/mouse-crisp.wav" "$contents/Resources/"
+/usr/bin/plutil -lint "$contents/Info.plist" "$project/support/Preview.entitlements"
+/usr/bin/codesign --force --sign - --entitlements "$project/support/Preview.entitlements" "$stage/Catz Swift Preview.app"
+/usr/bin/codesign --verify --strict "$stage/Catz Swift Preview.app"
+
+if [[ -e "$app" ]]; then
+  while IFS= read -r pid; do
+    if [[ "$(/bin/ps -p "$pid" -o comm= 2>/dev/null || true)" == "$app/Contents/MacOS/CatzMac" ]]; then
+      kill -TERM "$pid"
+    fi
+  done < <(/usr/bin/pgrep -x CatzMac 2>/dev/null || true)
+  mv "$app" "$stage/Previous.app"
+fi
+mv "$stage/Catz Swift Preview.app" "$app"
+echo "$app"
+
+case "$mode" in
+  run) /usr/bin/open -n "$app" ;;
+  --settings) /usr/bin/open -n "$app" --args --settings ;;
+esac

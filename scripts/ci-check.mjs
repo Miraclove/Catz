@@ -5,8 +5,8 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const releaseVersion = JSON.parse(await readFile(path.join(root, "package.json"), "utf8")).version;
-const SKIP = new Set(["node_modules", "target", ".git", "dist", ".toolchain", "artifacts", ".tmp"]);
-const TEXT_EXTENSIONS = new Set([".js", ".json", ".html", ".css", ".md", ".toml", ".yml", ".yaml", ".rs", ".ps1", ".mjs"]);
+const SKIP = new Set(["node_modules", "target", ".git", "dist", ".toolchain", "artifacts", ".tmp", ".build", ".swiftpm"]);
+const TEXT_EXTENSIONS = new Set([".js", ".json", ".html", ".css", ".md", ".toml", ".yml", ".yaml", ".rs", ".ps1", ".mjs", ".swift", ".sh", ".plist", ".entitlements"]);
 const SIGNING_EXTENSIONS = new Set([
   ".p8", ".p12", ".pfx", ".cer", ".certsigningrequest", ".mobileprovision", ".provisionprofile",
 ]);

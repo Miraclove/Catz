@@ -89,6 +89,8 @@ The installer is written to `src-tauri/target/x86_64-pc-windows-gnu/release/bund
 
 ### macOS
 
+The [native Swift preview](macos/README.md) has its own SwiftPM build and GitHub Actions artifacts for macOS 13 and later.
+
 On a Mac with Rust and the Xcode command-line tools installed:
 
 ```sh
