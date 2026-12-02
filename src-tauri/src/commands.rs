@@ -29,7 +29,12 @@ pub fn get_state(window: WebviewWindow, runtime: State<'_, Runtime>) -> Value {
 #[tauri::command]
 pub fn get_settings_state(runtime: State<'_, Runtime>, updates: State<'_, crate::updates::Updates>) -> Value {
     #[cfg(target_os = "macos")]
-    runtime.refresh_permissions();
+    let uses_system_preferences = {
+        runtime.refresh_permissions();
+        unsafe { catz_uses_system_preferences() }
+    };
+    #[cfg(not(target_os = "macos"))]
+    let uses_system_preferences = false;
 
     json!({
         "settings": runtime.settings(),
@@ -37,6 +42,7 @@ pub fn get_settings_state(runtime: State<'_, Runtime>, updates: State<'_, crate:
         "version": env!("CARGO_PKG_VERSION"),
         "platform": std::env::consts::OS,
         "macAppStore": platform::MAC_APP_STORE,
+        "usesSystemPreferences": uses_system_preferences,
         "update": updates.offer(),
     })
 }
@@ -93,6 +99,7 @@ pub async fn setup_input_monitoring(window: WebviewWindow) -> Result<(), String>
 
 #[cfg(target_os = "macos")]
 extern "C" {
+    fn catz_uses_system_preferences() -> bool;
     fn catz_play_permission_meow(bytes: *const u8, length: usize);
 }
 

@@ -4,6 +4,7 @@
 #import <objc/runtime.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <math.h>
 
 @interface CatzCanvasView : NSImageView
 @property(nonatomic, strong) CALayer *menuShadow;
@@ -108,6 +109,7 @@ bool catz_render_native_canvas(void *webview, const uint8_t *bytes, size_t lengt
 typedef struct {
     double x, y, width, height, radius;
     bool menuShadow;
+    bool diamond;
 } CatzOverlayRegion;
 
 void catz_set_native_overlay_regions(void *webview, const CatzOverlayRegion *regions, size_t count) {
@@ -127,7 +129,15 @@ void catz_set_native_overlay_regions(void *webview, const CatzOverlayRegion *reg
             const CGRect rect = CGRectMake(region.x, y, region.width, region.height);
             if (CGRectIntersectsRect(bounds, rect)) {
                 const CGFloat radius = MAX(0, MIN(region.radius, MIN(rect.size.width, rect.size.height) / 2));
-                CGPathAddRoundedRect(path, NULL, rect, radius, radius);
+                if (region.diamond) {
+                    // CSS reports the bounding box of the rotated speech pointer.
+                    const CGFloat side = MIN(rect.size.width, rect.size.height) * M_SQRT1_2;
+                    CGAffineTransform transform = CGAffineTransformMakeTranslation(CGRectGetMidX(rect), CGRectGetMidY(rect));
+                    transform = CGAffineTransformRotate(transform, M_PI_4);
+                    CGPathAddRect(path, &transform, CGRectMake(-side / 2, -side / 2, side, side));
+                } else {
+                    CGPathAddRoundedRect(path, NULL, rect, radius, radius);
+                }
                 if (region.menuShadow && canvas && !menuShadowPath) {
                     const NSRect canvasRect = [canvas convertRect:rect fromView:webView];
                     menuShadowPath = CGPathCreateWithRoundedRect(canvasRect, radius, radius, NULL);

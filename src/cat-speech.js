@@ -171,6 +171,7 @@ export function createCatSpeech(layer, { stage, scene, canSpeak, head, quiet, on
     frame.style.setProperty("--speech-exit", `${exitTime}ms`);
     frame.innerHTML = `
       <article class="cat-speech" inert aria-hidden="true">
+        <span class="cat-speech-tail" aria-hidden="true"></span>
         <div class="cat-speech-heading">
           <span class="cat-speech-source"></span>
           <button type="button" class="pet-notification-close" aria-label="Dismiss notification" data-speech-close>×</button>

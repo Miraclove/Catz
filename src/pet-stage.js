@@ -2377,11 +2377,15 @@ export function mountDesktopPet(fn){
   let nativeOverlaySnapshot = "[]";
   function syncNativeOverlays(){
     if (!nativeCanvas) return;
-    const selector = ".pet-menu, .pet-notification, .cat-speech, #status, #toast, #recover-interaction";
+    const selector = ".pet-menu, .pet-notification, .cat-speech, .cat-speech-tail, .cat-speech-chirps span, #status, #toast, #recover-interaction";
     const regions = [];
     for (const element of stage.querySelectorAll(selector)) {
       const region = overlayRegion(element);
-      if (region) regions.push({ ...region, menuShadow: element.classList.contains("pet-menu") });
+      if (region) regions.push({
+        ...region,
+        diamond: element.classList.contains("cat-speech-tail"),
+        menuShadow: element.classList.contains("pet-menu"),
+      });
     }
     regions.length = Math.min(regions.length, 32);
     const snapshot = JSON.stringify(regions);

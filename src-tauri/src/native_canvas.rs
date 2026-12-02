@@ -28,6 +28,8 @@ pub(crate) struct OverlayRegion {
     radius: f64,
     #[serde(default)]
     menu_shadow: bool,
+    #[serde(default)]
+    diamond: bool,
 }
 
 pub(crate) fn prepare(window: &WebviewWindow) -> tauri::Result<()> {

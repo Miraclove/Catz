@@ -782,7 +782,7 @@ body.tray-menu-shell::before { display: none; }
   transition-timing-function: cubic-bezier(.42, 0, .58, 1);
 }
 
-.cat-speech::before {
+.cat-speech-tail {
   position: absolute;
   z-index: -1;
   top: calc(var(--speech-tail-y) - 6px);
@@ -793,13 +793,12 @@ body.tray-menu-shell::before { display: none; }
   border-left: 1px solid var(--speech-edge);
   border-radius: 0 0 0 3px;
   background: var(--speech-paper);
-  content: "";
   transform: rotate(45deg);
 }
 
 .cat-speech-frame[data-side="left"] .cat-speech { transform-origin: right var(--speech-tail-y); }
 
-.cat-speech-frame[data-side="left"] .cat-speech::before {
+.cat-speech-frame[data-side="left"] .cat-speech-tail {
   right: -6px;
   left: auto;
   transform: rotate(225deg);
@@ -807,7 +806,7 @@ body.tray-menu-shell::before { display: none; }
 
 .cat-speech-frame[data-side="above"] .cat-speech { transform-origin: var(--speech-tail-x) bottom; }
 
-.cat-speech-frame[data-side="above"] .cat-speech::before {
+.cat-speech-frame[data-side="above"] .cat-speech-tail {
   top: auto;
   bottom: -6px;
   left: calc(var(--speech-tail-x) - 6px);
@@ -816,7 +815,7 @@ body.tray-menu-shell::before { display: none; }
 
 .cat-speech-frame[data-side="below"] .cat-speech { transform-origin: var(--speech-tail-x) top; }
 
-.cat-speech-frame[data-side="below"] .cat-speech::before {
+.cat-speech-frame[data-side="below"] .cat-speech-tail {
   top: -6px;
   left: calc(var(--speech-tail-x) - 6px);
   transform: rotate(135deg);
@@ -904,6 +903,15 @@ body.tray-menu-shell::before { display: none; }
   opacity: 0;
   white-space: nowrap;
   animation: cat-chirp 420ms ease-out 90ms both;
+}
+
+[data-native-overlay] .cat-speech-tail { border-radius: 0; }
+
+[data-native-overlay] .cat-speech-chirps span {
+  padding: 1px 4px;
+  border-radius: 6px;
+  background: #fff9ed;
+  text-shadow: none;
 }
 
 .cat-speech-chirps span + span {
@@ -1645,6 +1653,10 @@ body.tray-menu-shell::before { display: none; }
 
 #input-monitoring-prompt-note {
   margin: 0 0 10px;
+}
+
+#open-privacy-policy {
+  margin-top: 8px;
 }
 
 /* panel toast */

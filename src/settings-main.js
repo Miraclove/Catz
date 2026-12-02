@@ -25,8 +25,8 @@ function closeWindow() {
 }
 
 try {
-  const panel = mountSettings(app, closeWindow);
   const state = await invoke("get_settings_state");
+  const panel = mountSettings(app, closeWindow, { usesSystemPreferences: state.usesSystemPreferences });
   setLanguage(state.settings.language || "en");
   panel.setSettings(state.settings);
   panel.setStatus(state.status);
