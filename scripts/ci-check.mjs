@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -6,8 +7,43 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const releaseVersion = JSON.parse(await readFile(path.join(root, "package.json"), "utf8")).version;
 const SKIP = new Set(["node_modules", "target", ".git", "dist", ".toolchain", "artifacts", ".tmp"]);
 const TEXT_EXTENSIONS = new Set([".js", ".json", ".html", ".css", ".md", ".toml", ".yml", ".yaml", ".rs", ".ps1", ".mjs"]);
+const SIGNING_EXTENSIONS = new Set([
+  ".p8", ".p12", ".pfx", ".cer", ".certsigningrequest", ".mobileprovision", ".provisionprofile",
+]);
+const PRIVATE_KEY_HEADER = "-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY( BLOCK)?-----";
+const privateKeyHeader = new RegExp(PRIVATE_KEY_HEADER);
 const errors = [];
 const checked = [];
+const signingFiles = new Set();
+const gitOptions = { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] };
+
+function checkTrackedSigningFiles() {
+  let gitRoot;
+  try {
+    gitRoot = execFileSync("git", ["rev-parse", "--show-toplevel"], gitOptions).trim();
+  } catch (error) {
+    // A source archive can still run the filesystem checks below.
+    if (process.env.GITHUB_ACTIONS === "true") throw error;
+    return;
+  }
+  if (path.relative(gitRoot, root) !== "") return;
+
+  const tracked = execFileSync("git", ["ls-files", "--cached", "-z"], gitOptions).split("\0");
+  for (const file of tracked) {
+    if (SIGNING_EXTENSIONS.has(path.extname(file).toLowerCase())) signingFiles.add(file);
+  }
+
+  try {
+    const matches = execFileSync("git", [
+      "grep", "--cached", "--full-name", "--no-color", "-I", "-l", "-z", "-E", "--", PRIVATE_KEY_HEADER,
+    ], gitOptions);
+    for (const file of matches.split("\0")) {
+      if (file) signingFiles.add(file);
+    }
+  } catch (error) {
+    if (error.status !== 1) throw error;
+  }
+}
 
 async function walk(directory) {
   for (const entry of await readdir(directory, { withFileTypes: true })) {
@@ -15,23 +51,30 @@ async function walk(directory) {
     const full = path.join(directory, entry.name);
     if (entry.isDirectory()) {
       await walk(full);
-    } else if (TEXT_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
-      checked.push(full);
+    } else {
+      const extension = path.extname(entry.name).toLowerCase();
+      if (SIGNING_EXTENSIONS.has(extension)) signingFiles.add(path.relative(root, full));
+      if (TEXT_EXTENSIONS.has(extension)) checked.push(full);
     }
   }
 }
 
+checkTrackedSigningFiles();
 await walk(root);
 
 const forbidden = [new RegExp(Buffer.from("Y2xhY2s=", "base64").toString("utf8"), "i")];
 for (const file of checked) {
   if (file === path.join(root, "scripts", "ci-check.mjs")) continue;
   const text = await readFile(file, "utf8");
+  if (privateKeyHeader.test(text)) signingFiles.add(path.relative(root, file));
   for (const pattern of forbidden) {
     if (pattern.test(text)) {
       errors.push(`${path.relative(root, file)} contains forbidden legacy text ${pattern}`);
     }
   }
+}
+for (const file of signingFiles) {
+  errors.push(`Keep signing files and private keys outside the repository: ${JSON.stringify(file)}`);
 }
 
 const { SOURCE, TRANSLATIONS } = await import("../src/i18n-data.js");
