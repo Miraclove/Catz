@@ -476,12 +476,11 @@ impl Runtime {
     }
 
     #[cfg(target_os = "macos")]
-    pub fn request_input_monitoring(&self) {
-        if !platform::input_monitoring_granted() {
-            platform::request_input_monitoring();
-        }
+    pub fn setup_input_monitoring(&self) -> std::io::Result<()> {
+        let result = platform::setup_input_monitoring();
         self.refresh_permissions();
         self.emit_status();
+        result
     }
 
     pub fn toggle_pause(&self) {

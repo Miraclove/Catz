@@ -79,15 +79,12 @@ pub fn finish_pet_motion(window: WebviewWindow, runtime: State<'_, Runtime>, id:
 }
 
 #[tauri::command]
-pub async fn open_input_monitoring_settings(window: WebviewWindow) -> Result<(), String> {
+pub async fn setup_input_monitoring(window: WebviewWindow) -> Result<(), String> {
     if !cfg!(target_os = "macos") || !matches!(window.label(), "main" | "settings") {
         return Err("Open Input Monitoring from Catz on macOS.".into());
     }
     #[cfg(target_os = "macos")]
-    tauri::async_runtime::spawn_blocking(move || {
-        window.state::<Runtime>().request_input_monitoring();
-        crate::platform::open_input_monitoring_settings()
-    })
+    tauri::async_runtime::spawn_blocking(move || window.state::<Runtime>().setup_input_monitoring())
         .await
         .map_err(|error| error.to_string())?
         .map_err(|error| error.to_string())?;

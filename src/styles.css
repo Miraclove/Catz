@@ -1643,38 +1643,8 @@ body.tray-menu-shell::before { display: none; }
   text-align: start;
 }
 
-.input-monitoring-help {
-  margin-top: 10px;
-}
-
-.input-monitoring-help summary {
-  width: fit-content;
-  color: var(--sage-deep);
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.input-monitoring-help-content {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-top: 6px;
-}
-
-.input-monitoring-help-content > span {
-  display: grid;
-  flex: 0 0 24px;
-  height: 24px;
-  place-items: center;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  color: var(--ink);
-  font-size: 16px;
-  font-weight: 650;
-}
-
-.input-monitoring-help-content p {
-  margin: 0 0 3px;
+#input-monitoring-prompt-note {
+  margin: 0 0 10px;
 }
 
 /* panel toast */

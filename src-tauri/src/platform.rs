@@ -226,6 +226,7 @@ mod imp {
 
     #[link(name = "IOKit", kind = "framework")]
     extern "C" {
+        fn IOHIDCheckAccess(request_type: u32) -> u32;
         fn IOHIDRequestAccess(request_type: u32) -> bool;
     }
 
@@ -263,8 +264,14 @@ mod imp {
         unsafe { CGEventSourceFlagsState(COMBINED_SESSION) & CONTROL != 0 }
     }
 
-    pub fn request_input_monitoring() {
+    pub fn setup_input_monitoring() -> std::io::Result<()> {
         const LISTEN_EVENT: u32 = 1;
+        const ACCESS_UNKNOWN: u32 = 2;
+        if unsafe { IOHIDCheckAccess(LISTEN_EVENT) } != ACCESS_UNKNOWN {
+            return open_input_monitoring_settings();
+        }
+
+        // The macOS prompt adds Catz to the list when the user opens System Settings from it.
         unsafe {
             // System Settings resolves the permission row through Launch Services.
             let bundle = CFBundleGetMainBundle();
@@ -277,9 +284,10 @@ mod imp {
             }
             IOHIDRequestAccess(LISTEN_EVENT);
         }
+        Ok(())
     }
 
-    pub fn open_input_monitoring_settings() -> std::io::Result<()> {
+    fn open_input_monitoring_settings() -> std::io::Result<()> {
         let status = Command::new("/usr/bin/open")
             .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")
             .status()?;

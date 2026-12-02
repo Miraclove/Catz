@@ -73,7 +73,7 @@ fn main() {
             commands::update_desktop_icon,
             commands::set_hit_regions,
             commands::finish_pet_motion,
-            commands::open_input_monitoring_settings,
+            commands::setup_input_monitoring,
             #[cfg(target_os = "macos")]
             commands::play_permission_meow,
             commands::open_privacy_policy,

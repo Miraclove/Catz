@@ -205,7 +205,7 @@ export function createCatSpeech(layer, { stage, scene, canSpeak, head, quiet, on
       const action = document.createElement("button");
       action.type = "button";
       action.className = "primary-button cat-speech-action";
-      setLocalizedText(action, "Open Input Monitoring");
+      setLocalizedText(action, "Set up Input Monitoring");
       action.addEventListener("click", async () => {
         action.disabled = true;
         try {

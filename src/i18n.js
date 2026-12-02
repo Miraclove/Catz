@@ -20,8 +20,9 @@ let lookup = new Map();
 
 const EXTRA = {
   "zh-CN": {
-    "Open Input Monitoring": "打开输入监控",
-    "Open Input Monitoring and turn on Catz.": "打开「输入监控」，然后开启 Catz。",
+    "Set up Input Monitoring": "设置输入监控",
+    "Turn on Catz in Input Monitoring.": "在「输入监控」中开启 Catz。",
+    "If macOS shows a permission prompt, choose Open System Settings.": "如果 macOS 弹出权限提示，请选择「打开系统设置」。",
     "If macOS asks": "如果 macOS 提示",
     "Meow… I can’t follow your typing yet.": "喵……我还跟不上你的打字呢。",
     "Your selected photos and cat name will be sent to {provider}. The provider will process the request under its own privacy policy.": "接下来会将你选中的照片和猫咪名字发送给 {provider}。服务提供方会按其隐私政策处理请求。",
@@ -59,8 +60,9 @@ const EXTRA = {
     "Testing…": "测试中…",
   },
   ja: {
-    "Open Input Monitoring": "入力監視を開く",
-    "Open Input Monitoring and turn on Catz.": "「入力監視」を開き、Catz をオンにしてください。",
+    "Set up Input Monitoring": "入力監視を設定",
+    "Turn on Catz in Input Monitoring.": "「入力監視」で Catz をオンにしてください。",
+    "If macOS shows a permission prompt, choose Open System Settings.": "macOS の許可ダイアログが表示されたら、「システム設定を開く」を選んでください。",
     "If macOS asks": "macOS に求められた場合",
     "Meow… I can’t follow your typing yet.": "ニャー……まだあなたのタイピングに反応できないよ。",
     "Your selected photos and cat name will be sent to {provider}. The provider will process the request under its own privacy policy.": "選択した写真と猫の名前が {provider} に送信されます。送信先のプライバシーポリシーが適用されます。",
@@ -98,8 +100,9 @@ const EXTRA = {
     "Testing…": "テスト中…",
   },
   ko: {
-    "Open Input Monitoring": "입력 모니터링 열기",
-    "Open Input Monitoring and turn on Catz.": "‘입력 모니터링’을 열고 Catz를 켜세요.",
+    "Set up Input Monitoring": "입력 모니터링 설정",
+    "Turn on Catz in Input Monitoring.": "‘입력 모니터링’에서 Catz를 켜세요.",
+    "If macOS shows a permission prompt, choose Open System Settings.": "macOS에 권한 안내가 표시되면 ‘시스템 설정 열기’를 선택하세요.",
     "If macOS asks": "macOS에 메시지가 표시되면",
     "Meow… I can’t follow your typing yet.": "야옹… 아직 네 키보드 입력에 반응할 수 없어.",
     "Your selected photos and cat name will be sent to {provider}. The provider will process the request under its own privacy policy.": "선택한 사진과 고양이 이름을 {provider}(으)로 보냅니다. 요청은 해당 서비스의 개인정보 처리방침에 따라 처리됩니다.",
@@ -137,8 +140,9 @@ const EXTRA = {
     "Testing…": "테스트 중…",
   },
   es: {
-    "Open Input Monitoring": "Abrir Monitorización de entrada",
-    "Open Input Monitoring and turn on Catz.": "Abre Monitorización de entrada y activa Catz.",
+    "Set up Input Monitoring": "Configurar monitorización de entrada",
+    "Turn on Catz in Input Monitoring.": "Activa Catz en Monitorización de entrada.",
+    "If macOS shows a permission prompt, choose Open System Settings.": "Si macOS muestra un aviso de permiso, elige Abrir Ajustes del Sistema.",
     "If macOS asks": "Si macOS lo solicita",
     "Meow… I can’t follow your typing yet.": "Miau… Aún no puedo reaccionar cuando escribes.",
     "Your selected photos and cat name will be sent to {provider}. The provider will process the request under its own privacy policy.": "Las fotos seleccionadas y el nombre del gato se enviarán a {provider}. El proveedor procesará la solicitud según su propia política de privacidad.",
@@ -176,8 +180,9 @@ const EXTRA = {
     "Testing…": "Probando…",
   },
   fr: {
-    "Open Input Monitoring": "Ouvrir Surveillance de l’entrée",
-    "Open Input Monitoring and turn on Catz.": "Ouvrez Surveillance de l’entrée et activez Catz.",
+    "Set up Input Monitoring": "Configurer la surveillance de l’entrée",
+    "Turn on Catz in Input Monitoring.": "Activez Catz dans Surveillance de l’entrée.",
+    "If macOS shows a permission prompt, choose Open System Settings.": "Si macOS affiche une demande d’autorisation, choisissez Ouvrir Réglages Système.",
     "If macOS asks": "Si macOS le demande",
     "Meow… I can’t follow your typing yet.": "Miaou… Je ne peux pas encore réagir quand tu tapes.",
     "Your selected photos and cat name will be sent to {provider}. The provider will process the request under its own privacy policy.": "Les photos sélectionnées et le nom du chat seront envoyés à {provider}. Le fournisseur traitera la demande selon sa propre politique de confidentialité.",
@@ -215,8 +220,9 @@ const EXTRA = {
     "Testing…": "Test en cours…",
   },
   de: {
-    "Open Input Monitoring": "Eingabeüberwachung öffnen",
-    "Open Input Monitoring and turn on Catz.": "Öffne die Eingabeüberwachung und aktiviere Catz.",
+    "Set up Input Monitoring": "Eingabeüberwachung einrichten",
+    "Turn on Catz in Input Monitoring.": "Aktiviere Catz in der Eingabeüberwachung.",
+    "If macOS shows a permission prompt, choose Open System Settings.": "Falls macOS nach der Berechtigung fragt, wähle „Systemeinstellungen öffnen“.",
     "If macOS asks": "Wenn macOS danach fragt",
     "Meow… I can’t follow your typing yet.": "Miau… Ich kann noch nicht auf dein Tippen reagieren.",
     "Your selected photos and cat name will be sent to {provider}. The provider will process the request under its own privacy policy.": "Die ausgewählten Fotos und der Katzenname werden an {provider} gesendet. Der Anbieter verarbeitet die Anfrage gemäß seiner eigenen Datenschutzerklärung.",
@@ -254,8 +260,9 @@ const EXTRA = {
     "Testing…": "Wird getestet…",
   },
   "pt-BR": {
-    "Open Input Monitoring": "Abrir Monitoramento de Entrada",
-    "Open Input Monitoring and turn on Catz.": "Abra o Monitoramento de Entrada e ative o Catz.",
+    "Set up Input Monitoring": "Configurar Monitoramento de Entrada",
+    "Turn on Catz in Input Monitoring.": "Ative o Catz em Monitoramento de Entrada.",
+    "If macOS shows a permission prompt, choose Open System Settings.": "Se o macOS pedir permissão, escolha Abrir Ajustes do Sistema.",
     "If macOS asks": "Se o macOS pedir",
     "Meow… I can’t follow your typing yet.": "Miau… Ainda não consigo reagir quando você digita.",
     "Your selected photos and cat name will be sent to {provider}. The provider will process the request under its own privacy policy.": "As fotos selecionadas e o nome do gato serão enviados para {provider}. O provedor vai processar a solicitação de acordo com sua própria política de privacidade.",

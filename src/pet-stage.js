@@ -2414,7 +2414,7 @@ export function mountDesktopPet(fn){
     head: (pose = H.pose) => speechHead(pose, R.scale),
     quiet: quietSpeech,
     onChange: Et,
-    onPermissionSetup: () => invoke("open_input_monitoring_settings").catch((error) => {
+    onPermissionSetup: () => invoke("setup_input_monitoring").catch((error) => {
       console.warn("Input Monitoring action failed", error);
       ks("Couldn’t open System Settings. Search your Mac’s settings for Input Monitoring.");
     }),
