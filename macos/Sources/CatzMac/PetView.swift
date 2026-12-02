@@ -24,7 +24,7 @@ final class PetView: NSView {
         self.model = model
         super.init(frame: CGRect(origin: .zero, size: CatRenderer.sceneSize))
         setAccessibilityElement(true)
-        setAccessibilityRole(.image)
+        setAccessibilityRole(.button)
         updateAccessibility()
     }
 
@@ -195,11 +195,13 @@ final class PetView: NSView {
     }
 
     override func accessibilityPerformShowMenu() -> Bool {
-        guard let window, let onMenu, !model.preferences.clickThrough else { return false }
+        guard let window, let onMenu else { return false }
         let center = convert(NSPoint(x: bounds.midX, y: bounds.midY), to: nil)
         onMenu(window.convertPoint(toScreen: center))
         return true
     }
+
+    override func accessibilityPerformPress() -> Bool { accessibilityPerformShowMenu() }
 
     private func pointInScene(at point: NSPoint, window: NSWindow) -> CGPoint {
         let local = convert(window.convertPoint(fromScreen: point), from: nil)

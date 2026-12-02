@@ -48,8 +48,9 @@ jobs:
         run: |
           app="macos/dist/Catz Swift Preview.app"
           binary="$app/Contents/MacOS/CatzMac"
-          lipo -verify_arch arm64 x86_64 "$binary"
-          codesign --verify --strict "$app"
+          architectures=" $(lipo -archs "$binary") "
+          [[ "$architectures" == *" arm64 "* && "$architectures" == *" x86_64 "* ]]
+          codesign --verify --all-architectures --strict "$app"
           codesign -d --entitlements :- --xml "$app" > "$RUNNER_TEMP/catz-preview-entitlements.plist"
           test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' "$RUNNER_TEMP/catz-preview-entitlements.plist")" = true
           otool -L "$binary" > "$RUNNER_TEMP/catz-swift-libraries.txt"

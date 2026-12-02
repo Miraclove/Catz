@@ -40,7 +40,11 @@ if [[ "$mode" == --universal ]]; then
   build_binary release arm64 "$stage/CatzMac-arm64"
   build_binary release x86_64 "$stage/CatzMac-x86_64"
   /usr/bin/lipo -create "$stage/CatzMac-arm64" "$stage/CatzMac-x86_64" -output "$binary"
-  /usr/bin/lipo -verify_arch arm64 x86_64 "$binary"
+  architectures=" $(/usr/bin/lipo -archs "$binary") "
+  if [[ "$architectures" != *" arm64 "* || "$architectures" != *" x86_64 "* ]]; then
+    echo 'The Universal preview must contain both Apple silicon and Intel binaries.' >&2
+    exit 1
+  fi
 else
   build_binary debug "$(uname -m)" "$binary"
 fi
