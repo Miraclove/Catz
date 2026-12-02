@@ -19,6 +19,7 @@ pub fn get_state(window: WebviewWindow, runtime: State<'_, Runtime>) -> Value {
         "settings": runtime.settings(),
         "input": runtime.frame(),
         "version": env!("CARGO_PKG_VERSION"),
+        "platform": std::env::consts::OS,
         "macAppStore": platform::MAC_APP_STORE,
         "petPresence": runtime.pet_presence(),
         "petViewport": desktop::pet_viewport(&window),
@@ -78,26 +79,35 @@ pub fn finish_pet_motion(window: WebviewWindow, runtime: State<'_, Runtime>, id:
 }
 
 #[tauri::command]
-pub fn request_input_monitoring(window: WebviewWindow) -> Result<(), String> {
-    if !cfg!(target_os = "macos") || window.label() != "settings" {
-        return Err("Input Monitoring is available from Catz Settings on macOS.".into());
-    }
-    #[cfg(target_os = "macos")]
-    window.state::<Runtime>().request_input_monitoring();
-    Ok(())
-}
-
-#[tauri::command]
 pub async fn open_input_monitoring_settings(window: WebviewWindow) -> Result<(), String> {
-    if !cfg!(target_os = "macos") || window.label() != "settings" {
-        return Err("Input Monitoring is available from Catz Settings on macOS.".into());
+    if !cfg!(target_os = "macos") || !matches!(window.label(), "main" | "settings") {
+        return Err("Open Input Monitoring from Catz on macOS.".into());
     }
     #[cfg(target_os = "macos")]
-    tauri::async_runtime::spawn_blocking(crate::platform::open_input_monitoring_settings)
+    tauri::async_runtime::spawn_blocking(move || {
+        window.state::<Runtime>().request_input_monitoring();
+        crate::platform::open_input_monitoring_settings()
+    })
         .await
         .map_err(|error| error.to_string())?
         .map_err(|error| error.to_string())?;
     Ok(())
+}
+
+#[cfg(target_os = "macos")]
+extern "C" {
+    fn catz_play_permission_meow(bytes: *const u8, length: usize);
+}
+
+#[cfg(target_os = "macos")]
+#[tauri::command]
+pub fn play_permission_meow(window: WebviewWindow, runtime: State<'_, Runtime>) -> Result<(), String> {
+    if window.label() != "main" || runtime.permissions().input_monitoring {
+        return Ok(());
+    }
+    const RECORDING: &[u8] = include_bytes!("../../assets/meow-permission.wav");
+    window.run_on_main_thread(|| unsafe { catz_play_permission_meow(RECORDING.as_ptr(), RECORDING.len()) })
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]

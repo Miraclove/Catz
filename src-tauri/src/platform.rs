@@ -222,11 +222,22 @@ mod imp {
         fn CGEventGetLocation(event: CGEventRef) -> CGPoint;
         fn CGEventSourceFlagsState(state: i32) -> u64;
         fn CGPreflightListenEventAccess() -> u8;
-        fn CGRequestListenEventAccess() -> u8;
+    }
+
+    #[link(name = "IOKit", kind = "framework")]
+    extern "C" {
+        fn IOHIDRequestAccess(request_type: u32) -> bool;
+    }
+
+    #[link(name = "CoreServices", kind = "framework")]
+    extern "C" {
+        fn LSRegisterURL(url: *const c_void, update: u8) -> i32;
     }
 
     #[link(name = "CoreFoundation", kind = "framework")]
     extern "C" {
+        fn CFBundleGetMainBundle() -> *const c_void;
+        fn CFBundleCopyBundleURL(bundle: *const c_void) -> *const c_void;
         fn CFRelease(cf: *const c_void);
     }
 
@@ -253,8 +264,19 @@ mod imp {
     }
 
     pub fn request_input_monitoring() {
-        // macOS can show a prompt before the user has made a choice.
-        unsafe { CGRequestListenEventAccess() };
+        const LISTEN_EVENT: u32 = 1;
+        unsafe {
+            // System Settings resolves the permission row through Launch Services.
+            let bundle = CFBundleGetMainBundle();
+            if !bundle.is_null() {
+                let url = CFBundleCopyBundleURL(bundle);
+                if !url.is_null() {
+                    LSRegisterURL(url, 0);
+                    CFRelease(url);
+                }
+            }
+            IOHIDRequestAccess(LISTEN_EVENT);
+        }
     }
 
     pub fn open_input_monitoring_settings() -> std::io::Result<()> {

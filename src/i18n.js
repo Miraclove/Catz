@@ -20,6 +20,10 @@ let lookup = new Map();
 
 const EXTRA = {
   "zh-CN": {
+    "Open Input Monitoring": "打开输入监控",
+    "Open Input Monitoring and turn on Catz.": "打开「输入监控」，然后开启 Catz。",
+    "If macOS asks": "如果 macOS 提示",
+    "Meow… I can’t follow your typing yet.": "喵……我还跟不上你的打字呢。",
     "Your selected photos and cat name will be sent to {provider}. The provider will process the request under its own privacy policy.": "接下来会将你选中的照片和猫咪名字发送给 {provider}。服务提供方会按其隐私政策处理请求。",
     "Send and generate": "发送并生成",
     "Cancel": "取消",
@@ -55,6 +59,10 @@ const EXTRA = {
     "Testing…": "测试中…",
   },
   ja: {
+    "Open Input Monitoring": "入力監視を開く",
+    "Open Input Monitoring and turn on Catz.": "「入力監視」を開き、Catz をオンにしてください。",
+    "If macOS asks": "macOS に求められた場合",
+    "Meow… I can’t follow your typing yet.": "ニャー……まだあなたのタイピングに反応できないよ。",
     "Your selected photos and cat name will be sent to {provider}. The provider will process the request under its own privacy policy.": "選択した写真と猫の名前が {provider} に送信されます。送信先のプライバシーポリシーが適用されます。",
     "Send and generate": "送信して生成",
     "Cancel": "キャンセル",
@@ -90,6 +98,10 @@ const EXTRA = {
     "Testing…": "テスト中…",
   },
   ko: {
+    "Open Input Monitoring": "입력 모니터링 열기",
+    "Open Input Monitoring and turn on Catz.": "‘입력 모니터링’을 열고 Catz를 켜세요.",
+    "If macOS asks": "macOS에 메시지가 표시되면",
+    "Meow… I can’t follow your typing yet.": "야옹… 아직 네 키보드 입력에 반응할 수 없어.",
     "Your selected photos and cat name will be sent to {provider}. The provider will process the request under its own privacy policy.": "선택한 사진과 고양이 이름을 {provider}(으)로 보냅니다. 요청은 해당 서비스의 개인정보 처리방침에 따라 처리됩니다.",
     "Send and generate": "보내고 생성",
     "Cancel": "취소",
@@ -125,6 +137,10 @@ const EXTRA = {
     "Testing…": "테스트 중…",
   },
   es: {
+    "Open Input Monitoring": "Abrir Monitorización de entrada",
+    "Open Input Monitoring and turn on Catz.": "Abre Monitorización de entrada y activa Catz.",
+    "If macOS asks": "Si macOS lo solicita",
+    "Meow… I can’t follow your typing yet.": "Miau… Aún no puedo reaccionar cuando escribes.",
     "Your selected photos and cat name will be sent to {provider}. The provider will process the request under its own privacy policy.": "Las fotos seleccionadas y el nombre del gato se enviarán a {provider}. El proveedor procesará la solicitud según su propia política de privacidad.",
     "Send and generate": "Enviar y generar",
     "Cancel": "Cancelar",
@@ -160,6 +176,10 @@ const EXTRA = {
     "Testing…": "Probando…",
   },
   fr: {
+    "Open Input Monitoring": "Ouvrir Surveillance de l’entrée",
+    "Open Input Monitoring and turn on Catz.": "Ouvrez Surveillance de l’entrée et activez Catz.",
+    "If macOS asks": "Si macOS le demande",
+    "Meow… I can’t follow your typing yet.": "Miaou… Je ne peux pas encore réagir quand tu tapes.",
     "Your selected photos and cat name will be sent to {provider}. The provider will process the request under its own privacy policy.": "Les photos sélectionnées et le nom du chat seront envoyés à {provider}. Le fournisseur traitera la demande selon sa propre politique de confidentialité.",
     "Send and generate": "Envoyer et générer",
     "Cancel": "Annuler",
@@ -195,6 +215,10 @@ const EXTRA = {
     "Testing…": "Test en cours…",
   },
   de: {
+    "Open Input Monitoring": "Eingabeüberwachung öffnen",
+    "Open Input Monitoring and turn on Catz.": "Öffne die Eingabeüberwachung und aktiviere Catz.",
+    "If macOS asks": "Wenn macOS danach fragt",
+    "Meow… I can’t follow your typing yet.": "Miau… Ich kann noch nicht auf dein Tippen reagieren.",
     "Your selected photos and cat name will be sent to {provider}. The provider will process the request under its own privacy policy.": "Die ausgewählten Fotos und der Katzenname werden an {provider} gesendet. Der Anbieter verarbeitet die Anfrage gemäß seiner eigenen Datenschutzerklärung.",
     "Send and generate": "Senden und erstellen",
     "Cancel": "Abbrechen",
@@ -230,6 +254,10 @@ const EXTRA = {
     "Testing…": "Wird getestet…",
   },
   "pt-BR": {
+    "Open Input Monitoring": "Abrir Monitoramento de Entrada",
+    "Open Input Monitoring and turn on Catz.": "Abra o Monitoramento de Entrada e ative o Catz.",
+    "If macOS asks": "Se o macOS pedir",
+    "Meow… I can’t follow your typing yet.": "Miau… Ainda não consigo reagir quando você digita.",
     "Your selected photos and cat name will be sent to {provider}. The provider will process the request under its own privacy policy.": "As fotos selecionadas e o nome do gato serão enviados para {provider}. O provedor vai processar a solicitação de acordo com sua própria política de privacidade.",
     "Send and generate": "Enviar e gerar",
     "Cancel": "Cancelar",

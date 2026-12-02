@@ -863,6 +863,15 @@ body.tray-menu-shell::before { display: none; }
   line-height: 1.35;
 }
 
+.cat-speech .cat-speech-action {
+  width: 100%;
+  margin-top: 9px;
+  padding: 7px 9px;
+  line-height: 1.25;
+  white-space: normal;
+  pointer-events: auto;
+}
+
 .cat-speech-chirps {
   position: absolute;
   top: calc(var(--speech-tail-y) - 6px);
@@ -1529,6 +1538,13 @@ body.tray-menu-shell::before { display: none; }
   color: var(--ink);
   font-weight: 650;
   text-align: center;
+}
+
+.input-monitoring-guide li > .input-monitoring-step-note {
+  margin-top: 3px;
+  color: var(--ink-soft);
+  font-size: 10.5px;
+  font-weight: 500;
 }
 
 .input-monitoring-illustration {

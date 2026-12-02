@@ -2370,6 +2370,7 @@ export function mountDesktopPet(fn){
   }
   let mn=!1, pt=!0, qe=0;
   let updateChecks;
+  let macOS = false;
   let nativeCanvas = false;
   let nativeFrameInFlight = false;
   let nativeFrameAt = -Infinity;
@@ -2413,6 +2414,13 @@ export function mountDesktopPet(fn){
     head: (pose = H.pose) => speechHead(pose, R.scale),
     quiet: quietSpeech,
     onChange: Et,
+    onPermissionSetup: () => invoke("open_input_monitoring_settings").catch((error) => {
+      console.warn("Input Monitoring action failed", error);
+      ks("Couldn’t open System Settings. Search your Mac’s settings for Input Monitoring.");
+    }),
+    onPermissionCall: () => {
+      if (!R.privacyMode) invoke("play_permission_meow").catch(console.warn);
+    },
   });
   const menuBreed = () => J?.resident?.breed ?? J?.visitor?.breed ?? R.breed;
   function menuCat(breed){
@@ -2579,11 +2587,13 @@ export function mountDesktopPet(fn){
   }
   function Tn(){
     const permissions = yt?.permissions;
+    const needsInputPermission = macOS && permissions?.supported === true && !permissions.inputMonitoring;
+    catSpeech.setPermissionNeeded(needsInputPermission);
     let title = "The cat is here · Browser preview";
     let detail = "";
     if(F){
       title = "";
-      if(permissions && !permissions.listenerRunning){
+      if(permissions && !permissions.listenerRunning && !needsInputPermission){
         title = "Input sync disconnected";
         if (!permissions.supported) detail = "Global input is not supported on this system.";
         else if (permissions.inputMonitoring) detail = "If it stays disconnected, quit and reopen Catz.";
@@ -2629,7 +2639,7 @@ export function mountDesktopPet(fn){
   async function wn(t=xn(H.pose)){
     bn=t;
     const[e, n, s, o, i, r, a, l]=t, h=Yt(H.pose), u=J?ms(J, H.pose):void 0;
-    const close = R.clickThrough ? null : catSpeech.closeRegion();
+    const speechButtons = catSpeech.buttonRegions().filter((region) => !R.clickThrough || region.recovery);
     const menuHit = R.clickThrough ? null : petMenu?.hitRegion();
     Bt=[...On(R.scale, {
       x:e, y:n
@@ -2637,8 +2647,7 @@ export function mountDesktopPet(fn){
       x:i, y:r
     }, {
       x:a, y:l
-    }, h, u), ...gn];
-    if (close) Bt.push(close);
+    }, h, u), ...gn, ...speechButtons];
     if (menuHit) Bt.push(menuHit);
     if(!Nt){
       Nt=!0;
@@ -2723,9 +2732,13 @@ export function mountDesktopPet(fn){
     const now=Date.now(), e=H.update(Math.min((t-St)/1e3, .06), now), n=J!==null;
     he(t), (n||J)&&(e.bubbles.length=0), n&&!J&&de();
     const meow = catSpeech.update(t);
+    const sadCall = catSpeech.callingForPermission();
     const displayPose = meow > 0 ? {
-      ...e, meow, headLean: { ...e.headLean, y: e.headLean.y - 2.2 * meow },
-      earRight: e.earRight - 4 * meow, earLeft: e.earLeft + 2 * meow,
+      ...e, meow,
+      headLean: { ...e.headLean, y: e.headLean.y + (sadCall ? 4 : -2.2) * meow },
+      earRight: e.earRight - (sadCall ? 9 : 4) * meow,
+      earLeft: e.earLeft + (sadCall ? 9 : 2) * meow,
+      closed: sadCall ? Math.max(e.closed, .34 * meow) : e.closed,
     } : e;
     yn.draw(displayPose, R, now, J), St=t, Ht=t;
     presentNativeFrame(t);
@@ -2841,6 +2854,7 @@ export function mountDesktopPet(fn){
       const e=await Z.start(He, s=>{
         t=!0, It(s)
       }, changePresence, showPetNotification, setPetViewport);
+      macOS = e.platform === "macos";
       nativeCanvas = e.macAppStore === true;
       document.documentElement.toggleAttribute("data-native-overlay", nativeCanvas);
       if (e.petViewport) setPetViewport(e.petViewport);

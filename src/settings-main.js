@@ -31,7 +31,6 @@ try {
   panel.setSettings(state.settings);
   panel.setStatus(state.status);
   if (state.macAppStore) {
-    app.querySelector("#request-accessibility")?.closest(".permission-row")?.setAttribute("hidden", "");
     const policy = app.querySelector("#open-privacy-policy");
     policy.hidden = false;
     policy.addEventListener("click", () => invoke("open_privacy_policy").catch(console.error));

@@ -416,6 +416,7 @@ function y(s, { nested = false } = {}){
 const I=["keyboard", "mouse"];
 const inputMonitoringPurpose = "Keyboard and mouse reactions in other apps. Input stays on this Mac.";
 const reopenForInputSync = "Quit and reopen Catz to start input sync.";
+const enableInputMonitoring = "Open Input Monitoring and turn on Catz.";
 
 function mountInputMonitoring(query) {
   const status = query("#input-monitoring-status");
@@ -425,8 +426,9 @@ function mountInputMonitoring(query) {
   const action = query("#input-monitoring-action");
   const feedback = query("#input-monitoring-feedback");
   const overview = query("#input-monitoring-overview");
+  const purpose = query("#input-monitoring-purpose");
+  const reopenNote = query("#input-monitoring-reopen-note");
   let permissions;
-  let requestedAccess = false;
   let pending = false;
 
   function render() {
@@ -438,11 +440,12 @@ function mountInputMonitoring(query) {
     enableStep.hidden = granted;
     help.hidden = granted;
     overview.hidden = permissions.listenerRunning;
-    setLocalizedText(query("#input-monitoring-overview-note"), granted ? reopenForInputSync : inputMonitoringPurpose);
+    setLocalizedText(query("#input-monitoring-overview-note"), granted ? reopenForInputSync : enableInputMonitoring);
+    setLocalizedText(purpose, granted && !permissions.listenerRunning ? reopenForInputSync : inputMonitoringPurpose);
+    reopenNote.hidden = granted;
     action.hidden = false;
     action.classList.toggle("primary-button", !granted);
     action.classList.toggle("secondary-button", granted);
-    setLocalizedText(action, granted || requestedAccess ? "Open System Settings" : "Request Access…");
   }
 
   action.addEventListener("click", async () => {
@@ -450,19 +453,14 @@ function mountInputMonitoring(query) {
     pending = true;
     action.setAttribute("aria-disabled", "true");
     setLocalizedText(feedback, "");
-    const request = !permissions.inputMonitoring && !requestedAccess;
     try {
-      await b(request ? "request_input_monitoring" : "open_input_monitoring_settings");
+      await b("open_input_monitoring_settings");
     } catch (error) {
       console.warn("Input Monitoring action failed", error);
-      setLocalizedText(feedback, request
-        ? "Couldn’t request access. You can open System Settings to continue."
-        : "Couldn’t open System Settings. Search your Mac’s settings for Input Monitoring.");
+      setLocalizedText(feedback, "Couldn’t open System Settings. Search your Mac’s settings for Input Monitoring.");
     } finally {
-      if (request) requestedAccess = true;
       pending = false;
       action.removeAttribute("aria-disabled");
-      render();
     }
   });
 
@@ -570,7 +568,7 @@ function he(s){
               </div>
               <div class="input-monitoring-actions">
                 <p id="input-monitoring-purpose">${inputMonitoringPurpose}</p>
-                <button class="primary-button" type="button" id="input-monitoring-action" aria-describedby="input-monitoring-purpose" hidden>Request Access…</button>
+                <button class="primary-button" type="button" id="input-monitoring-action" aria-describedby="input-monitoring-purpose" hidden>Open Input Monitoring</button>
               </div>
               <p id="input-monitoring-feedback" role="status"></p>
               <div id="input-monitoring-setup" hidden>
@@ -587,6 +585,7 @@ function he(s){
                       </div>
                     </div>
                     <p>Turn on Catz</p>
+                    <p class="input-monitoring-step-note">Privacy &amp; Security → Input Monitoring</p>
                   </li>
                   <li>
                     <div class="input-monitoring-illustration input-monitoring-reopen-art" aria-hidden="true">
@@ -596,6 +595,7 @@ function he(s){
                       </div>
                     </div>
                     <p>Quit &amp; Reopen</p>
+                    <p class="input-monitoring-step-note" id="input-monitoring-reopen-note">If macOS asks</p>
                   </li>
                 </ol>
                 <details class="input-monitoring-help" id="input-monitoring-help">

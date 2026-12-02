@@ -2,7 +2,7 @@
 
 ## Audio
 
-Catz sound effects. The filenames are descriptive and stable; paths are referenced by `src/settings-panel.js` and `src/pet-stage.js`.
+Catz sound effects. Keep the filenames stable so the desktop app and preview can load them.
 
 | File | Purpose | Format |
 | --- | --- | --- |
@@ -11,6 +11,7 @@ Catz sound effects. The filenames are descriptive and stable; paths are referenc
 | `mouse-crisp.wav` | Crisp mouse click | 44.1 kHz / 16-bit / mono / 0.18 s |
 | `mouse-g502.wav` | Logitech G502 mouse click | 44.1 kHz / 16-bit / mono / 0.18 s |
 | `meow-handover.wav` | Meow during the handover duel | 44.1 kHz / 16-bit / mono / 3.0 s |
+| `meow-permission.wav` | Short meow when Mac input setup is needed, trimmed from the handover recording | 44.1 kHz / 16-bit / mono / 0.87 s |
 
 All WAV files were decoded and re-encoded as clean PCM with no RIFF INFO or source metadata.
 
