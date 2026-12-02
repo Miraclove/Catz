@@ -10,6 +10,7 @@ const runtime = [
   "src/ai-studio.js", "src/autostart.js", "src/back-markings.js",
   "src/cat-preview-editor.js", "src/cat-speech.js", "src/connect.js",
   "src/desk-devices.js", "src/face-markings.js", "src/i18n-data.js", "src/i18n.js",
+  "src/language-picker.js",
   "src/native-overlay.js", "src/pet-menu.js", "src/pet-stage.js", "src/plugin-host.js",
   "src/settings-main.js", "src/settings-panel.js", "src/studio.js", "src/styles.css",
   "src/tray-menu.js", "src/updates.js", "src/vision-provider.js",

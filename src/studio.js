@@ -1,6 +1,7 @@
-import { getLanguage, LANGUAGES, normalizeLanguage, setLanguage, setLocalizedText } from "./i18n.js";
+import { setLocalizedText } from "./i18n.js";
 import { ADD_YOUR_CAT_TITLE, installAiStudio } from "./ai-studio.js";
 import { installConnect } from "./connect.js";
+import { installLanguagePicker } from "./language-picker.js";
 
 const ICONS = {
   ai: '<path d="M12 3.5 13.8 8l4.5 1.8-4.5 1.8L12 16l-1.8-4.4L5.7 9.8 10.2 8 12 3.5Z"/><path d="M18.5 15.5 19.4 17.7l2.2.9-2.2.9-.9 2.2-.9-2.2-2.2-.9 2.2-.9.9-2.2Z"/><path d="M5 15.5 5.7 17l1.5.6-1.5.6L5 19.7l-.6-1.5-1.5-.6 1.5-.6.6-1.5Z"/>',
@@ -15,10 +16,11 @@ function el(tag, className, text) {
   return node;
 }
 
-export function installStudio({ root, invoke, settings, macAppStore = false }) {
+export function installStudio({ root, invoke, settings, macAppStore = false, macOS = false }) {
   const settingsPanel = root.querySelector("#settings");
   if (!settingsPanel) return;
-  const nav = settingsPanel.querySelector(".panel-sidebar nav");
+  const sidebar = settingsPanel.querySelector(".panel-sidebar");
+  const nav = sidebar.querySelector("nav");
   const scroll = settingsPanel.querySelector(".panel-scroll");
   const builtInSections = [...scroll.querySelectorAll(":scope > section")];
   const builtInButtons = [...nav.querySelectorAll("button")];
@@ -60,36 +62,11 @@ export function installStudio({ root, invoke, settings, macAppStore = false }) {
     sections[page.id] = section;
   }
 
-  const languagePicker = el("div", "language-picker");
-  const languageLabel = el("label", "", "Language");
-  languageLabel.htmlFor = "catz-language";
-  const languageSelect = el("select", "language-select");
-  languageSelect.id = "catz-language";
-  for (const language of LANGUAGES) {
-    const option = new Option(language.label, language.id);
-    option.translate = false;
-    languageSelect.append(option);
-  }
-  const syncLanguage = (language) => {
-    languageSelect.value = normalizeLanguage(language);
-  };
-  syncLanguage(settings.language);
-  languagePicker.append(languageLabel, languageSelect);
-  const sidebar = settingsPanel.querySelector(".panel-sidebar");
-  const footer = sidebar?.querySelector(".panel-footer");
-  if (sidebar && footer) sidebar.insertBefore(languagePicker, footer);
-  languageSelect.addEventListener("change", async () => {
-    const language = languageSelect.value;
-    languageSelect.disabled = true;
-    try {
-      const updated = await invoke("update_settings", { patch: { language } });
-      setLanguage(updated.language);
-    } catch (error) {
-      toast(String(error?.message ?? error));
-    } finally {
-      syncLanguage(getLanguage());
-      languageSelect.disabled = false;
-    }
+  const syncLanguage = installLanguagePicker(sidebar, {
+    language: settings.language,
+    macOS,
+    save: (language) => invoke("update_settings", { patch: { language } }),
+    onError: toast,
   });
 
   function showStudio(id) {

@@ -34,6 +34,7 @@ pub fn get_settings_state(runtime: State<'_, Runtime>, updates: State<'_, crate:
         "settings": runtime.settings(),
         "status": runtime.status(),
         "version": env!("CARGO_PKG_VERSION"),
+        "platform": std::env::consts::OS,
         "macAppStore": platform::MAC_APP_STORE,
         "update": updates.offer(),
     })

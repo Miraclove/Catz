@@ -36,7 +36,13 @@ try {
     policy.hidden = false;
     policy.addEventListener("click", () => invoke("open_privacy_policy").catch(console.error));
   }
-  const syncStudioLanguage = installStudio({ root: app, invoke, settings: state.settings, macAppStore: state.macAppStore });
+  const syncStudioLanguage = installStudio({
+    root: app,
+    invoke,
+    settings: state.settings,
+    macAppStore: state.macAppStore,
+    macOS: state.platform === "macos",
+  });
   installAutostartSettings({ root: app, invoke });
   if (!state.macAppStore) {
     const updates = installUpdateSettings({ root: app, invoke, version: state.version, initialOffer: state.update });
