@@ -6,3 +6,12 @@ artifacts/
 src-tauri/target/
 .DS_Store
 *.log
+
+# Keep Apple signing files out of Git.
+*.[pP]8
+*.[pP]12
+*.[pP][fF][xX]
+*.[cC][eE][rR]
+*.certSigningRequest
+*.mobileprovision
+*.provisionprofile
