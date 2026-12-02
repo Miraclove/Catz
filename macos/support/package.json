@@ -1,0 +1,9 @@
+{
+  "name": "catz-macos-render-tools",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "svgpath": "2.6.0"
+  }
+}

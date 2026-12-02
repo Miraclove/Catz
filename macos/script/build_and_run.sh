@@ -3,10 +3,13 @@ set -euo pipefail
 
 project=$(cd "$(dirname "$0")/.." && pwd)
 repo=$(dirname "$project")
-mode=${1:-run}
-case "$mode" in
-  run|--settings|--build-only|--universal) ;;
-  *) echo "Usage: $0 [--settings|--build-only|--universal]" >&2; exit 2 ;;
+mode=${1:---build-only}
+universal=false
+case "$mode:${2:-}:$#" in
+  --build-only:--universal:2) universal=true ;;
+  --universal::1) mode=--build-only; universal=true ;;
+  --build-only::0|--build-only::1|run::1|--settings::1) ;;
+  *) echo "Usage: $0 [--build-only [--universal] | run | --settings]" >&2; exit 2 ;;
 esac
 
 dist="$project/dist"
@@ -36,7 +39,7 @@ build_binary() {
   /usr/bin/install -m 755 "$bin_path/CatzMac" "$output"
 }
 
-if [[ "$mode" == --universal ]]; then
+if [[ "$universal" == true ]]; then
   build_binary release arm64 "$stage/CatzMac-arm64"
   build_binary release x86_64 "$stage/CatzMac-x86_64"
   /usr/bin/lipo -create "$stage/CatzMac-arm64" "$stage/CatzMac-x86_64" -output "$binary"
@@ -51,6 +54,9 @@ fi
 
 cp "$project/support/Info.plist" "$contents/Info.plist"
 cp "$project/support/Labels.json" "$contents/Resources/Labels.json"
+cp "$project/support/CanvasAdapter.js" "$contents/Resources/CanvasAdapter.js"
+node "$project/support/build-renderer.mjs" "$contents/Resources/DesktopRenderer.js"
+node "$project/support/build-menu-glyphs.mjs" "$contents/Resources/MenuGlyphs.json"
 cp "$repo/src-tauri/icons/icon.icns" "$contents/Resources/Catz.icns"
 cp "$repo/assets/keyboard-mx-clear.wav" "$repo/assets/mouse-crisp.wav" "$contents/Resources/"
 /usr/bin/plutil -lint "$contents/Info.plist" "$project/support/Preview.entitlements"

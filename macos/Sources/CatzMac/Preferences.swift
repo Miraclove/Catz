@@ -2,6 +2,12 @@ import AppKit
 import SwiftUI
 
 struct CatProfile: Identifiable, Codable, Equatable {
+    struct Marking: Codable, Equatable {
+        var kind: String?
+        var color: String
+        var points: [[Double]]
+    }
+
     var id: String
     var name: String
     var fur: String
@@ -9,11 +15,14 @@ struct CatProfile: Identifiable, Codable, Equatable {
     var iris: String
     var whisker: String
     var point: String?
+    var legs: String?
     var ears: String?
     var faceMask: String?
     var muzzle: String?
     var chest: String?
     var paws: String?
+    var faceMarkings: [Marking]?
+    var backMarkings: [Marking]?
     var tabby: Bool = false
     var blaze: Bool = false
 
@@ -36,7 +45,6 @@ struct CatProfile: Identifiable, Codable, Equatable {
         isBuiltIn ? Labels.text(name, language) : name
     }
 
-    var hasDarkFur: Bool { NSColor(hex: fur).luminance < 0.43 }
 }
 
 struct Preferences: Codable, Equatable {
@@ -50,12 +58,17 @@ struct Preferences: Codable, Equatable {
     var paused = false
     var privacyMode = false
     var showKeyBubbles = true
+    var showKeyLabels: Bool?
     var keyboardSound = false
     var mouseSound = false
     var customCats: [CatProfile] = []
 
     var profiles: [CatProfile] { CatProfile.builtIn + customCats }
     var selectedCat: CatProfile { profiles.first { $0.id == breed } ?? .black }
+    var keycapLabels: Bool {
+        get { showKeyLabels ?? false }
+        set { showKeyLabels = newValue }
+    }
 }
 
 @MainActor
@@ -71,6 +84,7 @@ final class CatzModel: ObservableObject {
     }
     @Published private(set) var activeCat: CatProfile
     @Published private(set) var portrait: NSImage
+    private(set) var hasActivePortrait = false
     @Published var isVisible = true
     @Published var inputConnected = false
 
@@ -81,17 +95,18 @@ final class CatzModel: ObservableObject {
         self.defaults = defaults
         var loaded = defaults.data(forKey: "preferences")
             .flatMap { try? JSONDecoder().decode(Preferences.self, from: $0) } ?? Preferences()
-        loaded.scale = min(1.5, max(0.65, loaded.scale))
+        loaded.scale = min(1.4, max(0.65, loaded.scale))
         if !Labels.languages.contains(where: { $0.id == loaded.language }) { loaded.language = "en" }
         preferences = loaded
         activeCat = loaded.selectedCat
-        portrait = CatRenderer.portrait(of: loaded.selectedCat)
+        portrait = Bundle.main.url(forResource: "Catz", withExtension: "icns")
+            .flatMap(NSImage.init(contentsOf:)) ?? NSImage(size: NSSize(width: 64, height: 64))
     }
 
-    func activate(_ cat: CatProfile) {
-        guard activeCat != cat else { return }
+    func activate(_ cat: CatProfile, portrait: NSImage) {
         activeCat = cat
-        portrait = CatRenderer.portrait(of: cat)
+        self.portrait = portrait
+        hasActivePortrait = true
     }
 
     func save(_ draft: CatProfile) {

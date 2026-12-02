@@ -1,4 +1,6 @@
 import AppKit
+import Carbon
+import OSLog
 
 @MainActor
 final class PetView: NSView {
@@ -8,41 +10,44 @@ final class PetView: NSView {
     var onPortrait: (() -> Void)?
 
     private let model: CatzModel
+    private let scene: DesktopScene
     private let startedAt = ProcessInfo.processInfo.systemUptime
-    private var pose = PetPose()
-    private var leftAt = -Double.infinity
-    private var rightAt = -Double.infinity
-    private var mouseAt = -Double.infinity
-    private var bubble: (label: String, expires: Double)?
-    private var nextPrivatePaw: Paw = .left
+    private var lastFrame: TimeInterval?
+    private var displayedImage: NSImage?
+    private var input = SceneInput()
+    private var notificationUntil: TimeInterval?
     private var dragAnchor: NSPoint?
     private var dragOrigin: NSPoint?
     private var changedPosition = false
-    private var handover: (outgoing: CatProfile, incoming: CatProfile, start: Double)?
+    private var drawingErrorReported = false
+    private var systemReducedMotion = false
 
-    init(model: CatzModel) {
+    init(model: CatzModel, scene: DesktopScene) {
         self.model = model
-        super.init(frame: CGRect(origin: .zero, size: CatRenderer.sceneSize))
+        self.scene = scene
+        super.init(frame: CGRect(origin: .zero, size: DesktopScene.size))
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
+        configure(animate: false)
         updateAccessibility()
     }
 
     @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Use init(model:)") }
+    required init?(coder: NSCoder) { fatalError("Use init(model:scene:)") }
 
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    func select(_ cat: CatProfile) {
-        let current = model.activeCat
-        let animated = model.preferences.handoverAnimation && !reducedMotion && model.isVisible
-        if animated && cat.id != current.id {
-            handover = (current, cat, ProcessInfo.processInfo.systemUptime)
-        } else {
-            handover = nil
-            activate(cat)
+    func configure(animate: Bool = true) {
+        let now = ProcessInfo.processInfo.systemUptime
+        systemReducedMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        do {
+            try scene.configure(model.preferences, at: (now - startedAt) * 1_000,
+                                animate: animate && model.isVisible,
+                                reducedMotion: model.preferences.reducedMotion || systemReducedMotion)
+        } catch {
+            report(error)
         }
     }
 
@@ -50,124 +55,81 @@ final class PetView: NSView {
         let name = model.activeCat.displayName(language: model.preferences.language)
         let label = model.label("{cat} sits by the keyboard and mouse").replacingOccurrences(of: "{cat}", with: name)
         setAccessibilityLabel(label)
-        setAccessibilityHelp(bubble.map { model.label($0.label) })
+        setAccessibilityHelp(notificationUntil.map { _ in model.label("Test notification") })
     }
 
-    private var reducedMotion: Bool {
-        model.preferences.reducedMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-    }
+    func clearFeedback() { input.clear() }
 
-    private func activate(_ cat: CatProfile) {
-        guard model.activeCat != cat else { return }
-        model.activate(cat)
-        updateAccessibility()
-        onPortrait?()
-    }
-
-    func finishHandover() {
-        if let handover { activate(handover.incoming) }
-        handover = nil
-    }
-
-    func clearFeedback() {
-        leftAt = -.infinity
-        rightAt = -.infinity
-        mouseAt = -.infinity
-        bubble = nil
-        updateAccessibility()
-        needsDisplay = true
-    }
-
-    func receive(_ input: PetInput) {
-        let preferences = model.preferences
-        guard !preferences.paused else { return }
-        let now = ProcessInfo.processInfo.systemUptime
-        switch input {
-        case let .key(paw, label):
-            if paw == .left { leftAt = now } else { rightAt = now }
-            if preferences.showKeyBubbles, let label { bubble = (label, now + 1.0) }
-        case .anonymousKey:
-            if nextPrivatePaw == .left { leftAt = now } else { rightAt = now }
-            nextPrivatePaw = nextPrivatePaw == .left ? .right : .left
-        case let .click(label):
-            mouseAt = now
-            if preferences.showKeyBubbles && !preferences.privacyMode { bubble = (label, now + 1.0) }
-        case let .scroll(up):
-            mouseAt = now
-            if preferences.showKeyBubbles && !preferences.privacyMode { bubble = (up ? "↑ Scroll" : "↓ Scroll", now + 1.0) }
-        }
-        updateAccessibility()
+    @discardableResult
+    func receive(_ event: PetInput) -> Bool {
+        guard !model.preferences.paused else { return false }
+        return input.receive(event, at: Date().timeIntervalSince1970 * 1_000)
     }
 
     func showTestReaction() {
-        let now = ProcessInfo.processInfo.systemUptime
-        leftAt = now
-        rightAt = now
-        bubble = ("Test notification", now + 5)
+        notificationUntil = ProcessInfo.processInfo.systemUptime + 5
         updateAccessibility()
         needsDisplay = true
     }
 
-    func tick(_ now: Double, pointer: NSPoint) {
-        guard let window, model.isVisible else { return }
-        let point = pointInScene(at: pointer, window: window)
-        if dragAnchor == nil {
-            let ignore = !CatRenderer.interactive(at: point, passThrough: model.preferences.clickThrough)
-            if ignore != window.ignoresMouseEvents { window.ignoresMouseEvents = ignore }
+    func tick(_ now: TimeInterval, pointer: NSPoint) {
+        guard let window, model.isVisible else {
+            lastFrame = nil
+            return
         }
+        if systemReducedMotion != NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { configure() }
+        let local = pointInScene(at: pointer, window: window)
+        let time = Date().timeIntervalSince1970 * 1_000
+        let delta = lastFrame.map { now - $0 } ?? 1.0 / 60
+        lastFrame = now
+        do {
+            let preferences = model.preferences
+            try scene.receive(input.frame(cursor: local, preferences: preferences,
+                                          secure: IsSecureEventInputEnabled(), time: time), at: time)
+            let (breed, image) = try scene.draw(elapsed: (now - startedAt) * 1_000, time: time, delta: delta,
+                                                scale: window.backingScaleFactor)
+            displayedImage = NSImage(cgImage: image, size: DesktopScene.size)
+            let cat = preferences.profiles.first { $0.id == breed } ?? .black
+            if model.activeCat != cat || !model.hasActivePortrait {
+                model.activate(cat, portrait: try scene.portrait(cat))
+                updateAccessibility()
+                onPortrait?()
+            }
 
-        pose.time = now - startedAt
-        pose.reducedMotion = reducedMotion
-        let gaze = model.preferences.paused ? .zero : CGPoint(x: limit((point.x - 207) / 220), y: limit((point.y - 125) / 175))
-        pose.gaze.x += (gaze.x - pose.gaze.x) * 0.12
-        pose.gaze.y += (gaze.y - pose.gaze.y) * 0.12
-        pose.leftTap = pulse(now - leftAt, duration: 0.20)
-        pose.rightTap = pulse(now - rightAt, duration: 0.20)
-        pose.mouseTap = pulse(now - mouseAt, duration: 0.36)
-
-        if let handover {
-            let progress = (now - handover.start) / 0.90
-            if progress >= 0.50 { activate(handover.incoming) }
-            if progress >= 1 || reducedMotion { finishHandover() }
+            if dragAnchor == nil {
+                let interactive = try preferences.clickThrough ? recoveryRect.contains(local) : scene.hits(local)
+                if window.ignoresMouseEvents == interactive { window.ignoresMouseEvents = !interactive }
+            }
+        } catch {
+            report(error)
         }
-        if let bubble, now >= bubble.expires {
-            self.bubble = nil
+        if let notificationUntil, now >= notificationUntil {
+            self.notificationUntil = nil
             updateAccessibility()
         }
         needsDisplay = true
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        guard let context = NSGraphicsContext.current?.cgContext else { return }
-        context.clear(bounds)
-        context.saveGState()
-        context.scaleBy(x: bounds.width / CatRenderer.sceneSize.width, y: bounds.height / CatRenderer.sceneSize.height)
-        CatRenderer.drawDesk(pose: pose, in: context)
-        if let handover {
-            let phase = CGFloat(min(1, max(0, (ProcessInfo.processInfo.systemUptime - handover.start) / 0.90)))
-            let easing = phase * phase * (3 - 2 * phase)
-            CatRenderer.drawCat(handover.outgoing, pose: pose, shift: -103 * easing, opacity: 1 - easing, in: context)
-            CatRenderer.drawCat(handover.incoming, pose: pose, shift: 105 * (1 - easing), opacity: easing, in: context)
-        } else {
-            CatRenderer.drawCat(model.activeCat, pose: pose, in: context)
-        }
-        if let bubble { drawBubble(model.label(bubble.label), in: context) }
-        if model.preferences.clickThrough { drawRecovery(in: context) }
-        context.restoreGState()
+        NSColor.clear.setFill()
+        dirtyRect.fill(using: .copy)
+        displayedImage?.draw(in: bounds, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        if notificationUntil != nil { drawNotification() }
+        if model.preferences.clickThrough { drawRecovery() }
     }
 
     override func mouseDown(with event: NSEvent) {
         guard let window else { return }
         let point = NSEvent.mouseLocation
         if model.preferences.clickThrough {
-            if CatRenderer.recoveryRect.contains(pointInScene(at: point, window: window)) { onRestore?() }
+            if recoveryRect.contains(pointInScene(at: point, window: window)) { onRestore?() }
             return
         }
         if event.modifierFlags.contains(.control) {
             onMenu?(point)
             return
         }
-        if !model.inputConnected { receive(.click("Left click")) }
+        if !model.inputConnected { receive(.mouse("MouseLeft", down: true)) }
         dragAnchor = point
         dragOrigin = window.frame.origin
         changedPosition = false
@@ -184,6 +146,7 @@ final class PetView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
+        if !model.inputConnected { receive(.mouse("MouseLeft", down: false)) }
         if changedPosition { onMove?() }
         dragAnchor = nil
         dragOrigin = nil
@@ -201,43 +164,63 @@ final class PetView: NSView {
         return true
     }
 
-    override func accessibilityPerformPress() -> Bool { accessibilityPerformShowMenu() }
-
-    private func pointInScene(at point: NSPoint, window: NSWindow) -> CGPoint {
-        let local = convert(window.convertPoint(fromScreen: point), from: nil)
-        return CGPoint(x: local.x * CatRenderer.sceneSize.width / bounds.width,
-                       y: local.y * CatRenderer.sceneSize.height / bounds.height)
+    override func accessibilityPerformPress() -> Bool {
+        if model.preferences.clickThrough, let onRestore {
+            onRestore()
+            return true
+        }
+        return accessibilityPerformShowMenu()
     }
 
-    private func limit(_ value: CGFloat) -> CGFloat { min(1, max(-1, value)) }
-
-    private func pulse(_ elapsed: Double, duration: Double) -> CGFloat {
-        guard elapsed >= 0, elapsed < duration else { return 0 }
-        return CGFloat(sin(.pi * pow(elapsed / duration, 0.62))) * (reducedMotion ? 0.55 : 1)
+    func menuFaceOnScreen() -> CGRect? {
+        guard let window, let face = try? scene.headBounds() else { return nil }
+        return window.convertToScreen(convert(face, to: nil))
     }
 
-    private func drawBubble(_ text: String, in context: CGContext) {
+    private func pointInScene(at pointer: NSPoint, window: NSWindow) -> CGPoint {
+        convert(window.convertPoint(fromScreen: pointer), from: nil)
+    }
+
+    private var recoveryRect: CGRect {
+        let width = (model.label("Restore") as NSString).size(withAttributes: recoveryText).width
+        return CGRect(x: 15, y: bounds.maxY - 49, width: width.rounded(.up) + 39, height: 34)
+    }
+
+    private var recoveryText: [NSAttributedString.Key: Any] {
+        [.font: NSFont.systemFont(ofSize: 11, weight: .bold), .foregroundColor: NSColor(hex: "#4f6b55")]
+    }
+
+    private func drawRecovery() {
+        let rect = recoveryRect
+        let path = NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: 11, yRadius: 11)
+        NSColor(hex: "#f3f8ed").withAlphaComponent(0.88).setFill()
+        path.fill()
+        NSColor(hex: "#614e39").withAlphaComponent(0.13).setStroke()
+        path.stroke()
+        NSImage(systemSymbolName: "leaf", accessibilityDescription: nil)?.draw(in: CGRect(x: rect.minX + 8, y: rect.midY - 7.5,
+                                                                                          width: 15, height: 15))
+        (model.label("Restore") as NSString).draw(at: CGPoint(x: rect.minX + 28, y: rect.midY - 7), withAttributes: recoveryText)
+    }
+
+    private func drawNotification() {
+        let message = model.label("Test notification") as NSString
         let attributes: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor(hex: "#342d26"),
         ]
-        let string = text as NSString
-        let size = string.size(withAttributes: attributes)
-        let rect = CGRect(x: 207 - (size.width + 22) / 2, y: 26, width: size.width + 22, height: 27)
-        let path = CatRenderer.rounded(rect, 10)
-        CatRenderer.fill(path, NSColor(hex: "#fff8ec"), in: context)
-        CatRenderer.stroke(path, NSColor(hex: "#d6cbbb"), width: 1, in: context)
-        string.draw(at: CGPoint(x: rect.minX + 11, y: rect.midY - size.height / 2), withAttributes: attributes)
+        let textSize = message.size(withAttributes: attributes)
+        let rect = CGRect(x: 230 - (textSize.width + 22) / 2, y: 64, width: textSize.width + 22, height: 27)
+        let path = NSBezierPath(roundedRect: rect, xRadius: 10, yRadius: 10)
+        NSColor(hex: "#fff8ec").setFill()
+        path.fill()
+        NSColor(hex: "#d6cbbb").setStroke()
+        path.stroke()
+        message.draw(at: CGPoint(x: rect.minX + 11, y: rect.midY - textSize.height / 2), withAttributes: attributes)
     }
 
-    private func drawRecovery(in context: CGContext) {
-        let rect = CatRenderer.recoveryRect
-        let path = CatRenderer.rounded(rect, 11)
-        CatRenderer.fill(path, NSColor(hex: "#edf2e4"), in: context)
-        CatRenderer.stroke(path, NSColor(hex: "#becbb2"), width: 1, in: context)
-        let leaf = CGMutablePath()
-        leaf.move(to: CGPoint(x: rect.midX - 8, y: rect.midY + 7))
-        leaf.addQuadCurve(to: CGPoint(x: rect.midX + 9, y: rect.midY - 9), control: CGPoint(x: rect.midX - 9, y: rect.midY - 10))
-        leaf.addQuadCurve(to: CGPoint(x: rect.midX - 8, y: rect.midY + 7), control: CGPoint(x: rect.midX + 10, y: rect.midY + 7))
-        CatRenderer.fill(leaf, NSColor(hex: "#66836a"), in: context)
+    private func report(_ error: Error) {
+        guard !drawingErrorReported else { return }
+        drawingErrorReported = true
+        Logger(subsystem: "com.miraclove.catz.swift-preview", category: "renderer")
+            .error("Catz drawing failed: \(error.localizedDescription, privacy: .public)")
     }
 }

@@ -2213,14 +2213,15 @@ export function createPetPreview(canvas){
 class Ts{
   canvas;
   ctx;
-  constructor(e){
+  constructor(e, pixelRatio){
     this.canvas=e;
+    this.pixelRatio=pixelRatio;
     const n=e.getContext("2d");
     if(!n)throw new Error("Canvas 2D is not available on this system.");
     this.ctx=n, this.resize()
   }
   resize(){
-    const e=Math.min(window.devicePixelRatio||1, 2.5);
+    const e=Math.min(this.pixelRatio??(window.devicePixelRatio||1), 2.5);
     this.canvas.width=Math.round(C.width*e), this.canvas.height=Math.round(C.height*e), this.canvas.style.width="100%", this.canvas.style.height="100%"
   }
   clear(){
@@ -2277,6 +2278,75 @@ class Ts{
   }
   
 }
+// Both desktop hosts use the same pose, handover and drawing code. The
+// native host supplies a canvas backed by Core Graphics.
+export function createDesktopScene(canvas, options = {}) {
+  const painter = new Ts(canvas, options.pixelRatio);
+  const animation = new Je($e);
+  const handover = new os();
+  let settings = { ...$e };
+  let started = false;
+  let transition = null;
+
+  function start(wallTime) {
+    if (started) return;
+    animation.lastAction = wallTime;
+    started = true;
+  }
+
+  function configure(preferences, time, animate = false) {
+    settings = { ...$e, ...preferences };
+    for (const profile of settings.customCats ?? []) {
+      if (profile?.id) Dt[profile.id] = paletteFromProfile(profile);
+    }
+    if (!Object.hasOwn(Dt, settings.breed)) settings.breed = "black";
+    if (settings.language) setLanguage(settings.language);
+    animation.configure(settings);
+    handover.select(settings.breed, time, animate && settings.handoverAnimation && !settings.reducedMotion && !settings.paused);
+  }
+
+  return {
+    configure,
+    receive(input, wallTime) {
+      start(wallTime);
+      animation.receive(input, wallTime);
+    },
+    draw(elapsed, wallTime, delta) {
+      start(wallTime);
+      const pose = animation.update(delta, wallTime);
+      transition = handover.frame(elapsed, settings.scale);
+      if (transition) pose.bubbles.length = 0;
+      painter.draw(pose, settings, wallTime, transition);
+      return transition?.resident?.breed ?? transition?.visitor?.breed ?? settings.breed;
+    },
+    hits(x, y) {
+      const pose = animation.pose;
+      const rounded = value => Math.round(value / 3) * 3;
+      const offset = kt(pose);
+      const regions = On(settings.scale, {
+        x: Math.round(pose.mouse.x), y: Math.round(pose.mouse.y),
+      }, rounded(pose.tail), rounded(pose.tailTip), {
+        x: rounded(offset.x), y: rounded(offset.y),
+      }, {
+        x: rounded(pose.trunk.x), y: rounded(pose.trunk.y),
+      }, Yt(pose), transition ? ms(transition, pose) : undefined);
+      return regions.some(region => x >= region.x && y >= region.y
+        && x <= region.x + region.width && y <= region.y + region.height);
+    },
+    resize(pixelRatio) {
+      if (painter.pixelRatio === pixelRatio) return;
+      painter.pixelRatio = pixelRatio;
+      painter.resize();
+    },
+    head() {
+      return transition ? null : speechHead(animation.pose, settings.scale);
+    },
+    portrait(target, breed = settings.breed, profile = null) {
+      drawDesktopIcon(target, profile ? paletteFromProfile(profile) : Dt[breed] ?? Dt.black);
+    },
+  };
+}
+
 const ws="/assets/meow-handover.wav", ze=(Tt.duelEnd-Tt.braceEnd)/1e3;
 class Ss{
   context;

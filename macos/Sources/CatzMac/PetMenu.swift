@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-enum MenuAction: CaseIterable {
+enum MenuAction: Hashable {
     case settings, pause, privacy, visibility, quit
 
     @MainActor
@@ -16,20 +16,21 @@ enum MenuAction: CaseIterable {
     }
 
     @MainActor
-    func symbol(_ model: CatzModel) -> String {
+    func glyph(_ model: CatzModel) -> String {
         switch self {
-        case .settings: "slider.horizontal.3"
-        case .pause: model.preferences.paused ? "play" : "pause"
-        case .privacy: "shield"
-        case .visibility: model.isVisible ? "eye.slash" : "eye"
-        case .quit: "power"
+        case .settings: "settings"
+        case .pause: model.preferences.paused ? "resume" : "pause"
+        case .privacy: "privacy"
+        case .visibility: model.isVisible ? "toggle" : "show"
+        case .quit: "quit"
         }
     }
 }
 
 @MainActor
-private final class MenuSelection: ObservableObject {
-    @Published var action: MenuAction?
+fileprivate final class MenuSelection: ObservableObject {
+    @Published var focused: MenuAction?
+    @Published var hovered: MenuAction?
 }
 
 @MainActor
@@ -45,17 +46,21 @@ final class PetMenu: NSObject, NSWindowDelegate {
         }
     }
 
+    private static let width: CGFloat = 214
+    private static let petEntries: [MenuAction?] = [.settings, .pause, .privacy, .visibility, nil, .quit]
+    private static let trayEntries: [MenuAction?] = [.visibility, .settings, nil, .pause, .privacy, nil, .quit]
+
     private let model: CatzModel
     private let selection = MenuSelection()
-    private let size = NSSize(width: 234, height: 257)
     private let panel: Panel
+    private var entries = PetMenu.petEntries
     private var outsideClick: Any?
     var perform: ((MenuAction) -> Void)?
 
     init(model: CatzModel) {
         self.model = model
-        panel = Panel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel],
-                      backing: .buffered, defer: true)
+        panel = Panel(contentRect: CGRect(x: 0, y: 0, width: Self.width, height: 248),
+                      styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         super.init()
         panel.isOpaque = false
         panel.backgroundColor = .clear
@@ -66,22 +71,38 @@ final class PetMenu: NSObject, NSWindowDelegate {
         panel.isReleasedWhenClosed = false
         panel.delegate = self
         panel.onKey = { [weak self] code in self?.handleKey(code) ?? false }
-        panel.contentView = NSHostingView(rootView: MenuCard(model: model, selection: selection) { [weak self] action in
-            self?.choose(action)
-        })
     }
 
-    func open(at anchor: NSPoint, belowStatusItem: Bool) {
+    func open(at anchor: NSPoint, belowStatusItem: Bool, stage: CGRect? = nil, catFace: CGRect? = nil) {
         let screen = NSScreen.screens.first { $0.frame.contains(anchor) } ?? NSScreen.main
-        guard let area = screen?.visibleFrame else { return }
-        selection.action = nil
-        var x = belowStatusItem ? anchor.x - size.width : anchor.x + 8
-        if !belowStatusItem && x + size.width > area.maxX { x = anchor.x - size.width - 8 }
-        let y = anchor.y - (belowStatusItem ? size.height : size.height / 2)
-        let origin = NSPoint(x: min(max(area.minX + 4, x), area.maxX - size.width - 4),
-                             y: min(max(area.minY + 4, y), area.maxY - size.height - 4))
+        guard let screenArea = screen?.visibleFrame else { return }
+        entries = belowStatusItem ? Self.trayEntries : Self.petEntries
+        selection.focused = nil
+        selection.hovered = nil
+        let content = NSHostingView(rootView: MenuCard(model: model, selection: selection, entries: entries) { [weak self] action in
+            self?.choose(action)
+        })
+        let size = NSSize(width: Self.width, height: content.fittingSize.height.rounded(.up))
+        let inset: CGFloat = belowStatusItem ? 4 : 8
+        let area = (stage?.intersection(screenArea) ?? screenArea).insetBy(dx: inset, dy: inset)
+        guard size.width <= area.width, size.height <= area.height else { return }
+        var origin: CGPoint
+        if belowStatusItem {
+            origin = CGPoint(x: anchor.x - size.width / 2, y: anchor.y - size.height)
+        } else {
+            let face = catFace.flatMap { $0.insetBy(dx: -3, dy: -3).contains(anchor) ? $0 : nil }
+            let after = max(anchor.x, face?.maxX ?? anchor.x) + inset
+            let before = min(anchor.x, face?.minX ?? anchor.x) - size.width - inset
+            let below = anchor.y - size.height - inset
+            origin = CGPoint(x: after + size.width <= area.maxX ? after : before,
+                             y: below >= area.minY ? below : anchor.y + inset)
+        }
+        origin.x = min(max(area.minX, origin.x), area.maxX - size.width)
+        origin.y = min(max(area.minY, origin.y), area.maxY - size.height)
+        content.frame = CGRect(origin: .zero, size: size)
+        panel.contentView = content
         panel.title = model.label("Settings")
-        panel.setFrame(NSRect(origin: origin, size: size), display: true)
+        panel.setFrame(CGRect(origin: origin, size: size), display: true)
         panel.makeKeyAndOrderFront(nil)
         if outsideClick == nil {
             outsideClick = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
@@ -106,98 +127,185 @@ final class PetMenu: NSObject, NSWindowDelegate {
     }
 
     private func handleKey(_ code: UInt16) -> Bool {
-        let actions = MenuAction.allCases
-        let index = selection.action.flatMap { actions.firstIndex(of: $0) }
+        let actions = entries.compactMap { $0 }
+        let index = selection.focused.flatMap { actions.firstIndex(of: $0) }
         switch code {
         case 53, 48: close()
-        case 36, 76: choose(selection.action ?? .settings)
-        case 125: selection.action = actions[((index ?? -1) + 1) % actions.count]
-        case 126: selection.action = actions[((index ?? 0) - 1 + actions.count) % actions.count]
-        case 115: selection.action = actions.first
-        case 119: selection.action = actions.last
+        case 36, 76:
+            if let action = selection.focused { choose(action) }
+        case 125: selection.focused = actions[((index ?? -1) + 1) % actions.count]
+        case 126: selection.focused = actions[((index ?? 0) - 1 + actions.count) % actions.count]
+        case 115: selection.focused = actions.first
+        case 119: selection.focused = actions.last
         default: return false
         }
         return true
     }
 }
 
+@MainActor
 private struct MenuCard: View {
     @ObservedObject var model: CatzModel
-    @ObservedObject var selection: MenuSelection
+    @ObservedObject fileprivate var selection: MenuSelection
+    var entries: [MenuAction?]
     var choose: (MenuAction) -> Void
 
-    private var coat: CatProfile { model.activeCat }
-    private var ink: Color { Color(nsColor: NSColor(hex: coat.hasDarkFur ? "#f9f3ee" : "#28222a")) }
-    private var paper: NSColor {
-        NSColor(hex: coat.hasDarkFur ? "#302b32" : "#fffaf3").mixed(with: NSColor(hex: coat.fur), by: 0.23)
-    }
-    private var accent: NSColor {
-        NSColor(hex: coat.hasDarkFur ? "#fff8ec" : "#191e22").mixed(with: NSColor(hex: coat.iris),
-                                                                            by: coat.hasDarkFur ? 0.70 : 0.33)
-    }
+    private var theme: MenuTheme { MenuTheme(coat: model.activeCat) }
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                Image(nsImage: model.portrait).resizable().frame(width: 36, height: 36).accessibilityHidden(true)
-                Text(verbatim: coat.displayName(language: model.preferences.language))
-                    .font(.system(size: 14, weight: .bold)).lineLimit(2)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 12)
-            .frame(height: 57)
-            .background(LinearGradient(colors: [Color(nsColor: paper.mixed(with: accent, by: 0.17)), Color(nsColor: paper)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing))
-            divider
+            header
             VStack(spacing: 0) {
-                ForEach(MenuAction.allCases, id: \.self) { action in
-                    if action == .quit { divider.padding(.horizontal, 7).padding(.vertical, 4) }
-                    row(action)
+                ForEach(entries.indices, id: \.self) { index in
+                    if let action = entries[index] {
+                        row(action, first: index == 0)
+                    } else {
+                        divider.padding(.horizontal, 8).padding(.vertical, 4)
+                    }
                 }
             }
             .padding(5)
-            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .foregroundStyle(ink)
-        .background(Color(nsColor: paper))
+        .padding(1)
+        .frame(width: 214)
+        .fixedSize(horizontal: false, vertical: true)
+        .foregroundStyle(theme.ink)
+        .background(theme.paper)
         .clipShape(RoundedRectangle(cornerRadius: 17))
-        .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(ink.opacity(0.16), lineWidth: 1).allowsHitTesting(false))
+        .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(theme.line, lineWidth: 1).allowsHitTesting(false))
         .accessibilityElement(children: .contain)
     }
 
-    private var divider: some View { Rectangle().fill(ink.opacity(0.10)).frame(height: 1) }
-
-    private func row(_ action: MenuAction) -> some View {
-        let selected = selection.action == action
-        let color = action == .quit ? Color(nsColor: NSColor(hex: coat.hasDarkFur ? "#f3c6b8" : "#854538")) : ink
-        return Button { choose(action) } label: {
-            HStack(spacing: 9) {
-                Image(systemName: action.symbol(model))
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(action == .quit ? color : Color(nsColor: accent))
-                    .frame(width: 25, height: 24)
-                    .background {
-                        if action == .settings { RoundedRectangle(cornerRadius: 7).fill(Color(nsColor: accent).opacity(0.14)) }
-                    }
+    private var header: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Image(nsImage: model.portrait).resizable().frame(width: 38, height: 38)
+                    .shadow(color: Color(nsColor: NSColor(hex: "#251916")).opacity(0.188), radius: 2, x: 0, y: 2)
                     .accessibilityHidden(true)
-                Text(verbatim: action.title(model)).font(.system(size: 13, weight: .medium)).lineLimit(2)
+                Text(verbatim: model.activeCat.displayName(language: model.preferences.language))
+                    .font(.custom("AvenirNext-Bold", size: 14)).lineLimit(2)
                 Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 56)
+            .background {
+                GeometryReader { proxy in
+                    let radians = 125.0 * Double.pi / 180
+                    let dx = CGFloat(sin(radians)), dy = CGFloat(-cos(radians))
+                    let width = proxy.size.width, height = proxy.size.height
+                    let half = (width * abs(dx) + height * abs(dy)) / 2
+                    LinearGradient(stops: [.init(color: theme.accentFill, location: 0), .init(color: theme.tint, location: 0.75)],
+                                   startPoint: UnitPoint(x: 0.5 - dx * half / width, y: 0.5 - dy * half / height),
+                                   endPoint: UnitPoint(x: 0.5 + dx * half / width, y: 0.5 + dy * half / height))
+                }
+            }
+            divider
+        }
+    }
+
+    private var divider: some View { Rectangle().fill(theme.line).frame(height: 1) }
+
+    private func row(_ action: MenuAction, first: Bool) -> some View {
+        let focused = selection.focused == action
+        let hovered = selection.hovered == action
+        let titleColor = action == .quit ? theme.quit : theme.ink
+        let glyphColor = action == .quit ? theme.quit : theme.accent
+        return Button { choose(action) } label: {
+            HStack(spacing: 8) {
+                MenuGlyph(name: action.glyph(model)).stroke(glyphColor, style: MenuGlyph.stroke(size: 16))
+                    .frame(width: 16, height: 16)
+                    .frame(width: 25, height: 25)
+                    .background(RoundedRectangle(cornerRadius: 7).fill(first ? theme.accentFill : .clear))
+                    .accessibilityHidden(true)
+                Text(verbatim: action.title(model)).font(.custom("AvenirNext-Medium", size: 13))
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 if action == .privacy && model.preferences.privacyMode {
-                    Image(systemName: "checkmark").font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(Color(nsColor: accent)).accessibilityHidden(true)
+                    MenuGlyph(name: "check").stroke(theme.accent, style: MenuGlyph.stroke(size: 12))
+                        .frame(width: 12, height: 12).frame(width: 16, height: 16)
+                        .background(Circle().fill(theme.accentFill))
+                        .accessibilityHidden(true)
                 }
             }
             .padding(.horizontal, 8)
-            .frame(height: 35)
+            .padding(.vertical, 4)
+            .frame(minHeight: 34)
             .contentShape(Rectangle())
-            .foregroundStyle(color)
-            .background(RoundedRectangle(cornerRadius: 9).fill(Color(nsColor: accent).opacity(selected ? 0.19 : 0)))
+            .foregroundStyle(titleColor)
+            .background(RoundedRectangle(cornerRadius: 9).fill(focused || hovered ? theme.hover : .clear))
+            .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(focused ? theme.accent : .clear, lineWidth: 2)
+                .allowsHitTesting(false))
         }
         .buttonStyle(.plain)
-        .onHover { hovered in
-            if hovered { selection.action = action }
-            else if selection.action == action { selection.action = nil }
+        .accessibilityAddTraits(action == .privacy && model.preferences.privacyMode ? .isSelected : [])
+        .onHover { hovering in
+            if hovering { selection.hovered = action }
+            else if selection.hovered == action { selection.hovered = nil }
         }
+    }
+}
+
+private struct MenuGlyph: Shape {
+    struct Segment: Decodable {
+        let command: String
+        let points: [CGFloat]
+    }
+    var name: String
+
+    private static let catalog: [String: [Segment]] =
+        Bundle.main.url(forResource: "MenuGlyphs", withExtension: "json")
+            .flatMap { try? Data(contentsOf: $0) }
+            .flatMap { try? JSONDecoder().decode([String: [Segment]].self, from: $0) } ?? [:]
+
+    static func stroke(size: CGFloat) -> StrokeStyle {
+        StrokeStyle(lineWidth: 1.65 * size / 24, lineCap: .round, lineJoin: .round)
+    }
+
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            for part in Self.catalog[name] ?? [] {
+                func point(_ index: Int) -> CGPoint {
+                    CGPoint(x: rect.minX + part.points[index] * rect.width / 24,
+                            y: rect.minY + part.points[index + 1] * rect.height / 24)
+                }
+                switch part.command {
+                case "M": path.move(to: point(0))
+                case "L": path.addLine(to: point(0))
+                case "C": path.addCurve(to: point(4), control1: point(0), control2: point(2))
+                case "Q": path.addQuadCurve(to: point(2), control: point(0))
+                case "Z": path.closeSubpath()
+                default: break
+                }
+            }
+        }
+    }
+}
+
+private struct MenuTheme {
+    let ink: Color
+    let quit: Color
+    let paper: Color
+    let tint: Color
+    let line: Color
+    let accent: Color
+    let accentFill: Color
+    let hover: Color
+
+    init(coat: CatProfile) {
+        let dark = NSColor(hex: coat.fur).luminance * 255 < 110
+        let base = NSColor(hex: dark ? "#302b32" : "#fffaf3")
+        let fur = NSColor(hex: coat.fur)
+        let iris = NSColor(hex: coat.iris)
+        func mix(_ from: NSColor, _ to: NSColor, _ amount: CGFloat) -> Color {
+            Color(nsColor: NSColor(hex: from.mixed(with: to, by: amount).rgbHex))
+        }
+        ink = Color(nsColor: NSColor(hex: dark ? "#f9f3ee" : "#28222a"))
+        quit = Color(nsColor: NSColor(hex: dark ? "#f3c6b8" : "#854538"))
+        paper = mix(base, fur, dark ? 0.3 : 0.13)
+        tint = mix(base, fur, dark ? 0.5 : 0.33)
+        line = mix(base, NSColor(hex: coat.edge), dark ? 0.58 : 0.31)
+        accent = mix(NSColor(hex: dark ? "#fff8ec" : "#191e22"), iris, dark ? 0.72 : 0.33)
+        accentFill = mix(base, iris, dark ? 0.16 : 0.28)
+        hover = mix(base, iris, dark ? 0.22 : 0.23)
     }
 }

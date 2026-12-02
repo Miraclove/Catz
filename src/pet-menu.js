@@ -1,6 +1,6 @@
 import { setLocalizedText } from "./i18n.js";
 
-const icons = {
+export const menuIcons = {
   settings: "M3 6h7m4 0h7M10 3v6M3 12h11m4 0h3m-7-3v6M3 18h4m4 0h10M7 15v6",
   pause: "M9 5v14m6-14v14",
   resume: "m9 5 10 7-10 7V5Z",
@@ -13,7 +13,7 @@ const icons = {
 };
 
 const icon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"
-  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
+  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${menuIcons[name]}"/></svg>`;
 
 const labels = {
   settings: "Settings", pause: "Pause input sync", privacy: "Privacy mode",

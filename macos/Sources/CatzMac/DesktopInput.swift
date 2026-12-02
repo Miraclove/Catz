@@ -1,31 +1,43 @@
 import AppKit
 import Carbon
 
-enum Paw { case left, right }
-
-enum PetInput {
-    case key(Paw, String?)
+enum PetInput: Equatable {
+    case key(String, down: Bool)
     case anonymousKey
-    case click(String)
+    case mouse(String, down: Bool)
     case scroll(up: Bool)
 }
 
 enum KeyFeedback {
-    // Labels describe the ANSI key cap. Catz never reads composed text from another app.
-    private static let labels: [Int64: String] = [
-        0: "A", 1: "S", 2: "D", 3: "F", 4: "H", 5: "G", 6: "Z", 7: "X", 8: "C", 9: "V",
-        11: "B", 12: "Q", 13: "W", 14: "E", 15: "R", 16: "Y", 17: "T", 18: "1", 19: "2",
-        20: "3", 21: "4", 22: "6", 23: "5", 24: "=", 25: "9", 26: "7", 27: "−", 28: "8",
-        29: "0", 30: "]", 31: "O", 32: "U", 33: "[", 34: "I", 35: "P", 36: "↵", 37: "L",
-        38: "J", 39: "’", 40: "K", 41: ";", 42: "\\", 43: ",", 44: "/", 45: "N", 46: "M",
-        47: ".", 48: "⇥", 49: "Space", 50: "`", 51: "⌫", 53: "esc", 123: "←", 124: "→", 125: "↓", 126: "↑",
+    // Matches the physical key identifiers sent by the existing desktop host.
+    private static let codes: [Int64: String] = [
+        0: "KeyA", 1: "KeyS", 2: "KeyD", 3: "KeyF", 4: "KeyH", 5: "KeyG",
+        6: "KeyZ", 7: "KeyX", 8: "KeyC", 9: "KeyV", 11: "KeyB", 12: "KeyQ",
+        13: "KeyW", 14: "KeyE", 15: "KeyR", 16: "KeyY", 17: "KeyT", 18: "Digit1",
+        19: "Digit2", 20: "Digit3", 21: "Digit4", 22: "Digit6", 23: "Digit5", 24: "Equal",
+        25: "Digit9", 26: "Digit7", 27: "Minus", 28: "Digit8", 29: "Digit0", 30: "BracketRight",
+        31: "KeyO", 32: "KeyU", 33: "BracketLeft", 34: "KeyI", 35: "KeyP", 36: "Enter",
+        37: "KeyL", 38: "KeyJ", 39: "Quote", 40: "KeyK", 41: "Semicolon", 42: "Backslash",
+        43: "Comma", 44: "Slash", 45: "KeyN", 46: "KeyM", 47: "Period", 48: "Tab",
+        49: "Space", 50: "Backquote", 51: "Backspace", 53: "Escape", 54: "MetaRight", 55: "MetaLeft",
+        56: "ShiftLeft", 57: "CapsLock", 58: "AltLeft", 59: "ControlLeft", 60: "ShiftRight", 61: "AltRight",
+        62: "ControlRight", 96: "F5", 97: "F6", 98: "F7", 99: "F3", 100: "F8",
+        101: "F9", 103: "F11", 109: "F10", 111: "F12", 118: "F4", 120: "F2",
+        122: "F1", 123: "ArrowLeft", 124: "ArrowRight", 125: "ArrowDown", 126: "ArrowUp",
     ]
-    private static let left: Set<Int64> = [0, 1, 2, 3, 5, 6, 7, 8, 9, 12, 13, 14, 15, 17, 18, 19, 20, 21, 23, 48, 50, 53]
+    private static let modifierMasks: [Int64: UInt64] = [
+        54: 0x10, 55: 0x08, 56: 0x02, 57: CGEventFlags.maskAlphaShift.rawValue, 58: 0x20, 59: 0x01,
+        60: 0x04, 61: 0x40, 62: 0x2000,
+    ]
 
-    static func event(keyCode: Int64, repeated: Bool, secure: Bool, privateMode: Bool) -> PetInput? {
-        guard !repeated, !secure else { return nil }
-        if privateMode { return .anonymousKey }
-        return .key(left.contains(keyCode) ? .left : .right, labels[keyCode])
+    static func event(keyCode: Int64, down: Bool, secure: Bool, privateMode: Bool) -> PetInput? {
+        guard !secure else { return nil }
+        if privateMode { return down ? .anonymousKey : nil }
+        return codes[keyCode].map { .key($0, down: down) }
+    }
+
+    static func modifierIsDown(keyCode: Int64, flags: CGEventFlags) -> Bool? {
+        modifierMasks[keyCode].map { flags.rawValue & $0 != 0 }
     }
 }
 
@@ -35,6 +47,7 @@ final class DesktopInput {
     private var tap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
     var onInput: ((PetInput) -> Void)?
+    var onDisconnect: (() -> Void)?
 
     init(model: CatzModel) { self.model = model }
 
@@ -45,7 +58,8 @@ final class DesktopInput {
             stop()
         }
         guard CGPreflightListenEventAccess() else { return }
-        let types: [CGEventType] = [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
+        let types: [CGEventType] = [.keyDown, .keyUp, .flagsChanged, .leftMouseDown, .leftMouseUp, .rightMouseDown,
+                                    .rightMouseUp, .otherMouseDown, .otherMouseUp, .scrollWheel]
         let mask = types.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
         let handle = Unmanaged.passUnretained(self).toOpaque()
         guard let port = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap,
@@ -71,6 +85,7 @@ final class DesktopInput {
         tap = nil
         runLoopSource = nil
         model?.inputConnected = false
+        onDisconnect?()
     }
 
     func requestPermission() {
@@ -85,19 +100,31 @@ final class DesktopInput {
         switch type {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
-        case .keyDown:
-            let privateMode = model.preferences.privacyMode
-            let secure = IsSecureEventInputEnabled()
-            let keyCode = privateMode || secure ? 0 : event.getIntegerValueField(.keyboardEventKeycode)
-            if let input = KeyFeedback.event(keyCode: keyCode, repeated: event.getIntegerValueField(.keyboardEventAutorepeat) != 0,
-                                             secure: secure, privateMode: privateMode) {
+        case .keyDown, .keyUp, .flagsChanged:
+            guard !IsSecureEventInputEnabled() else { return }
+            if model.preferences.privacyMode {
+                if type == .keyDown { onInput?(.anonymousKey) }
+                return
+            }
+            let code = event.getIntegerValueField(.keyboardEventKeycode)
+            let down: Bool
+            if type == .flagsChanged {
+                guard let pressed = KeyFeedback.modifierIsDown(keyCode: code, flags: event.flags) else { return }
+                down = pressed
+            } else {
+                down = type == .keyDown
+            }
+            if let input = KeyFeedback.event(keyCode: code, down: down, secure: false, privateMode: false) {
                 onInput?(input)
             }
-        case .leftMouseDown: onInput?(.click("Left click"))
-        case .rightMouseDown: onInput?(.click("Right click"))
-        case .otherMouseDown: onInput?(.click("Middle click"))
+        case .leftMouseDown, .leftMouseUp: onInput?(.mouse("MouseLeft", down: type == .leftMouseDown))
+        case .rightMouseDown, .rightMouseUp: onInput?(.mouse("MouseRight", down: type == .rightMouseDown))
+        case .otherMouseDown, .otherMouseUp:
+            if event.getIntegerValueField(.mouseEventButtonNumber) == 2 {
+                onInput?(.mouse("MouseMiddle", down: type == .otherMouseDown))
+            }
         case .scrollWheel:
-            let delta = event.getIntegerValueField(.scrollWheelEventDeltaAxis1)
+            let delta = event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1)
             if delta != 0 { onInput?(.scroll(up: delta > 0)) }
         default: break
         }

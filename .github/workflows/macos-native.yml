@@ -7,8 +7,7 @@ on:
       - "assets/keyboard-mx-clear.wav"
       - "assets/mouse-crisp.wav"
       - "src-tauri/icons/icon.icns"
-      - "src/i18n.js"
-      - "src/i18n-data.js"
+      - "src/**"
       - ".github/workflows/macos-native.yml"
   push:
     branches: [main]
@@ -17,8 +16,7 @@ on:
       - "assets/keyboard-mx-clear.wav"
       - "assets/mouse-crisp.wav"
       - "src-tauri/icons/icon.icns"
-      - "src/i18n.js"
-      - "src/i18n-data.js"
+      - "src/**"
       - ".github/workflows/macos-native.yml"
   workflow_dispatch:
 
@@ -38,12 +36,18 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+      - name: Install the renderer build dependencies
+        run: npm ci --prefix macos/support --ignore-scripts --no-audit --no-fund
       - name: Check the shared translation catalog
         run: node macos/support/export-labels.mjs --check
+      - name: Prepare the shared renderer for offscreen tests
+        run: node macos/support/build-renderer.mjs "$RUNNER_TEMP/catz-desktop-renderer.js"
       - name: Test the Swift app
-        run: swift test --package-path macos --scratch-path "$RUNNER_TEMP/catz-swift-tests"
+        run: |
+          export CATZ_DESKTOP_RENDERER="$RUNNER_TEMP/catz-desktop-renderer.js"
+          swift test --package-path macos --scratch-path "$RUNNER_TEMP/catz-swift-tests"
       - name: Build the sandboxed preview
-        run: macos/script/build_and_run.sh --universal
+        run: macos/script/build_and_run.sh --build-only --universal
       - name: Verify the native bundle
         run: |
           app="macos/dist/Catz Swift Preview.app"
@@ -55,14 +59,8 @@ jobs:
           test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' "$RUNNER_TEMP/catz-preview-entitlements.plist")" = true
           otool -L "$binary" > "$RUNNER_TEMP/catz-swift-libraries.txt"
           if grep -Fq 'WebKit.framework' "$RUNNER_TEMP/catz-swift-libraries.txt"; then
-            echo 'The native preview must not link WebKit.' >&2
+            echo 'Unexpected WebKit dependency in the Swift app.' >&2
             exit 1
           fi
-          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/Catz-Swift-Preview-universal.zip"
-      - name: Upload the macOS preview
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: catz-macos-swift-preview-universal
-          path: ${{ runner.temp }}/Catz-Swift-Preview-universal.zip
-          if-no-files-found: error
-          retention-days: 14
+          test -s "$app/Contents/Resources/DesktopRenderer.js"
+          test -s "$app/Contents/Resources/MenuGlyphs.json"

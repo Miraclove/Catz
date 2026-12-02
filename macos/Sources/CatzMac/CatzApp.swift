@@ -1,12 +1,21 @@
 import AppKit
 import SwiftUI
+import OSLog
 
 @main
 struct CatzMac {
     @MainActor
     static func main() {
+        let scene: DesktopScene
+        do {
+            scene = try DesktopScene()
+        } catch {
+            Logger(subsystem: "com.miraclove.catz.swift-preview", category: "renderer")
+                .error("Could not start Catz: \(error.localizedDescription, privacy: .public)")
+            return
+        }
         let app = NSApplication.shared
-        let delegate = CatzAppDelegate()
+        let delegate = CatzAppDelegate(scene: scene)
         app.delegate = delegate
         app.setActivationPolicy(.accessory)
         withExtendedLifetime(delegate) { app.run() }
@@ -26,8 +35,9 @@ final class CatzAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private let model = CatzModel()
+    private let scene: DesktopScene
     private lazy var input = DesktopInput(model: model)
-    private lazy var petView = PetView(model: model)
+    private lazy var petView = PetView(model: model, scene: scene)
     private lazy var menu = PetMenu(model: model)
     private var petPanel: NSPanel?
     private var settingsPanel: SettingsPanel?
@@ -37,12 +47,15 @@ final class CatzAppDelegate: NSObject, NSApplicationDelegate {
     private lazy var keyboardSound = sound(named: "keyboard-mx-clear")
     private lazy var mouseSound = sound(named: "mouse-crisp")
 
+    init(scene: DesktopScene) { self.scene = scene }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         createPet()
         createStatusItem()
         updatePortrait()
         menu.perform = { [weak self] in self?.perform($0) }
         input.onInput = { [weak self] in self?.receive($0) }
+        input.onDisconnect = { [weak self] in self?.petView.clearFeedback() }
         model.didChange = { [weak self] in self?.settingsChanged(from: $0) }
         input.startIfAuthorized()
 
@@ -82,7 +95,7 @@ final class CatzAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func createPet() {
-        let panel = PetPanel(contentRect: NSRect(origin: .zero, size: scaledPetSize),
+        let panel = PetPanel(contentRect: NSRect(origin: .zero, size: DesktopScene.size),
                              styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         panel.title = "Catz"
         panel.isOpaque = false
@@ -97,7 +110,10 @@ final class CatzAppDelegate: NSObject, NSApplicationDelegate {
         panel.level = model.preferences.alwaysOnTop ? .floating : .normal
         panel.contentView = petView
         petView.onMove = { [weak self] in self?.rememberPosition() }
-        petView.onMenu = { [weak self] point in self?.menu.open(at: point, belowStatusItem: false) }
+        petView.onMenu = { [weak self, weak panel] point in
+            guard let self, let panel else { return }
+            menu.open(at: point, belowStatusItem: false, stage: panel.frame, catFace: petView.menuFaceOnScreen())
+        }
         petView.onRestore = { [weak self] in self?.model.preferences.clickThrough = false }
         petView.onPortrait = { [weak self] in self?.updatePortrait() }
         petPanel = panel
@@ -116,11 +132,14 @@ final class CatzAppDelegate: NSObject, NSApplicationDelegate {
     @objc private func showStatusMenu(_ sender: NSStatusBarButton) {
         guard let window = sender.window else { return }
         let rect = window.convertToScreen(sender.convert(sender.bounds, to: nil))
-        menu.open(at: NSPoint(x: rect.maxX, y: rect.minY - 4), belowStatusItem: true)
+        menu.open(at: NSPoint(x: rect.midX, y: rect.minY - 4), belowStatusItem: true)
     }
 
     private func updatePortrait() {
-        statusItem?.button?.image = CatRenderer.portrait(of: model.activeCat, size: 20)
+        if let icon = model.portrait.copy() as? NSImage {
+            icon.size = NSSize(width: 20, height: 20)
+            statusItem?.button?.image = icon
+        }
         NSApp.applicationIconImage = model.portrait
         updateLabels()
     }
@@ -135,16 +154,8 @@ final class CatzAppDelegate: NSObject, NSApplicationDelegate {
 
     private func settingsChanged(from old: Preferences) {
         let next = model.preferences
-        if next.selectedCat != old.selectedCat { petView.select(next.selectedCat) }
-        if next.reducedMotion || !next.handoverAnimation { petView.finishHandover() }
+        petView.configure()
         if next.language != old.language { updateLabels() }
-        if next.scale != old.scale, let panel = petPanel {
-            let size = scaledPetSize
-            panel.setFrame(NSRect(x: panel.frame.maxX - size.width, y: panel.frame.minY,
-                                  width: size.width, height: size.height), display: true)
-            if !Self.isVisibleOnScreen(panel.frame) { placePet(reset: true) }
-            rememberPosition()
-        }
         petPanel?.level = next.alwaysOnTop ? .floating : .normal
         if next.paused != old.paused {
             if next.paused { input.stop() } else { input.startIfAuthorized() }
@@ -170,7 +181,7 @@ final class CatzAppDelegate: NSObject, NSApplicationDelegate {
             panel = existing
         } else {
             let area = (petPanel?.screen ?? NSScreen.main)?.visibleFrame
-            let size = NSSize(width: min(area?.width ?? 782, 782), height: min(area?.height ?? 588, 588))
+            let size = NSSize(width: min(area?.width ?? 800, 800), height: min(area?.height ?? 600, 600))
             panel = SettingsPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless],
                                   backing: .buffered, defer: true)
             panel.title = model.label("Catz settings")
@@ -180,7 +191,10 @@ final class CatzAppDelegate: NSObject, NSApplicationDelegate {
             panel.level = .floating
             panel.isMovableByWindowBackground = true
             panel.isReleasedWhenClosed = false
-            panel.contentView = NSHostingView(rootView: CatzSettingsView(model: model, close: { [weak panel] in
+            panel.contentView = NSHostingView(rootView: CatzSettingsView(model: model, preview: { [weak self] profile, angle in
+                guard let self else { return NSImage(size: .zero) }
+                return (try? scene.studioPreview(profile, angle: angle)) ?? model.portrait
+            }, close: { [weak panel] in
                 panel?.orderOut(nil)
             }, locate: { [weak self] in
                 self?.placePet(reset: true)
@@ -202,15 +216,10 @@ final class CatzAppDelegate: NSObject, NSApplicationDelegate {
         if visible {
             petPanel?.orderFrontRegardless()
         } else {
-            petView.finishHandover()
+            petView.configure(animate: false)
             petView.clearFeedback()
             petPanel?.orderOut(nil)
         }
-    }
-
-    private var scaledPetSize: NSSize {
-        NSSize(width: CatRenderer.sceneSize.width * model.preferences.scale,
-               height: CatRenderer.sceneSize.height * model.preferences.scale)
     }
 
     private func placePet(reset: Bool) {
@@ -223,7 +232,8 @@ final class CatzAppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         if let area = (panel.screen ?? NSScreen.main)?.visibleFrame {
-            panel.setFrameOrigin(NSPoint(x: area.maxX - panel.frame.width - 18, y: area.minY + 16))
+            let frame = (panel.screen ?? NSScreen.main)?.frame ?? area
+            panel.setFrameOrigin(NSPoint(x: frame.maxX - panel.frame.width - 24, y: frame.minY + 24))
             rememberPosition()
         }
     }
@@ -241,14 +251,12 @@ final class CatzAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func receive(_ event: PetInput) {
-        guard model.isVisible else { return }
-        petView.receive(event)
-        guard !model.preferences.privacyMode else { return }
+        guard model.isVisible, petView.receive(event), !model.preferences.privacyMode else { return }
         switch event {
-        case .key where model.preferences.keyboardSound:
+        case .key(_, down: true) where model.preferences.keyboardSound:
             keyboardSound?.stop()
             keyboardSound?.play()
-        case .click where model.preferences.mouseSound:
+        case .mouse(_, down: true) where model.preferences.mouseSound:
             mouseSound?.stop()
             mouseSound?.play()
         default: break

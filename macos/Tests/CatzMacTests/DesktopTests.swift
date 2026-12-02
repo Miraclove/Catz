@@ -3,42 +3,58 @@ import XCTest
 @testable import CatzMac
 
 final class DesktopTests: XCTestCase {
-    func testKeyFeedbackFiltersSecureInputAndRepeats() {
-        XCTAssertNil(KeyFeedback.event(keyCode: 0, repeated: false, secure: true, privateMode: false))
-        XCTAssertNil(KeyFeedback.event(keyCode: 0, repeated: false, secure: true, privateMode: true))
-        XCTAssertNil(KeyFeedback.event(keyCode: 0, repeated: true, secure: false, privateMode: false))
-        guard case .anonymousKey? = KeyFeedback.event(keyCode: 0, repeated: false, secure: false, privateMode: true) else {
-            return XCTFail("Privacy mode must discard the physical key and its label.")
-        }
-        guard case .key(.left, "A")? = KeyFeedback.event(keyCode: 0, repeated: false, secure: false, privateMode: false) else {
-            return XCTFail("Normal ANSI keyboard feedback should select the expected paw.")
-        }
+    func testKeyboardFrameKeepsOnlyThePhysicalKeyAndFiltersSecureInput() {
+        XCTAssertNil(KeyFeedback.event(keyCode: 0, down: true, secure: true, privateMode: false))
+        XCTAssertNil(KeyFeedback.event(keyCode: 0, down: true, secure: true, privateMode: true))
+        XCTAssertEqual(KeyFeedback.event(keyCode: 0, down: true, secure: false, privateMode: true), .anonymousKey)
+        XCTAssertEqual(KeyFeedback.event(keyCode: 0, down: true, secure: false, privateMode: false),
+                       .key("KeyA", down: true))
+
+        var events = SceneInput()
+        XCTAssertTrue(events.receive(.key("KeyF", down: true), at: 999))
+        XCTAssertFalse(events.receive(.key("KeyF", down: true), at: 1_000))
+        let first = events.frame(cursor: .zero, preferences: Preferences(), secure: false, time: 1_000)
+        XCTAssertEqual(first["keys"] as? [String], ["KeyF"])
+        XCTAssertEqual((first["pulses"] as? [[String: Any]])?.count, 1)
+        let blocked = events.frame(cursor: .zero, preferences: Preferences(), secure: true, time: 1_001)
+        XCTAssertEqual(blocked["keys"] as? [String], [])
+        XCTAssertEqual((blocked["pulses"] as? [[String: Any]])?.count, 0)
     }
 
-    func testPassthroughKeepsTheRecoveryButtonInteractive() {
-        let face = CGPoint(x: 207, y: 124)
-        let leaf = CGPoint(x: CatRenderer.recoveryRect.midX, y: CatRenderer.recoveryRect.midY)
-        XCTAssertTrue(CatRenderer.interactive(at: face, passThrough: false))
-        XCTAssertFalse(CatRenderer.interactive(at: CGPoint(x: 12, y: 12), passThrough: false))
-        XCTAssertFalse(CatRenderer.interactive(at: face, passThrough: true))
-        XCTAssertTrue(CatRenderer.interactive(at: leaf, passThrough: true))
-    }
-
-    func testNativeRendererLeavesTheDesktopVisibleAroundTheCat() throws {
-        let width = Int(CatRenderer.sceneSize.width)
-        let height = Int(CatRenderer.sceneSize.height)
-        let buffer = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
-                                            bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
-                                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-        buffer.translateBy(x: 0, y: CGFloat(height))
-        buffer.scaleBy(x: 1, y: -1)
-        CatRenderer.drawDesk(pose: PetPose(), in: buffer)
-        CatRenderer.drawCat(.black, pose: PetPose(), in: buffer)
-        let bytes = try XCTUnwrap(buffer.data).assumingMemoryBound(to: UInt8.self)
-        func alpha(_ x: Int, _ y: Int) -> UInt8 { bytes[(y * width + x) * 4 + 3] }
+    @MainActor
+    func testSharedRendererRetainsTransparencyAndChangesActivePortraitAtHandover() async throws {
+        guard let renderer = ProcessInfo.processInfo.environment["CATZ_DESKTOP_RENDERER"] else {
+            throw XCTSkip("Set CATZ_DESKTOP_RENDERER to the bundle produced by build-renderer.mjs")
+        }
+        let support = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("support")
+        let adapter = try String(contentsOf: support.appendingPathComponent("CanvasAdapter.js"), encoding: .utf8)
+        let bundle = try String(contentsOfFile: renderer, encoding: .utf8)
+        let scene = try DesktopScene(host: SharedCanvas(adapter: adapter, renderer: bundle))
+        var settings = Preferences()
+        try scene.configure(settings, at: 0, animate: false, reducedMotion: false)
+        let (initial, first) = try scene.draw(elapsed: 20, time: 10_020, delta: 0.02, scale: 1)
+        XCTAssertEqual(initial, "black")
+        let pixels = try XCTUnwrap(first.dataProvider?.data) as Data
+        func alpha(_ x: Int, _ y: Int) -> UInt8 { pixels[y * first.bytesPerRow + x * 4 + 3] }
         XCTAssertEqual(alpha(8, 8), 0)
-        XCTAssertEqual(alpha(width - 8, height - 8), 0)
-        XCTAssertEqual(alpha(207, 150), 255)
+        XCTAssertEqual(alpha(first.width - 8, first.height - 8), 0)
+        XCTAssertEqual(alpha(230, 210), 255)
+        XCTAssertTrue(try scene.hits(CGPoint(x: 230, y: 210)))
+        XCTAssertFalse(try scene.hits(CGPoint(x: 12, y: 12)))
+
+        settings.breed = "ragdoll"
+        try scene.configure(settings, at: 40, animate: true, reducedMotion: false)
+        let (resident, _) = try scene.draw(elapsed: 1_040, time: 11_040, delta: 0.02, scale: 1)
+        let (visitor, _) = try scene.draw(elapsed: 8_140, time: 18_140, delta: 0.02, scale: 1)
+        XCTAssertEqual(resident, "black")
+        XCTAssertEqual(visitor, "ragdoll")
+        XCTAssertNotEqual(try scene.portrait(.black).tiffRepresentation,
+                          try scene.portrait(settings.selectedCat).tiffRepresentation)
+        let views = try ["front", "side", "back"].map {
+            try XCTUnwrap(scene.studioPreview(settings.selectedCat, angle: $0).tiffRepresentation)
+        }
+        XCTAssertEqual(Set(views).count, 3)
     }
 
     @MainActor

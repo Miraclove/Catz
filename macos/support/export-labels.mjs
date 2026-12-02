@@ -6,14 +6,15 @@ import { LANGUAGES, setLanguage, t } from "../../src/i18n.js";
 globalThis.document = { documentElement: {}, querySelector: () => null, body: null };
 
 const keys = [
-  "Add Your Cat", "Add cat", "Always on top", "Appearance & motion", "Black Cat", "Blaze", "Cat breed",
+  "Add Your Cat", "Add cat", "Always on top", "Appearance & motion", "Back", "Black Cat", "Blaze", "Cat breed",
   "Cat name", "Cat position", "Cat preview", "Catz settings", "Close settings", "Coat", "Desktop pet size",
-  "Desktop window", "Enable Input Monitoring", "Eyes", "Find my cat", "General", "Global keyboard & mouse",
-  "Handover animation", "Hide cat", "Input Monitoring", "Input Sync", "Key bubbles", "Keyboard clicks",
+  "Desktop window", "Enable Input Monitoring", "Eyes", "Find my cat", "Front", "General", "Global keyboard & mouse",
+  "Handover animation", "Hide cat", "Input Monitoring", "Input Sync", "Key bubbles", "Keyboard clicks", "Keycap labels",
   "Keyboard feedback", "Language", "Left click", "Middle click", "Mouse clicks", "Mouse passthrough", "New cat",
   "Open Privacy & Security → Input Monitoring, enable Catz, then reopen as prompted.", "Orange Tabby",
-  "Pause input sync", "Privacy", "Privacy & Permissions", "Privacy mode", "Quit Catz", "Ragdoll", "Reduce motion",
-  "Resume input sync", "Right click", "Save changes", "Saved cats", "Settings", "Show cat", "Siamese", "Space",
+  "Pause input sync", "Preview angle", "Privacy", "Privacy & Permissions", "Privacy mode", "Quit Catz", "Ragdoll",
+  "Reduce motion", "Restore", "Resume input sync", "Right click", "Save changes", "Saved cats", "Settings",
+  "Show cat", "Siamese", "Side", "Space",
   "Sync is paused. The cat will not react to input.", "System permissions", "Test notification",
   "The cat is following your keyboard and mouse.", "↑ Scroll", "↓ Scroll", "{cat} sits by the keyboard and mouse",
   "Keyboard and mouse state is processed in memory only. When secure input is active, the cat pauses keyboard feedback.",
