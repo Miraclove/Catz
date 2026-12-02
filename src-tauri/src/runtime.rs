@@ -643,6 +643,9 @@ impl Runtime {
     }
 
     fn restart_mcp_watchers(&self) {
+        if platform::MAC_APP_STORE {
+            return;
+        }
         {
             let mut stops = self
                 .inner

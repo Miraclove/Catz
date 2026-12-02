@@ -10,6 +10,7 @@ import { watchForUpdates } from "./updates.js";
 import { createDeskDevices } from "./desk-devices.js";
 import { createCatSpeech } from "./cat-speech.js";
 import { createPetMenu } from "./pet-menu.js";
+import { overlayRegion } from "./native-overlay.js";
 const D={
   x:118, y:331, width:276, height:72
 }, Vt=8, se=11.8, zt=D.x+D.width/2, Xe=D.y+D.height, it=520, Ge=.68, Fe=340;
@@ -2277,6 +2278,7 @@ class Ts{
   }
   
 }
+
 const ws="/assets/meow-handover.wav", ze=(Tt.duelEnd-Tt.braceEnd)/1e3;
 class Ss{
   context;
@@ -2368,6 +2370,42 @@ export function mountDesktopPet(fn){
   }
   let mn=!1, pt=!0, qe=0;
   let updateChecks;
+  let nativeCanvas = false;
+  let nativeFrameInFlight = false;
+  let nativeFrameAt = -Infinity;
+  let nativeOverlaySnapshot = "[]";
+  function syncNativeOverlays(){
+    if (!nativeCanvas) return;
+    const selector = ".pet-menu, .pet-notification, .cat-speech, #status, #toast, #recover-interaction";
+    const regions = [];
+    for (const element of stage.querySelectorAll(selector)) {
+      const region = overlayRegion(element);
+      if (region) regions.push({ ...region, menuShadow: element.classList.contains("pet-menu") });
+    }
+    regions.length = Math.min(regions.length, 32);
+    const snapshot = JSON.stringify(regions);
+    if (snapshot === nativeOverlaySnapshot) return;
+    nativeOverlaySnapshot = snapshot;
+    invoke("set_native_overlay_regions", { regions }).catch((error) => {
+      if (nativeOverlaySnapshot === snapshot) nativeOverlaySnapshot = null;
+      console.error("Could not update the desktop overlays", error);
+    });
+  }
+  function presentNativeFrame(now){
+    if (!nativeCanvas || nativeFrameInFlight || now - nativeFrameAt < 1000 / 30) return;
+    syncNativeOverlays();
+    nativeFrameAt = now;
+    nativeFrameInFlight = true;
+    Ct.toBlob(async (blob) => {
+      try {
+        if (blob) await invoke("present_native_canvas", await blob.arrayBuffer());
+      } catch (error) {
+        console.error("Could not present the desktop frame", error);
+      } finally {
+        nativeFrameInFlight = false;
+      }
+    }, "image/png");
+  }
   const quietSpeech = () => R.reducedMotion || R.paused || systemReducedMotion.matches;
   const catSpeech = createCatSpeech(X("#pet-speech"), {
     stage, scene: C,
@@ -2392,7 +2430,10 @@ export function mountDesktopPet(fn){
     mix: _,
     onAction: (action) => invoke("pet_menu_action", { action }),
     onFocus: (open) => invoke("set_pet_menu_focus", { open }),
-    onChange: () => wn(),
+    onChange: () => {
+      wn();
+      syncNativeOverlays();
+    },
     onError: $t,
   }) : null;
   function setPetViewport(viewport){
@@ -2486,7 +2527,8 @@ export function mountDesktopPet(fn){
     if (ft.playing) catSpeech.suspend();
     else catSpeech.layout();
     petMenu?.sync();
-    Tn(), Et(), pluginHost.sync(R)
+    Tn(), Et();
+    if (!nativeCanvas) pluginHost.sync(R)
   }
   function zc(settings){
     for(const cat of settings.customCats||[]){
@@ -2670,6 +2712,7 @@ export function mountDesktopPet(fn){
       }
       if(seconds < playback.duration && !returned && !R.reducedMotion && !R.paused && !systemReducedMotion.matches){
         yn.draw(H.pose, R, now, null, { ...playback, seconds, returnSeconds });
+        presentNativeFrame(t);
         St=t, Ht=t;
         return;
       }
@@ -2685,6 +2728,7 @@ export function mountDesktopPet(fn){
       earRight: e.earRight - 4 * meow, earLeft: e.earLeft + 2 * meow,
     } : e;
     yn.draw(displayPose, R, now, J), St=t, Ht=t;
+    presentNativeFrame(t);
     const speechMoved = catSpeech.follow(displayPose);
     const s=xn(e);
     (speechMoved || (J?t-De>=33:n||s.some((o, i)=>o!==bn[i])))&&(De=t, wn(s))
@@ -2797,9 +2841,11 @@ export function mountDesktopPet(fn){
       const e=await Z.start(He, s=>{
         t=!0, It(s)
       }, changePresence, showPetNotification, setPetViewport);
+      nativeCanvas = e.macAppStore === true;
+      document.documentElement.toggleAttribute("data-native-overlay", nativeCanvas);
       if (e.petViewport) setPetViewport(e.petViewport);
       t||It(e.settings), changePresence(e.petPresence), He(e.input), pluginHost.emit("app:ready", R), observeTranslations(), applyTranslations(document), await Et(), kn();
-      if(F){
+      if(F&&!e.macAppStore){
         updateChecks=watchForUpdates({
           invoke, isVisible:()=>pt&&!presencePlayback,
           notify:({version})=>showPetNotification({source:"Catz", updateVersion:version}),

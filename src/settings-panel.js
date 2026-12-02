@@ -612,6 +612,7 @@ function he(s){
               </div>
             </section>` : ""}
             <div class="pref-group">${y("privacyMode")}</div>
+            <button class="secondary-button" id="open-privacy-policy" type="button" hidden>Privacy policy</button>
             ${isMac ? "" : '<p class="pref-note">Catz processes keyboard and mouse activity in memory on this device.</p>'}
             ${L?'<p class="pref-note">Windows connects to keyboard and mouse at launch. Pause it under Input Sync, or turn on privacy mode at any time.</p>':""}
           </section>

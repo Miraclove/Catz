@@ -614,6 +614,9 @@ select:focus-visible,
   .pet-menu:not([hidden]):not([data-quiet]) { animation: none; }
 }
 
+/* The AppKit mask follows the menu's resting bounds. */
+[data-native-overlay] .pet-menu:not([hidden]) { animation: none; }
+
 .pet-menu-header {
   display: flex;
   align-items: center;
@@ -2060,6 +2063,29 @@ body.settings-window .settings-panel {
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 14px;
+}
+
+.studio-ai-consent {
+  width: min(420px, calc(100% - 48px));
+  padding: 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  color: var(--ink);
+  background: var(--card);
+  box-shadow: var(--shadow-soft);
+}
+
+.studio-ai-consent::backdrop {
+  background: rgba(52, 45, 38, 0.3);
+}
+
+.studio-ai-consent h2 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+
+.studio-ai-consent .studio-actions {
+  justify-content: flex-end;
 }
 
 .studio-result {

@@ -34,7 +34,7 @@ fn autostart_error(error: std::io::Error) -> String {
     error.to_string()
 }
 
-#[cfg(any(target_os = "windows", target_os = "macos"))]
+#[cfg(any(target_os = "windows", all(target_os = "macos", not(feature = "mac-app-store"))))]
 fn missing_is_none<T>(result: std::io::Result<T>) -> std::io::Result<Option<T>> {
     match result {
         Ok(value) => Ok(Some(value)),
@@ -168,7 +168,7 @@ mod imp {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", not(feature = "mac-app-store")))]
 mod imp {
     use super::missing_is_none;
     use atomicwrites::{AllowOverwrite, AtomicFile};
@@ -245,7 +245,7 @@ mod imp {
     }
 }
 
-#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+#[cfg(not(any(target_os = "windows", all(target_os = "macos", not(feature = "mac-app-store")))))]
 mod imp {
     use std::io;
 

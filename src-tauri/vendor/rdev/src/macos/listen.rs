@@ -39,8 +39,12 @@ where
     unsafe {
         GLOBAL_CALLBACK = Some(Box::new(callback));
         let _pool = NSAutoreleasePool::new(nil);
+        #[cfg(feature = "macos-session-tap")]
+        let location = CGEventTapLocation::Session;
+        #[cfg(not(feature = "macos-session-tap"))]
+        let location = CGEventTapLocation::HID;
         let tap = CGEventTapCreate(
-            CGEventTapLocation::HID, // HID, Session, AnnotatedSession,
+            location,
             kCGHeadInsertEventTap,
             CGEventTapOption::ListenOnly,
             kCGEventMaskForAllEvents,

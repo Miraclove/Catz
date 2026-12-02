@@ -15,7 +15,7 @@ function el(tag, className, text) {
   return node;
 }
 
-export function installStudio({ root, invoke, settings }) {
+export function installStudio({ root, invoke, settings, macAppStore = false }) {
   const settingsPanel = root.querySelector("#settings");
   if (!settingsPanel) return;
   const nav = settingsPanel.querySelector(".panel-sidebar nav");
@@ -36,8 +36,8 @@ export function installStudio({ root, invoke, settings }) {
   const pages = [
     { id: "ai", title: ADD_YOUR_CAT_TITLE, icon: ICONS.ai },
     { id: "connect", title: "Connect", icon: ICONS.connect },
-    { id: "plugins", title: "Plugins", icon: ICONS.plugins },
   ];
+  if (!macAppStore) pages.push({ id: "plugins", title: "Plugins", icon: ICONS.plugins });
 
   const navButtons = {};
   for (const page of pages) {
@@ -115,9 +115,10 @@ export function installStudio({ root, invoke, settings }) {
     });
   }
 
-  const aiStudio = installAiStudio(sections.ai, invoke, settings, toast);
+  const aiStudio = installAiStudio(sections.ai, invoke, settings, toast, { macAppStore });
 
-  installConnect({ section: sections.connect, invoke, settings, toast });
+  installConnect({ section: sections.connect, invoke, settings, toast, macAppStore });
+  if (macAppStore) return syncLanguage;
 
   // ── Plugins ───────────────────────────────────────────────
 

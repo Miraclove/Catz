@@ -20,7 +20,11 @@ let lookup = new Map();
 
 const EXTRA = {
   "zh-CN": {
+    "Your selected photos and cat name will be sent to {provider}. The provider will process the request under its own privacy policy.": "接下来会将你选中的照片和猫咪名字发送给 {provider}。服务提供方会按其隐私政策处理请求。",
+    "Send and generate": "发送并生成",
+    "Cancel": "取消",
     Language: "语言",
+    "Privacy policy": "隐私政策",
     Siamese: "暹罗猫",
     "Orange Tabby": "橘色虎斑",
     Ragdoll: "布偶猫",
@@ -51,7 +55,11 @@ const EXTRA = {
     "Testing…": "测试中…",
   },
   ja: {
+    "Your selected photos and cat name will be sent to {provider}. The provider will process the request under its own privacy policy.": "選択した写真と猫の名前が {provider} に送信されます。送信先のプライバシーポリシーが適用されます。",
+    "Send and generate": "送信して生成",
+    "Cancel": "キャンセル",
     Language: "言語",
+    "Privacy policy": "プライバシーポリシー",
     Siamese: "シャム",
     "Orange Tabby": "オレンジタビー",
     Ragdoll: "ラグドール",
@@ -82,7 +90,11 @@ const EXTRA = {
     "Testing…": "テスト中…",
   },
   ko: {
+    "Your selected photos and cat name will be sent to {provider}. The provider will process the request under its own privacy policy.": "선택한 사진과 고양이 이름을 {provider}(으)로 보냅니다. 요청은 해당 서비스의 개인정보 처리방침에 따라 처리됩니다.",
+    "Send and generate": "보내고 생성",
+    "Cancel": "취소",
     Language: "언어",
+    "Privacy policy": "개인정보 처리방침",
     Siamese: "샴",
     "Orange Tabby": "오렌지 태비",
     Ragdoll: "랙돌",
@@ -113,7 +125,11 @@ const EXTRA = {
     "Testing…": "테스트 중…",
   },
   es: {
+    "Your selected photos and cat name will be sent to {provider}. The provider will process the request under its own privacy policy.": "Las fotos seleccionadas y el nombre del gato se enviarán a {provider}. El proveedor procesará la solicitud según su propia política de privacidad.",
+    "Send and generate": "Enviar y generar",
+    "Cancel": "Cancelar",
     Language: "Idioma",
+    "Privacy policy": "Política de privacidad",
     Siamese: "Siamés",
     "Orange Tabby": "Atigrado naranja",
     Ragdoll: "Ragdoll",
@@ -144,7 +160,11 @@ const EXTRA = {
     "Testing…": "Probando…",
   },
   fr: {
+    "Your selected photos and cat name will be sent to {provider}. The provider will process the request under its own privacy policy.": "Les photos sélectionnées et le nom du chat seront envoyés à {provider}. Le fournisseur traitera la demande selon sa propre politique de confidentialité.",
+    "Send and generate": "Envoyer et générer",
+    "Cancel": "Annuler",
     Language: "Langue",
+    "Privacy policy": "Politique de confidentialité",
     Siamese: "Siamois",
     "Orange Tabby": "Tigré orange",
     Ragdoll: "Ragdoll",
@@ -175,7 +195,11 @@ const EXTRA = {
     "Testing…": "Test en cours…",
   },
   de: {
+    "Your selected photos and cat name will be sent to {provider}. The provider will process the request under its own privacy policy.": "Die ausgewählten Fotos und der Katzenname werden an {provider} gesendet. Der Anbieter verarbeitet die Anfrage gemäß seiner eigenen Datenschutzerklärung.",
+    "Send and generate": "Senden und erstellen",
+    "Cancel": "Abbrechen",
     Language: "Sprache",
+    "Privacy policy": "Datenschutzerklärung",
     Siamese: "Siam",
     "Orange Tabby": "Orange Tabby",
     Ragdoll: "Ragdoll",
@@ -206,7 +230,11 @@ const EXTRA = {
     "Testing…": "Wird getestet…",
   },
   "pt-BR": {
+    "Your selected photos and cat name will be sent to {provider}. The provider will process the request under its own privacy policy.": "As fotos selecionadas e o nome do gato serão enviados para {provider}. O provedor vai processar a solicitação de acordo com sua própria política de privacidade.",
+    "Send and generate": "Enviar e gerar",
+    "Cancel": "Cancelar",
     Language: "Idioma",
+    "Privacy policy": "Política de privacidade",
     Siamese: "Siamês",
     "Orange Tabby": "Tigrado laranja",
     Ragdoll: "Ragdoll",

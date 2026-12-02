@@ -6,6 +6,8 @@ use crate::ai_providers::{Connection, Provider, PROVIDERS};
 use crate::desktop;
 use crate::mcp;
 use crate::notify;
+use crate::platform;
+#[cfg(not(all(target_os = "macos", feature = "mac-app-store")))]
 use crate::plugins;
 use crate::runtime::{HitRegion, Runtime};
 use crate::settings::CustomCat;
@@ -17,6 +19,7 @@ pub fn get_state(window: WebviewWindow, runtime: State<'_, Runtime>) -> Value {
         "settings": runtime.settings(),
         "input": runtime.frame(),
         "version": env!("CARGO_PKG_VERSION"),
+        "macAppStore": platform::MAC_APP_STORE,
         "petPresence": runtime.pet_presence(),
         "petViewport": desktop::pet_viewport(&window),
     })
@@ -31,6 +34,7 @@ pub fn get_settings_state(runtime: State<'_, Runtime>, updates: State<'_, crate:
         "settings": runtime.settings(),
         "status": runtime.status(),
         "version": env!("CARGO_PKG_VERSION"),
+        "macAppStore": platform::MAC_APP_STORE,
         "update": updates.offer(),
     })
 }
@@ -96,6 +100,15 @@ pub async fn open_input_monitoring_settings(window: WebviewWindow) -> Result<(),
 }
 
 #[tauri::command]
+pub fn open_privacy_policy(window: WebviewWindow) -> Result<(), String> {
+    if window.label() != "settings" {
+        return Err("Open Catz Settings to view the privacy policy.".into());
+    }
+    platform::open_external("https://miraclove.github.io/Catz/privacy.html".as_ref())
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
 pub async fn begin_drag(app: AppHandle) -> Result<(), String> {
     desktop::begin_drag(&app)
 }
@@ -126,7 +139,7 @@ pub async fn quit_app(app: AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn open_settings(app: AppHandle, updates: Option<bool>) {
-    if updates == Some(true) {
+    if updates == Some(true) && !platform::MAC_APP_STORE {
         desktop::show_updates_window(&app);
     } else {
         desktop::show_settings_window(&app);
@@ -281,22 +294,26 @@ pub async fn mcp_test_server(
         .map_err(|error| error.to_string())?
 }
 
+#[cfg(not(all(target_os = "macos", feature = "mac-app-store")))]
 #[tauri::command]
 pub fn list_plugins() -> Result<Vec<plugins::PluginManifest>, String> {
     plugins::list()
 }
 
+#[cfg(not(all(target_os = "macos", feature = "mac-app-store")))]
 #[tauri::command]
 pub fn plugin_source(id: String) -> Result<Value, String> {
     let (manifest, source) = plugins::source(&id)?;
     Ok(json!({"manifest": manifest, "source": source}))
 }
 
+#[cfg(not(all(target_os = "macos", feature = "mac-app-store")))]
 #[tauri::command]
 pub fn install_example_plugin() -> Result<plugins::PluginManifest, String> {
     plugins::install_example()
 }
 
+#[cfg(not(all(target_os = "macos", feature = "mac-app-store")))]
 #[tauri::command]
 pub fn open_plugins_dir() -> Result<(), String> {
     plugins::open_dir()

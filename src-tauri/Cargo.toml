@@ -11,8 +11,12 @@ rust-version = "1.77"
 name = "catz"
 path = "src/main.rs"
 
+[features]
+mac-app-store = ["rdev/macos-session-tap"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
+cc = "1"
 
 [dependencies]
 tauri = { version = "2", features = ["tray-icon", "image-png", "macos-private-api"] }

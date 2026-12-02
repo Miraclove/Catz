@@ -30,9 +30,20 @@ try {
   setLanguage(state.settings.language || "en");
   panel.setSettings(state.settings);
   panel.setStatus(state.status);
-  const syncStudioLanguage = installStudio({ root: app, invoke, settings: state.settings });
+  if (state.macAppStore) {
+    app.querySelector("#request-accessibility")?.closest(".permission-row")?.setAttribute("hidden", "");
+    const policy = app.querySelector("#open-privacy-policy");
+    policy.hidden = false;
+    policy.addEventListener("click", () => invoke("open_privacy_policy").catch(console.error));
+  }
+  const syncStudioLanguage = installStudio({ root: app, invoke, settings: state.settings, macAppStore: state.macAppStore });
   installAutostartSettings({ root: app, invoke });
-  const updates = installUpdateSettings({ root: app, invoke, version: state.version, initialOffer: state.update });
+  if (!state.macAppStore) {
+    const updates = installUpdateSettings({ root: app, invoke, version: state.version, initialOffer: state.update });
+    await listen("software-update", (event) => updates.setOffer(event.payload));
+    await listen("update-progress", (event) => updates.setProgress(event.payload));
+    await listen("show-software-update", () => updates.show());
+  }
 
   await listen("pet-settings", (event) => {
     setLanguage(event.payload.language || "en");
@@ -40,9 +51,6 @@ try {
     panel.setSettings(event.payload);
   });
   await listen("panel-status", (event) => panel.setStatus(event.payload));
-  await listen("software-update", (event) => updates.setOffer(event.payload));
-  await listen("update-progress", (event) => updates.setProgress(event.payload));
-  await listen("show-software-update", () => updates.show());
   observeTranslations();
   applyTranslations(app);
 

@@ -74,6 +74,7 @@ features = [
 
 [features]
 macos-keycodes-only = []
+macos-session-tap = []
 serialize = ["serde"]
 unstable_grab = [
     "evdev-rs",

@@ -220,6 +220,7 @@ mod imp {
     extern "C" {
         fn CGEventCreate(source: *const c_void) -> CGEventRef;
         fn CGEventGetLocation(event: CGEventRef) -> CGPoint;
+        fn CGEventSourceFlagsState(state: i32) -> u64;
         fn CGPreflightListenEventAccess() -> u8;
         fn CGRequestListenEventAccess() -> u8;
     }
@@ -243,6 +244,12 @@ mod imp {
 
     pub fn input_monitoring_granted() -> bool {
         unsafe { CGPreflightListenEventAccess() != 0 }
+    }
+
+    pub fn control_pressed() -> bool {
+        const COMBINED_SESSION: i32 = 0;
+        const CONTROL: u64 = 1 << 18;
+        unsafe { CGEventSourceFlagsState(COMBINED_SESSION) & CONTROL != 0 }
     }
 
     pub fn request_input_monitoring() {
@@ -294,6 +301,8 @@ mod imp {
 }
 
 pub use imp::*;
+
+pub(crate) const MAC_APP_STORE: bool = cfg!(all(target_os = "macos", feature = "mac-app-store"));
 
 #[cfg(not(target_os = "windows"))]
 pub fn can_update_in_place() -> bool {
