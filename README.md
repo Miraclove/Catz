@@ -107,6 +107,10 @@ Report bugs and propose improvements in [GitHub Issues](https://github.com/Mirac
 
 See the [changelog](CHANGELOG.md) for release history and the [versioning guide](docs/VERSIONING.md) for release conventions.
 
+## Acknowledgments
+
+Thanks to the [KuroCat](https://github.com/qianyiai/KuroCat) maintainers for sharing their open-source work on desktop typing cats.
+
 ## License
 
 Catz is released under the [MIT License](LICENSE).
