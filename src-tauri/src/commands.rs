@@ -6,6 +6,8 @@ use crate::ai_providers::{Connection, Provider, PROVIDERS};
 use crate::desktop;
 use crate::mcp;
 use crate::notify;
+use crate::platform;
+#[cfg(not(all(target_os = "macos", feature = "mac-app-store")))]
 use crate::plugins;
 use crate::runtime::{HitRegion, Runtime};
 use crate::settings::CustomCat;
@@ -17,6 +19,8 @@ pub fn get_state(window: WebviewWindow, runtime: State<'_, Runtime>) -> Value {
         "settings": runtime.settings(),
         "input": runtime.frame(),
         "version": env!("CARGO_PKG_VERSION"),
+        "platform": std::env::consts::OS,
+        "macAppStore": platform::MAC_APP_STORE,
         "petPresence": runtime.pet_presence(),
         "petViewport": desktop::pet_viewport(&window),
     })
@@ -25,12 +29,20 @@ pub fn get_state(window: WebviewWindow, runtime: State<'_, Runtime>) -> Value {
 #[tauri::command]
 pub fn get_settings_state(runtime: State<'_, Runtime>, updates: State<'_, crate::updates::Updates>) -> Value {
     #[cfg(target_os = "macos")]
-    runtime.refresh_permissions();
+    let uses_system_preferences = {
+        runtime.refresh_permissions();
+        unsafe { catz_uses_system_preferences() }
+    };
+    #[cfg(not(target_os = "macos"))]
+    let uses_system_preferences = false;
 
     json!({
         "settings": runtime.settings(),
         "status": runtime.status(),
         "version": env!("CARGO_PKG_VERSION"),
+        "platform": std::env::consts::OS,
+        "macAppStore": platform::MAC_APP_STORE,
+        "usesSystemPreferences": uses_system_preferences,
         "update": updates.offer(),
     })
 }
@@ -73,26 +85,42 @@ pub fn finish_pet_motion(window: WebviewWindow, runtime: State<'_, Runtime>, id:
 }
 
 #[tauri::command]
-pub fn request_input_monitoring(window: WebviewWindow) -> Result<(), String> {
-    if !cfg!(target_os = "macos") || window.label() != "settings" {
-        return Err("Input Monitoring is available from Catz Settings on macOS.".into());
+pub async fn setup_input_monitoring(window: WebviewWindow) -> Result<(), String> {
+    if !cfg!(target_os = "macos") || !matches!(window.label(), "main" | "settings") {
+        return Err("Open Input Monitoring from Catz on macOS.".into());
     }
     #[cfg(target_os = "macos")]
-    window.state::<Runtime>().request_input_monitoring();
-    Ok(())
-}
-
-#[tauri::command]
-pub async fn open_input_monitoring_settings(window: WebviewWindow) -> Result<(), String> {
-    if !cfg!(target_os = "macos") || window.label() != "settings" {
-        return Err("Input Monitoring is available from Catz Settings on macOS.".into());
-    }
-    #[cfg(target_os = "macos")]
-    tauri::async_runtime::spawn_blocking(crate::platform::open_input_monitoring_settings)
+    tauri::async_runtime::spawn_blocking(move || window.state::<Runtime>().setup_input_monitoring())
         .await
         .map_err(|error| error.to_string())?
         .map_err(|error| error.to_string())?;
     Ok(())
+}
+
+#[cfg(target_os = "macos")]
+extern "C" {
+    fn catz_uses_system_preferences() -> bool;
+    fn catz_play_permission_meow(bytes: *const u8, length: usize);
+}
+
+#[cfg(target_os = "macos")]
+#[tauri::command]
+pub fn play_permission_meow(window: WebviewWindow, runtime: State<'_, Runtime>) -> Result<(), String> {
+    if window.label() != "main" || runtime.permissions().input_monitoring {
+        return Ok(());
+    }
+    const RECORDING: &[u8] = include_bytes!("../../assets/meow-permission.wav");
+    window.run_on_main_thread(|| unsafe { catz_play_permission_meow(RECORDING.as_ptr(), RECORDING.len()) })
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub fn open_privacy_policy(window: WebviewWindow) -> Result<(), String> {
+    if window.label() != "settings" {
+        return Err("Open Catz Settings to view the privacy policy.".into());
+    }
+    platform::open_external("https://miraclove.github.io/Catz/privacy.html".as_ref())
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -126,7 +154,7 @@ pub async fn quit_app(app: AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn open_settings(app: AppHandle, updates: Option<bool>) {
-    if updates == Some(true) {
+    if updates == Some(true) && !platform::MAC_APP_STORE {
         desktop::show_updates_window(&app);
     } else {
         desktop::show_settings_window(&app);
@@ -281,22 +309,26 @@ pub async fn mcp_test_server(
         .map_err(|error| error.to_string())?
 }
 
+#[cfg(not(all(target_os = "macos", feature = "mac-app-store")))]
 #[tauri::command]
 pub fn list_plugins() -> Result<Vec<plugins::PluginManifest>, String> {
     plugins::list()
 }
 
+#[cfg(not(all(target_os = "macos", feature = "mac-app-store")))]
 #[tauri::command]
 pub fn plugin_source(id: String) -> Result<Value, String> {
     let (manifest, source) = plugins::source(&id)?;
     Ok(json!({"manifest": manifest, "source": source}))
 }
 
+#[cfg(not(all(target_os = "macos", feature = "mac-app-store")))]
 #[tauri::command]
 pub fn install_example_plugin() -> Result<plugins::PluginManifest, String> {
     plugins::install_example()
 }
 
+#[cfg(not(all(target_os = "macos", feature = "mac-app-store")))]
 #[tauri::command]
 pub fn open_plugins_dir() -> Result<(), String> {
     plugins::open_dir()

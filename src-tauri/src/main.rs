@@ -10,8 +10,11 @@ mod desktop;
 mod input;
 mod labels;
 mod mcp;
+#[cfg(all(target_os = "macos", feature = "mac-app-store"))]
+mod native_canvas;
 mod notify;
 mod platform;
+#[cfg(not(all(target_os = "macos", feature = "mac-app-store")))]
 mod plugins;
 mod presence;
 mod runtime;
@@ -58,6 +61,10 @@ fn main() {
         ))
         .manage(updates::Updates::default())
         .invoke_handler(tauri::generate_handler![
+            #[cfg(all(target_os = "macos", feature = "mac-app-store"))]
+            native_canvas::present_native_canvas,
+            #[cfg(all(target_os = "macos", feature = "mac-app-store"))]
+            native_canvas::set_native_overlay_regions,
             commands::get_state,
             commands::get_settings_state,
             autostart::get_autostart,
@@ -66,8 +73,10 @@ fn main() {
             commands::update_desktop_icon,
             commands::set_hit_regions,
             commands::finish_pet_motion,
-            commands::request_input_monitoring,
-            commands::open_input_monitoring_settings,
+            commands::setup_input_monitoring,
+            #[cfg(target_os = "macos")]
+            commands::play_permission_meow,
+            commands::open_privacy_policy,
             commands::begin_drag,
             commands::reset_position,
             commands::reset_window_bounds,
@@ -83,6 +92,7 @@ fn main() {
             commands::tray_menu_ready,
             commands::close_tray_menu,
             commands::get_mcp_config,
+            #[cfg(not(all(target_os = "macos", feature = "mac-app-store")))]
             agent_links::connect_agent,
             agent_links::test_codex_notification,
             commands::ai_providers,
@@ -91,10 +101,15 @@ fn main() {
             commands::ai_status,
             commands::ai_generate_cat,
             commands::ai_list_models,
+            #[cfg(not(all(target_os = "macos", feature = "mac-app-store")))]
             commands::mcp_test_server,
+            #[cfg(not(all(target_os = "macos", feature = "mac-app-store")))]
             commands::list_plugins,
+            #[cfg(not(all(target_os = "macos", feature = "mac-app-store")))]
             commands::plugin_source,
+            #[cfg(not(all(target_os = "macos", feature = "mac-app-store")))]
             commands::install_example_plugin,
+            #[cfg(not(all(target_os = "macos", feature = "mac-app-store")))]
             commands::open_plugins_dir,
         ])
         .on_menu_event(|app, event| {

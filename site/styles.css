@@ -89,6 +89,9 @@ button, input { font: inherit; }
 
 /* sections */
 .section { padding: 100px 0; }
+.policy-copy { max-width: 70ch; }
+.policy-copy h1 { margin: 0; font-family: var(--serif); font-size: clamp(38px, 6vw, 58px); letter-spacing: -.035em; }
+.policy-copy.split-copy h2 { margin-top: 36px; font-size: clamp(24px, 3vw, 32px); }
 .section-tinted { background: rgba(255, 253, 248, .45); border-top: 1px solid rgba(82, 66, 47, .07); border-bottom: 1px solid rgba(82, 66, 47, .07); }
 .section-heading { max-width: 620px; margin-bottom: 40px; }
 .section-heading h2, .split-copy h2, .download-copy h2 { margin: 0; font-family: var(--serif); font-size: clamp(32px, 4vw, 48px); font-weight: 600; line-height: 1.05; letter-spacing: -.035em; }

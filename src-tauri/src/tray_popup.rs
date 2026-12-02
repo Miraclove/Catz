@@ -27,7 +27,7 @@ struct PopupState {
     disabled: bool,
     ready: bool,
     showing: bool,
-    pending: Option<PhysicalPosition<f64>>,
+    pending: Option<(f64, f64)>,
     appearance: Option<CatAppearance>,
     #[cfg(target_os = "windows")]
     previous_foreground: isize,
@@ -43,6 +43,7 @@ impl TrayPopup {
 #[serde(rename_all = "camelCase")]
 struct MenuState {
     language: String,
+    mac_app_store: bool,
     paused: bool,
     privacy_mode: bool,
     reduced_motion: bool,
@@ -56,6 +57,7 @@ fn content(app: &AppHandle) -> MenuState {
     let appearance = app.state::<TrayPopup>().state().appearance.clone();
     MenuState {
         language: settings.language,
+        mac_app_store: crate::platform::MAC_APP_STORE,
         paused: settings.paused,
         privacy_mode: settings.privacy_mode,
         reduced_motion: settings.reduced_motion,
@@ -65,7 +67,8 @@ fn content(app: &AppHandle) -> MenuState {
 }
 
 pub(crate) fn enabled(app: &AppHandle) -> bool {
-    cfg!(target_os = "windows") && !app.state::<TrayPopup>().state().disabled
+    cfg!(any(target_os = "windows", target_os = "macos"))
+        && !app.state::<TrayPopup>().state().disabled
 }
 
 pub(crate) fn prepare(app: &AppHandle) -> tauri::Result<()> {
@@ -74,8 +77,8 @@ pub(crate) fn prepare(app: &AppHandle) -> tauri::Result<()> {
         .inner_size(f64::from(WIDTH), f64::from(HEIGHT))
         .resizable(false)
         .decorations(false)
-        .transparent(true)
-        .shadow(false)
+        .transparent(!crate::platform::MAC_APP_STORE)
+        .shadow(crate::platform::MAC_APP_STORE)
         .skip_taskbar(true)
         .always_on_top(true)
         .focused(false)
@@ -85,7 +88,10 @@ pub(crate) fn prepare(app: &AppHandle) -> tauri::Result<()> {
         Some(profile) => builder.data_directory(profile),
         None => builder,
     };
-    builder.build().map(|_| ())
+    let _window = builder.build()?;
+    #[cfg(all(target_os = "macos", feature = "mac-app-store"))]
+    crate::native_canvas::prepare_popup(&_window)?;
+    Ok(())
 }
 
 pub(crate) fn use_native_menu(app: &AppHandle) {
@@ -127,24 +133,53 @@ fn place(
 }
 
 pub(crate) fn open(app: &AppHandle, point: PhysicalPosition<f64>) -> tauri::Result<()> {
+    #[cfg(target_os = "macos")]
+    let point = {
+        // Core Graphics and monitor_from_point use global screen points on macOS.
+        if let Some(cursor) = crate::platform::cursor_position(1.0) {
+            cursor
+        } else {
+            let scale = app.primary_monitor()?.map_or(1.0, |monitor| monitor.scale_factor());
+            (point.x / scale, point.y / scale)
+        }
+    };
+    #[cfg(not(target_os = "macos"))]
+    let point = (point.x, point.y);
+    open_at(app, point)
+}
+
+fn open_at(app: &AppHandle, (x, y): (f64, f64)) -> tauri::Result<()> {
     let popup = app.state::<TrayPopup>();
     {
         let mut state = popup.state();
         if !state.ready {
-            state.pending = Some(point);
+            state.pending = Some((x, y));
             return Ok(());
         }
     }
 
     let window = app.get_webview_window(LABEL).ok_or(tauri::Error::WindowNotFound)?;
     let monitor = app
-        .monitor_from_point(point.x, point.y)?
+        .monitor_from_point(x, y)?
         .or_else(|| app.primary_monitor().ok().flatten())
         .ok_or(tauri::Error::WindowNotFound)?;
     let area = monitor.work_area();
-    let placement = place(point, area.position, area.size, monitor.scale_factor());
-    window.set_position(placement.position)?;
-    window.set_size(placement.size)?;
+    let scale = monitor.scale_factor();
+    #[cfg(target_os = "macos")]
+    let point = tauri::LogicalPosition::new(x, y).to_physical(scale);
+    #[cfg(not(target_os = "macos"))]
+    let point = PhysicalPosition::new(x, y);
+    let placement = place(point, area.position, area.size, scale);
+    #[cfg(target_os = "macos")]
+    {
+        window.set_position(placement.position.to_logical::<f64>(scale))?;
+        window.set_size(placement.size.to_logical::<f64>(scale))?;
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        window.set_position(placement.position)?;
+        window.set_size(placement.size)?;
+    }
     let mut payload = serde_json::to_value(content(app))?;
     payload["above"] = placement.above.into();
     payload["anchorX"] = placement.anchor_x.into();
@@ -169,7 +204,7 @@ pub(crate) fn ready(app: &AppHandle) {
         state.pending.take()
     };
     if let Some(point) = pending {
-        if let Err(error) = open(app, point) {
+        if let Err(error) = open_at(app, point) {
             eprintln!("Could not open Catz tray menu: {error}");
             use_native_menu(app);
         }

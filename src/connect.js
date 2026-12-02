@@ -26,14 +26,16 @@ const setupFailures = {
 
 const icon = (id) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[id]}</svg>`;
 
-function agentRow({ id, name, iconId = id }) {
+function agentRow({ id, name, iconId = id }, macAppStore) {
+  const connectButton = '<button class="primary-button" type="button" data-connect>Connect</button>';
+  const testButton = '<button class="secondary-button" type="button" data-test>Send test</button>';
   return `<div class="connect-agent" role="group" aria-labelledby="connect-${id}-name" data-agent="${id}">
     <div class="connect-row">
       <span class="connect-icon connect-icon-${iconId}">${icon(iconId)}</span>
       <span class="connect-name" id="connect-${id}-name" translate="no">${name}</span>
       <div class="connect-actions">
         <button class="secondary-button" type="button" data-prompt>Copy setup prompt</button>
-        <button class="primary-button" type="button" data-connect>Connect</button>
+        ${macAppStore ? (id === "codex" ? testButton : "") : connectButton}
       </div>
     </div>
     <p class="connect-feedback" role="status" hidden></p>
@@ -44,13 +46,13 @@ function toolConfig(config) {
   return { mcpServers: { catz: { command: config.command, args: config.args } } };
 }
 
-export function installConnect({ section, invoke, settings, toast }) {
+export function installConnect({ section, invoke, settings, toast, macAppStore = false }) {
   section.setAttribute("aria-labelledby", "connect-title");
   section.innerHTML = `
     <h1 id="connect-title">Connect</h1>
     <p class="connect-intro">Let your agent send task notifications to your cat.</p>
     <div class="pref-group connect-list">
-      ${agents.map(agentRow).join("")}
+      ${agents.map((agent) => agentRow(agent, macAppStore)).join("")}
       <details class="connect-custom">
         <summary class="connect-row">
           <span class="connect-icon connect-icon-custom">${icon("custom")}</span>
@@ -65,7 +67,7 @@ export function installConnect({ section, invoke, settings, toast }) {
         </div>
       </details>
     </div>
-    <details class="connect-watch">
+    ${macAppStore ? "" : `<details class="connect-watch">
       <summary>Watch an external tool</summary>
       <p class="pref-note">Catz can inspect tools on another agent's MCP server and watch a tool result, then notify you when it changes.</p>
       <div class="pref-group">
@@ -77,7 +79,7 @@ export function installConnect({ section, invoke, settings, toast }) {
         <div class="pref-row"><div><span class="pref-label">Discovered tools</span><p id="mcp-tools" role="status">Not tested yet.</p></div><div class="studio-inline"><button class="secondary-button" id="mcp-test" type="button">Test</button><button class="primary-button" id="mcp-add" type="button">Add server</button></div></div>
       </div>
       <div id="mcp-list"></div>
-    </details>`;
+    </details>`}`;
 
   const find = (selector) => section.querySelector(selector);
   let configuration;
@@ -91,7 +93,7 @@ export function installConnect({ section, invoke, settings, toast }) {
 
   for (const { id, name } of agents) {
     const row = find(`[data-agent="${id}"]`);
-    const button = row.querySelector("[data-connect]");
+    const button = row.querySelector("[data-connect], [data-test]");
     const status = row.querySelector(".connect-feedback");
     let codexConfigured = false;
     const feedback = (message, state) => {
@@ -112,8 +114,8 @@ export function installConnect({ section, invoke, settings, toast }) {
         button.disabled = false;
       }
     }
-    button.addEventListener("click", async () => {
-      if (codexConfigured) return sendTest();
+    button?.addEventListener("click", async () => {
+      if (macAppStore || codexConfigured) return sendTest();
       button.disabled = true;
       setLocalizedText(button, "Connecting…");
       status.hidden = true;
@@ -179,6 +181,7 @@ export function installConnect({ section, invoke, settings, toast }) {
     }
   });
 
+  if (macAppStore) return;
   const watchers = find(".connect-watch");
   const list = find("#mcp-list");
   const name = find("#mcp-name");

@@ -416,17 +416,19 @@ function y(s, { nested = false } = {}){
 const I=["keyboard", "mouse"];
 const inputMonitoringPurpose = "Keyboard and mouse reactions in other apps. Input stays on this Mac.";
 const reopenForInputSync = "Quit and reopen Catz to start input sync.";
+const enableInputMonitoring = "Turn on Catz in Input Monitoring.";
 
-function mountInputMonitoring(query) {
+function mountInputMonitoring(query, usesSystemPreferences) {
   const status = query("#input-monitoring-status");
   const setup = query("#input-monitoring-setup");
   const enableStep = query("#input-monitoring-enable-step");
-  const help = query("#input-monitoring-help");
+  const promptNote = query("#input-monitoring-prompt-note");
   const action = query("#input-monitoring-action");
   const feedback = query("#input-monitoring-feedback");
   const overview = query("#input-monitoring-overview");
+  const purpose = query("#input-monitoring-purpose");
+  const reopenNote = query("#input-monitoring-reopen-note");
   let permissions;
-  let requestedAccess = false;
   let pending = false;
 
   function render() {
@@ -436,13 +438,16 @@ function mountInputMonitoring(query) {
     status.classList.toggle("is-ready", granted);
     setup.hidden = granted && permissions.listenerRunning;
     enableStep.hidden = granted;
-    help.hidden = granted;
+    promptNote.hidden = granted;
     overview.hidden = permissions.listenerRunning;
-    setLocalizedText(query("#input-monitoring-overview-note"), granted ? reopenForInputSync : inputMonitoringPurpose);
+    setLocalizedText(query("#input-monitoring-overview-note"), granted ? reopenForInputSync : enableInputMonitoring);
+    setLocalizedText(purpose, granted && !permissions.listenerRunning ? reopenForInputSync : inputMonitoringPurpose);
+    reopenNote.hidden = granted;
     action.hidden = false;
+    const settingsLabel = usesSystemPreferences ? "Open System Preferences" : "Open System Settings";
+    setLocalizedText(action, granted ? settingsLabel : "Set up Input Monitoring");
     action.classList.toggle("primary-button", !granted);
     action.classList.toggle("secondary-button", granted);
-    setLocalizedText(action, granted || requestedAccess ? "Open System Settings" : "Request Access…");
   }
 
   action.addEventListener("click", async () => {
@@ -450,19 +455,14 @@ function mountInputMonitoring(query) {
     pending = true;
     action.setAttribute("aria-disabled", "true");
     setLocalizedText(feedback, "");
-    const request = !permissions.inputMonitoring && !requestedAccess;
     try {
-      await b(request ? "request_input_monitoring" : "open_input_monitoring_settings");
+      await b("setup_input_monitoring");
     } catch (error) {
       console.warn("Input Monitoring action failed", error);
-      setLocalizedText(feedback, request
-        ? "Couldn’t request access. You can open System Settings to continue."
-        : "Couldn’t open System Settings. Search your Mac’s settings for Input Monitoring.");
+      setLocalizedText(feedback, "Couldn’t open System Settings. Search your Mac’s settings for Input Monitoring.");
     } finally {
-      if (request) requestedAccess = true;
       pending = false;
       action.removeAttribute("aria-disabled");
-      render();
     }
   });
 
@@ -492,7 +492,14 @@ function he(s){
     <div class="pref-row">
       <label class="pref-label" for="${s}-volume">${t} volume</label><div class="scale-control"><input id="${s}-volume"type="range"min="0"max="100"step="1"><output id="${s}-value"for="${s}-volume"></output>
       </div></div>
-  </div>`}function ke(s,t){const e=n=>s.querySelector(n);let o={...X};const i=new A;let a,l=0,h;s.innerHTML=`<section class="settings-panel" id="settings" role="dialog" aria-labelledby="settings-title">
+  </div>`}function ke(s, t, { usesSystemPreferences = false } = {}) {
+  const monitoringPrompt = usesSystemPreferences
+    ? "If macOS shows a permission prompt, choose Open System Preferences."
+    : "If macOS shows a permission prompt, choose Open System Settings.";
+  const monitoringPath = usesSystemPreferences
+    ? "Security &amp; Privacy → Privacy → Input Monitoring"
+    : "Privacy &amp; Security → Input Monitoring";
+  const e=n=>s.querySelector(n);let o={...X};const i=new A;let a,l=0,h;s.innerHTML=`<section class="settings-panel" id="settings" role="dialog" aria-labelledby="settings-title">
       <header class="panel-titlebar" data-tauri-drag-region>
         <span class="panel-title" id="settings-title">Settings</span>
         <button class="icon-button" id="close-settings" type="button" aria-label="Close settings">${
@@ -570,10 +577,11 @@ function he(s){
               </div>
               <div class="input-monitoring-actions">
                 <p id="input-monitoring-purpose">${inputMonitoringPurpose}</p>
-                <button class="primary-button" type="button" id="input-monitoring-action" aria-describedby="input-monitoring-purpose" hidden>Request Access…</button>
+                <button class="primary-button" type="button" id="input-monitoring-action" aria-describedby="input-monitoring-purpose" hidden>Set up Input Monitoring</button>
               </div>
               <p id="input-monitoring-feedback" role="status"></p>
               <div id="input-monitoring-setup" hidden>
+                <p id="input-monitoring-prompt-note">${monitoringPrompt}</p>
                 <ol class="input-monitoring-guide" role="list" aria-labelledby="input-monitoring-title">
                   <li id="input-monitoring-enable-step">
                     <div class="input-monitoring-illustration" aria-hidden="true">
@@ -587,6 +595,7 @@ function he(s){
                       </div>
                     </div>
                     <p>Turn on Catz</p>
+                    <p class="input-monitoring-step-note">${monitoringPath}</p>
                   </li>
                   <li>
                     <div class="input-monitoring-illustration input-monitoring-reopen-art" aria-hidden="true">
@@ -596,22 +605,13 @@ function he(s){
                       </div>
                     </div>
                     <p>Quit &amp; Reopen</p>
+                    <p class="input-monitoring-step-note" id="input-monitoring-reopen-note">If macOS asks</p>
                   </li>
                 </ol>
-                <details class="input-monitoring-help" id="input-monitoring-help">
-                  <summary>Can’t find Catz?</summary>
-                  <div class="input-monitoring-help-content">
-                    <span aria-hidden="true">+</span>
-                    <div>
-                      <p>Click + and select Catz in Applications.</p>
-                      <p>Privacy &amp; Security → Input Monitoring</p>
-                      <p>On macOS 12 or earlier, go to System Preferences → Security &amp; Privacy → Privacy → Input Monitoring.</p>
-                    </div>
-                  </div>
-                </details>
               </div>
             </section>` : ""}
             <div class="pref-group">${y("privacyMode")}</div>
+            <button class="secondary-button" id="open-privacy-policy" type="button" hidden>Privacy policy</button>
             ${isMac ? "" : '<p class="pref-note">Catz processes keyboard and mouse activity in memory on this device.</p>'}
             ${L?'<p class="pref-note">Windows connects to keyboard and mouse at launch. Pause it under Input Sync, or turn on privacy mode at any time.</p>':""}
           </section>
@@ -620,7 +620,7 @@ function he(s){
       <div class="toast" id="panel-toast" role="status" hidden></div>
     </section>`;
   const d=e("#settings"), u=e("#scale"), g=e("#breed"), Q=[...d.querySelectorAll("[data-setting]")];
-  const updateInputMonitoring = isMac ? mountInputMonitoring(e) : null;
+  const updateInputMonitoring = isMac ? mountInputMonitoring(e, usesSystemPreferences) : null;
   function C(n){
     for(const{
       id:c

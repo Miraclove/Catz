@@ -220,12 +220,25 @@ mod imp {
     extern "C" {
         fn CGEventCreate(source: *const c_void) -> CGEventRef;
         fn CGEventGetLocation(event: CGEventRef) -> CGPoint;
+        fn CGEventSourceFlagsState(state: i32) -> u64;
         fn CGPreflightListenEventAccess() -> u8;
-        fn CGRequestListenEventAccess() -> u8;
+    }
+
+    #[link(name = "IOKit", kind = "framework")]
+    extern "C" {
+        fn IOHIDCheckAccess(request_type: u32) -> u32;
+        fn IOHIDRequestAccess(request_type: u32) -> bool;
+    }
+
+    #[link(name = "CoreServices", kind = "framework")]
+    extern "C" {
+        fn LSRegisterURL(url: *const c_void, update: u8) -> i32;
     }
 
     #[link(name = "CoreFoundation", kind = "framework")]
     extern "C" {
+        fn CFBundleGetMainBundle() -> *const c_void;
+        fn CFBundleCopyBundleURL(bundle: *const c_void) -> *const c_void;
         fn CFRelease(cf: *const c_void);
     }
 
@@ -245,12 +258,36 @@ mod imp {
         unsafe { CGPreflightListenEventAccess() != 0 }
     }
 
-    pub fn request_input_monitoring() {
-        // macOS can show a prompt before the user has made a choice.
-        unsafe { CGRequestListenEventAccess() };
+    pub fn control_pressed() -> bool {
+        const COMBINED_SESSION: i32 = 0;
+        const CONTROL: u64 = 1 << 18;
+        unsafe { CGEventSourceFlagsState(COMBINED_SESSION) & CONTROL != 0 }
     }
 
-    pub fn open_input_monitoring_settings() -> std::io::Result<()> {
+    pub fn setup_input_monitoring() -> std::io::Result<()> {
+        const LISTEN_EVENT: u32 = 1;
+        const ACCESS_UNKNOWN: u32 = 2;
+        if unsafe { IOHIDCheckAccess(LISTEN_EVENT) } != ACCESS_UNKNOWN {
+            return open_input_monitoring_settings();
+        }
+
+        // The macOS prompt adds Catz to the list when the user opens System Settings from it.
+        unsafe {
+            // System Settings resolves the permission row through Launch Services.
+            let bundle = CFBundleGetMainBundle();
+            if !bundle.is_null() {
+                let url = CFBundleCopyBundleURL(bundle);
+                if !url.is_null() {
+                    LSRegisterURL(url, 0);
+                    CFRelease(url);
+                }
+            }
+            IOHIDRequestAccess(LISTEN_EVENT);
+        }
+        Ok(())
+    }
+
+    fn open_input_monitoring_settings() -> std::io::Result<()> {
         let status = Command::new("/usr/bin/open")
             .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")
             .status()?;
@@ -294,6 +331,8 @@ mod imp {
 }
 
 pub use imp::*;
+
+pub(crate) const MAC_APP_STORE: bool = cfg!(all(target_os = "macos", feature = "mac-app-store"));
 
 #[cfg(not(target_os = "windows"))]
 pub fn can_update_in_place() -> bool {

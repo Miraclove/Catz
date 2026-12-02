@@ -53,6 +53,7 @@ export function createMenuPanel({ tray = false, portrait, mix, onAction, onDismi
   const pause = menu.querySelector('[data-pet-action="pause"]');
   const privacy = menu.querySelector('[data-pet-action="privacy"]');
   const toggle = menu.querySelector('[data-pet-action="toggle"]');
+  const updates = menu.querySelector('[data-pet-action="updates"]');
   const name = menu.querySelector("#pet-menu-name");
   const avatar = menu.querySelector("canvas");
   let drawnCoat, displayedName, paused, shown;
@@ -92,18 +93,20 @@ export function createMenuPanel({ tray = false, portrait, mix, onAction, onDismi
       setLocalizedText(toggle.querySelector(".pet-menu-label"), visible ? "Hide cat" : "Show cat");
     }
     privacy.setAttribute("aria-checked", String(!!prefs.privacyMode));
+    if (updates) updates.hidden = prefs.macAppStore === true;
     menu.toggleAttribute("data-quiet", !!prefs.reducedMotion);
   }
 
   for (const button of buttons) button.addEventListener("click", () => onAction(button.dataset.petAction));
   menu.addEventListener("keydown", (event) => {
-    const index = buttons.indexOf(document.activeElement);
+    const available = buttons.filter((button) => !button.hidden);
+    const index = available.indexOf(document.activeElement);
     let target;
     switch (event.key) {
-      case "ArrowDown": target = buttons[(index + 1) % buttons.length]; break;
-      case "ArrowUp": target = buttons[index <= 0 ? buttons.length - 1 : index - 1]; break;
-      case "Home": target = buttons[0]; break;
-      case "End": target = buttons.at(-1); break;
+      case "ArrowDown": target = available[(index + 1) % available.length]; break;
+      case "ArrowUp": target = available[index <= 0 ? available.length - 1 : index - 1]; break;
+      case "Home": target = available[0]; break;
+      case "End": target = available.at(-1); break;
       case "Escape":
       case "Tab": onDismiss(); break;
       default: return;

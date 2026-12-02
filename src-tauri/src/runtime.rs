@@ -275,8 +275,17 @@ impl Runtime {
             .name("catz-frame-ticker".into())
             .spawn(move || {
                 let mut last_emit = Instant::now() - Duration::from_secs(1);
+                #[cfg(target_os = "macos")]
+                let mut last_permission_check = Instant::now();
                 loop {
                     std::thread::sleep(Duration::from_millis(16));
+                    #[cfg(target_os = "macos")]
+                    if last_permission_check.elapsed() >= Duration::from_secs(1) {
+                        last_permission_check = Instant::now();
+                        if runtime.refresh_permissions() {
+                            runtime.emit_status();
+                        }
+                    }
                     let expired = runtime.presence().expired(Instant::now());
                     if let Some(id) = expired {
                         runtime.finish_pet_motion(id);
@@ -444,25 +453,34 @@ impl Runtime {
     }
 
     #[cfg(target_os = "macos")]
-    pub fn refresh_permissions(&self) {
-        let mut permissions = self
-            .inner
-            .permissions
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
-        permissions.input_monitoring = platform::input_monitoring_granted();
-        if !permissions.input_monitoring {
-            permissions.listener_running = false;
+    pub fn refresh_permissions(&self) -> bool {
+        let granted = platform::input_monitoring_granted();
+        {
+            let mut permissions = self
+                .inner
+                .permissions
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            if permissions.input_monitoring == granted {
+                return false;
+            }
+            permissions.input_monitoring = granted;
+            if !granted {
+                permissions.listener_running = false;
+            }
         }
+        if !granted {
+            self.inner.input.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        }
+        true
     }
 
     #[cfg(target_os = "macos")]
-    pub fn request_input_monitoring(&self) {
-        if !platform::input_monitoring_granted() {
-            platform::request_input_monitoring();
-        }
+    pub fn setup_input_monitoring(&self) -> std::io::Result<()> {
+        let result = platform::setup_input_monitoring();
         self.refresh_permissions();
         self.emit_status();
+        result
     }
 
     pub fn toggle_pause(&self) {
@@ -643,6 +661,9 @@ impl Runtime {
     }
 
     fn restart_mcp_watchers(&self) {
+        if platform::MAC_APP_STORE {
+            return;
+        }
         {
             let mut stops = self
                 .inner

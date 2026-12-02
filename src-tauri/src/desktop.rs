@@ -59,6 +59,9 @@ pub fn setup(app: &mut App, runtime: Runtime) -> Result<(), Box<dyn Error>> {
     let main = build_main_window(app, &settings)?;
     restore_position(app, &main, &runtime);
 
+    #[cfg(all(target_os = "macos", feature = "mac-app-store"))]
+    crate::native_canvas::prepare(&main)?;
+
     #[cfg(target_os = "windows")]
     {
         if let Ok(hwnd) = main.hwnd() {
@@ -93,7 +96,7 @@ fn build_main_window(app: &App, settings: &Settings) -> tauri::Result<WebviewWin
             .inner_size(564.0, 480.0)
             .resizable(false)
             .decorations(false)
-            .transparent(true)
+            .transparent(!crate::platform::MAC_APP_STORE)
             .shadow(false)
             .always_on_top(settings.always_on_top)
             .skip_taskbar(true)
@@ -263,7 +266,7 @@ fn build_settings_window(app: &AppHandle) -> Result<WebviewWindow, Box<dyn Error
     .inner_size(800.0, 600.0)
     .resizable(false)
     .decorations(false)
-    .transparent(true)
+    .transparent(!crate::platform::MAC_APP_STORE)
     .shadow(true)
     .center()
     .visible(false)
@@ -275,6 +278,9 @@ fn build_settings_window(app: &AppHandle) -> Result<WebviewWindow, Box<dyn Error
         builder
     };
     let window = builder.build()?;
+    #[cfg(all(target_os = "macos", feature = "mac-app-store"))]
+    // Match the radius of the shared settings panel in styles.css.
+    crate::native_canvas::round_window(&window, 18.0)?;
     #[cfg(target_os = "windows")]
     {
         let target = window.clone();
@@ -340,11 +346,15 @@ fn build_tray_menu<M: Manager<R>, R: TauriRuntime>(
     manager: &M,
     language: &str,
 ) -> tauri::Result<Menu<R>> {
-    MenuBuilder::new(manager)
+    let menu = MenuBuilder::new(manager)
         .text("toggle", labels::text(language, "toggle"))
-        .text("settings", labels::text(language, "settings"))
-        .text("updates", labels::text(language, "updates"))
-        .separator()
+        .text("settings", labels::text(language, "settings"));
+    let menu = if crate::platform::MAC_APP_STORE {
+        menu
+    } else {
+        menu.text("updates", labels::text(language, "updates"))
+    };
+    menu.separator()
         .text("pause", labels::text(language, "pause"))
         .text("privacy", labels::text(language, "privacy"))
         .separator()
@@ -435,20 +445,21 @@ fn build_tray(app: &AppHandle, icon: Image<'_>) -> tauri::Result<TrayIcon> {
             } = event
             {
                 let app = tray.app_handle();
-                match button {
-                    MouseButton::Left => {
-                        tray_popup::hide(app);
-                        if let Some(runtime) = app.try_state::<Runtime>() {
-                            runtime.toggle_visible();
-                        }
+                let context_click = button == MouseButton::Right;
+                #[cfg(target_os = "macos")]
+                let context_click = context_click
+                    || (button == MouseButton::Left && crate::platform::control_pressed());
+
+                if context_click && tray_popup::enabled(app) {
+                    if let Err(error) = tray_popup::open(app, position) {
+                        eprintln!("Could not open Catz tray menu: {error}");
+                        tray_popup::use_native_menu(app);
                     }
-                    MouseButton::Right if tray_popup::enabled(app) => {
-                        if let Err(error) = tray_popup::open(app, position) {
-                            eprintln!("Could not open Catz tray menu: {error}");
-                            tray_popup::use_native_menu(app);
-                        }
+                } else if button == MouseButton::Left && !context_click {
+                    tray_popup::hide(app);
+                    if let Some(runtime) = app.try_state::<Runtime>() {
+                        runtime.toggle_visible();
                     }
-                    _ => {}
                 }
             }
         });
@@ -466,7 +477,7 @@ pub fn handle_menu_event(app: &AppHandle, id: &str) {
     };
     match id {
         "settings" => show_settings_window(app),
-        "updates" => show_updates_window(app),
+        "updates" if !crate::platform::MAC_APP_STORE => show_updates_window(app),
         "pause" => runtime.toggle_pause(),
         "privacy" => runtime.toggle_privacy(),
         "toggle" => runtime.toggle_visible(),

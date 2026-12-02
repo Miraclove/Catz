@@ -101,6 +101,16 @@ The app bundle and disk image are written to `src-tauri/target/universal-apple-d
 
 </details>
 
+### Mac App Store
+
+Build the Store package on a Mac with both Rust targets installed. Keep the Mac App Distribution and Mac Installer Distribution identities in your local Keychain. Use a matching distribution provisioning profile for the Catz bundle ID.
+
+```bash
+npm run build:mac-app-store -- /path/to/distribution.provisionprofile "Mac app signing identity" "Mac installer signing identity"
+```
+
+The command builds a universal, sandboxed `.pkg` for App Store Connect. Make the [privacy policy](https://miraclove.github.io/Catz/privacy.html) available before submitting. In the Store edition, App Store handles updates, and plugins and one-click agent setup are unavailable.
+
 ## Contribute
 
 Report bugs and propose improvements in [GitHub Issues](https://github.com/Miraclove/Catz/issues). For a bug report, include your OS, Catz version, and steps to reproduce it. Before opening a pull request, run `npm run build:frontend` and `node scripts/ci-check.mjs`.

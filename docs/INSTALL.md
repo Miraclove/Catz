@@ -62,9 +62,9 @@ Move **Catz.app** to **Applications** before opening it. Because the build is un
 
 ### Set up Input Monitoring
 
-1. Open **Catz Settings → Privacy & Permissions** and select **Request Access**. Follow the macOS prompt, or use **Open System Settings** in Catz to go to **Input Monitoring**.
-2. Turn on Catz. If it’s missing from the list, click **+** and select **Catz.app** from **Applications**.
-3. Choose **Quit & Reopen** if macOS asks. Otherwise, quit and reopen Catz from **Applications**. Check **Catz Settings → Input Sync** for the connection status.
+1. Select **Set up Input Monitoring** next to the cat or in **Catz Settings → Privacy & Permissions**.
+2. If macOS shows a permission prompt, choose **Open System Settings**. Turn on Catz in **Input Monitoring**.
+3. Choose **Quit & Reopen** if macOS asks. You can check the connection under **Catz Settings → Input Sync**.
 
 On macOS 12 or earlier, the settings pane is **System Preferences → Security & Privacy → Privacy → Input Monitoring**. You can turn off access from the same pane at any time.
 

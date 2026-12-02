@@ -1,5 +1,6 @@
 import { installCatPreviewEditor } from "./cat-preview-editor.js";
 import { installVisionProvider } from "./vision-provider.js";
+import { setLocalizedText } from "./i18n.js";
 
 export const ADD_YOUR_CAT_TITLE = "Add Your Cat";
 
@@ -125,7 +126,7 @@ function localProfile(photo, name) {
   };
 }
 
-export function installAiStudio(root, invoke, settings, toast) {
+export function installAiStudio(root, invoke, settings, toast, { macAppStore = false } = {}) {
   root.innerHTML = `
     <h1>${ADD_YOUR_CAT_TITLE}</h1>
     <h3>Vision provider</h3>
@@ -174,6 +175,16 @@ export function installAiStudio(root, invoke, settings, toast) {
       <button type="button" class="primary-button" id="ai-generate">Generate cat</button>
       <button type="button" class="secondary-button" id="ai-local">Use local palette</button>
     </div>
+    ${macAppStore ? `
+      <dialog class="studio-ai-consent" id="ai-consent" aria-labelledby="ai-consent-title" aria-describedby="ai-consent-message">
+        <h2 id="ai-consent-title">Generate cat</h2>
+        <p class="pref-note" id="ai-consent-message"></p>
+        <form class="studio-actions" method="dialog">
+          <button class="secondary-button" type="submit" value="cancel" autofocus>Cancel</button>
+          <button class="primary-button" type="submit" value="send">Send and generate</button>
+        </form>
+      </dialog>
+    ` : ""}
     <div id="ai-saved-row" class="pref-group studio-saved-cats" hidden>
       <div class="pref-row">
         <label class="pref-label" for="ai-saved-cat">Saved cats</label>
@@ -189,6 +200,8 @@ export function installAiStudio(root, invoke, settings, toast) {
   const name = get("name");
   const saved = get("saved-cat");
   const generate = get("generate");
+  const consent = get("consent");
+  const consentMessage = get("consent-message");
   let savedCats = settings.customCats ?? [];
   let previewRevision = 0;
 
@@ -248,8 +261,20 @@ export function installAiStudio(root, invoke, settings, toast) {
     const current = ++previewRevision;
     try {
       generate.disabled = true;
-      generate.textContent = "Generating…";
+      if (!consent) generate.textContent = "Generating…";
       const options = await provider.generationOptions();
+      if (consent) {
+        setLocalizedText(consentMessage, "Your selected photos and cat name will be sent to {provider}. The provider will process the request under its own privacy policy.", {
+          provider: provider.generationDestination(options),
+        });
+        consent.returnValue = "";
+        const confirmed = await new Promise((resolve) => {
+          consent.showModal();
+          consent.addEventListener("close", () => resolve(consent.returnValue === "send"), { once: true });
+        });
+        if (!confirmed) return;
+        generate.textContent = "Generating…";
+      }
       const profile = await invoke("ai_generate_cat", { ...options, image, backImage, name: displayName });
       if (current === previewRevision) {
         saved.value = "";

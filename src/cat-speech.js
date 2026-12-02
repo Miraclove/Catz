@@ -16,10 +16,14 @@ function meowAmount(elapsed, start, open, hold, end) {
   return ease(start, open) * (1 - ease(hold, end));
 }
 
-export function createCatSpeech(layer, { stage, scene, canSpeak, head, quiet, onChange }) {
+export function createCatSpeech(layer, { stage, scene, canSpeak, head, quiet, onChange, onPermissionSetup, onPermissionCall }) {
   const queue = [];
+  const permissionNotice = {};
   let current;
   let viewport;
+  let permissionNeeded = false;
+  let permissionDismissed = false;
+  let permissionCalled = false;
 
   function layout(refreshCard = true) {
     if (!current) return;
@@ -45,14 +49,14 @@ export function createCatSpeech(layer, { stage, scene, canSpeak, head, quiet, on
 
   function setWidth(width) {
     if (current.width === width && current.height) return;
-    const { frame, card, close } = current;
+    const { frame, card } = current;
     if (current.width !== width) frame.style.width = `${width}px`;
     current.width = width;
     current.height = card.offsetHeight;
-    current.closeBox = {
-      x: close.offsetLeft + card.clientLeft, y: close.offsetTop + card.clientTop,
-      width: close.offsetWidth, height: close.offsetHeight,
-    };
+    current.buttonBoxes = Array.from(card.querySelectorAll("button"), (button) => ({
+      x: button.offsetLeft + card.clientLeft, y: button.offsetTop + card.clientTop,
+      width: button.offsetWidth, height: button.offsetHeight,
+    }));
   }
 
   function follow(pose) {
@@ -113,14 +117,15 @@ export function createCatSpeech(layer, { stage, scene, canSpeak, head, quiet, on
     if (layout(false)) onChange();
   }
 
-  function closeRegion() {
-    if (current?.frame.dataset.phase !== "visible") return null;
-    const { x, y, closeBox: box, bounds: { sx, sy } } = current;
-    if (!box || !sx || !sy) return null;
-    return {
+  function buttonRegions() {
+    if (current?.frame.dataset.phase !== "visible") return [];
+    const { x, y, buttonBoxes, bounds: { sx, sy } } = current;
+    if (!buttonBoxes || !sx || !sy) return [];
+    return buttonBoxes.map((box) => ({
       x: Math.round((x + box.x) / sx), y: Math.round((y + box.y) / sy),
       width: box.width / sx, height: box.height / sy, kind: "rect",
-    };
+      recovery: current.notice === permissionNotice,
+    }));
   }
 
   function clear() {
@@ -131,7 +136,7 @@ export function createCatSpeech(layer, { stage, scene, canSpeak, head, quiet, on
   }
 
   function reveal(now) {
-    current.dismissAt = now + readingTime + (quiet() ? 0 : entranceTime);
+    current.dismissAt = current.notice === permissionNotice ? Infinity : now + readingTime + (quiet() ? 0 : entranceTime);
     current.frame.dataset.phase = "visible";
     current.card.inert = false;
     current.card.removeAttribute("aria-hidden");
@@ -140,6 +145,7 @@ export function createCatSpeech(layer, { stage, scene, canSpeak, head, quiet, on
 
   function dismiss(now = performance.now()) {
     if (!current || current.closedAt != null) return;
+    if (current.notice === permissionNotice) permissionDismissed = true;
     if (quiet()) {
       clear();
       resume(now);
@@ -153,8 +159,11 @@ export function createCatSpeech(layer, { stage, scene, canSpeak, head, quiet, on
   }
 
   function resume(now = performance.now()) {
-    if (current || !queue.length || !canSpeak()) return;
-    const notice = queue.shift();
+    if (current || !canSpeak()) return;
+    const notice = queue.shift() ?? (permissionNeeded && !permissionDismissed ? permissionNotice : null);
+    if (!notice) return;
+    const isPermission = notice === permissionNotice;
+    const firstPermissionCall = isPermission && !permissionCalled;
     const frame = document.createElement("div");
     frame.className = "cat-speech-frame";
     frame.dataset.phase = "calling";
@@ -162,6 +171,7 @@ export function createCatSpeech(layer, { stage, scene, canSpeak, head, quiet, on
     frame.style.setProperty("--speech-exit", `${exitTime}ms`);
     frame.innerHTML = `
       <article class="cat-speech" inert aria-hidden="true">
+        <span class="cat-speech-tail" aria-hidden="true"></span>
         <div class="cat-speech-heading">
           <span class="cat-speech-source"></span>
           <button type="button" class="pet-notification-close" aria-label="Dismiss notification" data-speech-close>×</button>
@@ -171,8 +181,8 @@ export function createCatSpeech(layer, { stage, scene, canSpeak, head, quiet, on
       </article>
       <div class="cat-speech-chirps" aria-hidden="true"><span></span><span></span></div>`;
     const card = frame.querySelector(".cat-speech");
-    setLocalizedText(card.querySelector(".cat-speech-source"), "Codex task");
-    setLocalizedText(card.querySelector(".cat-speech-line"), "Meow, done!");
+    setLocalizedText(card.querySelector(".cat-speech-source"), isPermission ? "Input Monitoring" : "Codex task");
+    setLocalizedText(card.querySelector(".cat-speech-line"), isPermission ? "Meow… I can’t follow your typing yet." : "Meow, done!");
     for (const chirp of frame.querySelectorAll(".cat-speech-chirps span")) setLocalizedText(chirp, "Meow");
 
     const title = card.querySelector(".cat-speech-title");
@@ -192,10 +202,27 @@ export function createCatSpeech(layer, { stage, scene, canSpeak, head, quiet, on
 
     const close = card.querySelector("[data-speech-close]");
     close.addEventListener("click", () => dismiss());
-    current = { frame, card, close, notice, startedAt: now };
+    if (isPermission) {
+      const action = document.createElement("button");
+      action.type = "button";
+      action.className = "primary-button cat-speech-action";
+      setLocalizedText(action, "Set up Input Monitoring");
+      action.addEventListener("click", async () => {
+        action.disabled = true;
+        try {
+          await onPermissionSetup();
+        } finally {
+          action.disabled = false;
+        }
+      });
+      card.append(action);
+      permissionCalled = true;
+    }
+    current = { frame, card, notice, startedAt: now };
     layer.append(frame);
     layout();
-    if (quiet()) reveal(now);
+    if (quiet() || (isPermission && !firstPermissionCall)) reveal(now);
+    else if (firstPermissionCall) onPermissionCall();
   }
 
   function update(now) {
@@ -222,7 +249,7 @@ export function createCatSpeech(layer, { stage, scene, canSpeak, head, quiet, on
   }
 
   function suspend() {
-    if (current && current.closedAt == null) queue.unshift(current.notice);
+    if (current && current.notice !== permissionNotice && current.closedAt == null) queue.unshift(current.notice);
     clear();
   }
 
@@ -230,9 +257,21 @@ export function createCatSpeech(layer, { stage, scene, canSpeak, head, quiet, on
     const matches = (item) => notice.taskId && item?.taskId === notice.taskId;
     if (matches(current?.notice) || queue.some(matches)) return;
     queue.push(notice);
+    if (current?.notice === permissionNotice) clear();
+    resume();
+  }
+
+  function setPermissionNeeded(needed) {
+    if (permissionNeeded === needed) return;
+    permissionNeeded = needed;
+    if (!needed) {
+      permissionDismissed = false;
+      if (current?.notice === permissionNotice) clear();
+    }
     resume();
   }
 
   const speaking = () => current?.frame.dataset.phase === "calling" && !quiet();
-  return { enqueue, layout, follow, setViewport, closeRegion, resume, update, suspend, speaking };
+  const callingForPermission = () => current?.notice === permissionNotice && speaking();
+  return { enqueue, layout, follow, setViewport, buttonRegions, resume, update, suspend, speaking, setPermissionNeeded, callingForPermission };
 }

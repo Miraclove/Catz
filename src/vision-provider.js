@@ -278,5 +278,9 @@ export function installVisionProvider(root, invoke, settings, toast) {
     return { ...connection, model: selection, key: entered || null };
   }
 
-  return { show, generationOptions };
+  function generationDestination({ provider, baseUrl }) {
+    return provider === "custom" ? new URL(baseUrl).host : catalog.get(provider).label;
+  }
+
+  return { show, generationOptions, generationDestination };
 }
