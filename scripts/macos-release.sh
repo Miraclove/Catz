@@ -79,7 +79,8 @@ verify_assets() {
 
 notarize() {
   local artifact=$1 profile=$2 result="$work_dir/notary.json"
-  xcrun notarytool submit "$artifact" --keychain-profile "$profile" --wait --timeout 30m --output-format json >"$result"
+  printf 'Waiting for Apple to notarize %s.\n' "$(basename "$artifact")"
+  xcrun notarytool submit "$artifact" --keychain-profile "$profile" --wait --output-format json >"$result"
   if [[ "$(plutil -extract status raw -o - "$result")" != Accepted ]]; then
     cat "$result" >&2
     fail "Apple did not accept the artifact for notarization."
