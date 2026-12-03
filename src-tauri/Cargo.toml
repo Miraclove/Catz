@@ -1,6 +1,6 @@
 [package]
 name = "catz"
-version = "0.5.2"
+version = "0.5.3"
 license = "MIT"
 description = "A small cat that keeps you company while you type."
 authors = ["Miraclove"]

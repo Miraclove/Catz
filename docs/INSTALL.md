@@ -2,15 +2,11 @@
 
 ## Windows
 
-Installer:
+Install from the [Microsoft Store](https://apps.microsoft.com/detail/9P3W9MB4WQFP) or download the x64 installer from the [latest GitHub release](https://github.com/Miraclove/Catz/releases/latest).
 
-```text
-https://github.com/Miraclove/Catz/releases/download/v0.5.2/Catz_0.5.2_x64-setup.exe
-```
+Starting with v0.5.3, GitHub's Windows installer is signed by **Weizhi Peng** using Azure Artifact Signing. You can compare its SHA-256 from PowerShell's `Get-FileHash` with the Windows entry in the release's `SHA256SUMS.txt`.
 
-Compare `Get-FileHash .\Catz_0.5.2_x64-setup.exe -Algorithm SHA256` with the Windows entry in the [v0.5.2 checksums](https://github.com/Miraclove/Catz/releases/download/v0.5.2/SHA256SUMS.txt).
-
-The installer is unsigned, so Windows SmartScreen may show "Windows protected your PC". Choose **More info → Run anyway**. The app is installed per-user under `%LOCALAPPDATA%\Catz`; no administrator rights are needed. WebView2 is installed by the bootstrapper if the machine does not already have it.
+Catz is installed per-user under `%LOCALAPPDATA%\Catz`. WebView2 is installed by the bootstrapper if the machine does not already have it.
 
 The installer places `Catz.exe`, `WebView2Loader.dll`, the uninstaller and the required start-menu entry. User settings are stored at:
 
@@ -22,31 +18,9 @@ Uninstall through **Settings → Apps → Catz** or the uninstaller in the insta
 
 ## macOS
 
-Tauri macOS bundles must be produced on macOS. The included GitHub Actions workflow builds an unsigned Universal `.dmg` and a zipped `.app`:
+GitHub releases include a Universal DMG and a zipped app for Intel and Apple silicon. The release workflow verifies Developer ID signatures and Apple notarization for new releases. GitHub Actions also builds ad hoc signed installers for development checks.
 
-```text
-.github/workflows/build.yml
-```
-
-The workflow uploads:
-
-```text
-catz-macos-universal/Catz_0.5.2_universal.dmg
-catz-macos-universal/Catz-universal.app.zip
-```
-
-Download:
-
-```text
-https://github.com/Miraclove/Catz/releases/download/v0.5.2/Catz_0.5.2_universal.dmg
-https://github.com/Miraclove/Catz/releases/download/v0.5.2/Catz-universal.app.zip
-```
-
-Compare `shasum -a 256 Catz_0.5.2_universal.dmg` with the DMG entry in the [v0.5.2 checksums](https://github.com/Miraclove/Catz/releases/download/v0.5.2/SHA256SUMS.txt).
-
-See the [Catz 0.5.2 release](https://github.com/Miraclove/Catz/releases/tag/v0.5.2).
-
-The GitHub release contains the Windows NSIS installer, the Universal DMG, the app zip and the combined `SHA256SUMS.txt`.
+Download the Universal DMG or `Catz-universal.app.zip` from the [latest GitHub release](https://github.com/Miraclove/Catz/releases/latest). Compare the downloaded file's `shasum -a 256` output with the matching entry in the release's `SHA256SUMS.txt`.
 
 If building on a Mac:
 
@@ -58,7 +32,7 @@ npm run tauri build -- --target universal-apple-darwin
 
 The resulting `.dmg` is in `src-tauri/target/universal-apple-darwin/release/bundle/dmg/`.
 
-Move **Catz.app** to **Applications** before opening it. Because the build is unsigned, first launch requires **Control-click → Open**, or **System Settings → Privacy & Security → Open Anyway**.
+Move **Catz.app** to **Applications** before opening it. Starting with v0.5.3, GitHub Mac installers carry a Developer ID signature and an Apple notarization ticket.
 
 ### Set up Input Monitoring
 

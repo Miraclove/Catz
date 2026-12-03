@@ -15,3 +15,5 @@ src-tauri/target/
 *.certSigningRequest
 *.mobileprovision
 *.provisionprofile
+*.keychain
+*.keychain-db
