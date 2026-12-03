@@ -22,18 +22,7 @@ Uninstall through **Settings → Apps → Catz** or the uninstaller in the insta
 
 ## macOS
 
-Tauri macOS bundles must be produced on macOS. The included GitHub Actions workflow builds an unsigned Universal `.dmg` and a zipped `.app`:
-
-```text
-.github/workflows/build.yml
-```
-
-The workflow uploads:
-
-```text
-catz-macos-universal/Catz_0.5.2_universal.dmg
-catz-macos-universal/Catz-universal.app.zip
-```
+GitHub releases include a Universal DMG and a zipped app for Intel and Apple silicon. The release workflow verifies Developer ID signatures and Apple notarization for new releases. GitHub Actions also builds ad hoc signed installers for development checks.
 
 Download:
 
@@ -58,7 +47,7 @@ npm run tauri build -- --target universal-apple-darwin
 
 The resulting `.dmg` is in `src-tauri/target/universal-apple-darwin/release/bundle/dmg/`.
 
-Move **Catz.app** to **Applications** before opening it. Because the build is unsigned, first launch requires **Control-click → Open**, or **System Settings → Privacy & Security → Open Anyway**.
+Move **Catz.app** to **Applications** before opening it. The GitHub v0.5.2 installers and local development builds use ad hoc signatures. Releases signed with Developer ID and notarized by Apple can open normally through Gatekeeper.
 
 ### Set up Input Monitoring
 

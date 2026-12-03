@@ -174,55 +174,70 @@ jobs:
 
   publish:
     name: Publish release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.repository == 'Miraclove/Catz' && startsWith(github.ref, 'refs/tags/v')
     needs: [macos, windows-sign]
-    runs-on: ubuntu-latest
+    runs-on: macos-15
+    concurrency:
+      group: catz-release-${{ github.ref }}
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Download macOS installers
-        uses: actions/download-artifact@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          name: catz-macos-universal
-          path: release-assets
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Download signed Windows installer
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: catz-windows-x64-signed
           path: release-assets
 
-      - name: Checksums and inventory
-        run: |
-          test -s "docs/releases/${GITHUB_REF_NAME}.md"
-          version="${GITHUB_REF_NAME#v}"
-          mkdir -p release
-          assets=("Catz_${version}_x64-setup.exe" "Catz_${version}_universal.dmg" "Catz-universal.app.zip")
-          for asset in "${assets[@]}"; do
-            if [[ ! -s "release-assets/$asset" ]]; then
-              echo "::error::Missing or empty installer $asset"
-              exit 1
-            fi
-            cp "release-assets/$asset" release/
-          done
-          cd release
-          sha256sum "${assets[@]}" > SHA256SUMS.txt
-          cat SHA256SUMS.txt
-
-      - name: Upload installers to the release draft
-        uses: softprops/action-gh-release@v2
-        with:
-          draft: true
-          name: Catz ${{ github.ref_name }}
-          body_path: docs/releases/${{ github.ref_name }}.md
-          files: release/*
-          fail_on_unmatched_files: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Publish complete GitHub release
-        run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+      - name: Verify signed macOS installers and publish the draft
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          version="${tag#v}"
+          commit="$(git rev-parse HEAD)"
+          git merge-base --is-ancestor "$commit" refs/remotes/origin/main
+          notes="docs/releases/$tag.md"
+          test -s "$notes"
+          win="Catz_${version}_x64-setup.exe"
+          dmg="Catz_${version}_universal.dmg"
+          zip=Catz-universal.app.zip
+          test -s "release-assets/$win"
+
+          draft="$RUNNER_TEMP/catz-draft.json"
+          if ! gh release view "$tag" --json isDraft,assets > "$draft"; then
+            gh release create "$tag" --verify-tag --draft --title "Catz $tag" --notes-file "$notes"
+            gh release view "$tag" --json isDraft,assets > "$draft"
+          fi
+          if ! jq -e '.isDraft' "$draft" >/dev/null; then
+            echo "Catz $tag has already been published."
+            exit 0
+          fi
+
+          for asset in "$dmg" "$zip"; do
+            if ! jq -e --arg name "$asset" 'any(.assets[]; .name == $name and .state == "uploaded")' "$draft" >/dev/null; then
+              echo "Release draft is ready for both Developer ID signed and notarized macOS assets." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          gh release download "$tag" --dir release-assets --pattern "$dmg" --pattern "$zip"
+          env -u GH_TOKEN bash scripts/macos-release.sh verify "$tag" "$commit" release-assets
+
+          cd release-assets
+          shasum -a 256 "$win" "$dmg" "$zip" > SHA256SUMS.txt
+          gh release upload "$tag" "$win" SHA256SUMS.txt --clobber
+          gh release view "$tag" --json isDraft,assets > "$draft"
+          jq -e '.isDraft and (.assets | length == 4)' "$draft" >/dev/null
+          for asset in "$win" "$dmg" "$zip" SHA256SUMS.txt; do
+            digest="sha256:$(shasum -a 256 "$asset" | awk '{print $1}')"
+            jq -e --arg name "$asset" --arg digest "$digest" \
+              'any(.assets[]; .name == $name and .digest == $digest and .state == "uploaded")' "$draft" >/dev/null
+          done
+          gh release edit "$tag" --draft=false --latest

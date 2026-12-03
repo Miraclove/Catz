@@ -27,7 +27,26 @@ Do not bump the version for every commit, documentation change or CI change. A v
 2. `node scripts/ci-check.mjs`
 3. Windows installer build and payload smoke test.
 4. Add `docs/releases/vX.Y.Z.md` with Highlights, Added, Changed, Fixed, Downloads, Upgrade notes, Verification and License.
-5. Tag `vX.Y.Z` and push the tag. The workflow builds both installers and publishes the release after uploading the assets, `SHA256SUMS.txt` and the matching notes.
-6. Check the published release page for the Windows installer, Universal DMG, app zip, checksums and release notes.
+5. Push the protected `vX.Y.Z` tag on `main`. Actions builds the installers, signs the Windows installer and creates the GitHub release draft.
+6. Sign and notarize the Mac installers on the local release Mac using the steps below. Upload both files to the draft and rerun **Publish release** in the tag's **Build installers** workflow.
+7. Check the published release page for the Windows installer, Universal DMG, app ZIP, checksums and release notes.
+
+## Sign the GitHub macOS installers
+
+Keep the **Developer ID Application** private key and the `notarytool` credentials in the local Keychain. The Mac App Store uses its own signing certificates. For the first notarization on a release Mac, create an Apple app-specific password and enter it in the secure prompt from this command.
+
+```bash
+xcrun notarytool store-credentials catz-github-notary --apple-id '<Apple Account email>' --team-id 735RQG767A
+```
+
+Run the release commands from a current checkout of `main` after the tag has been pushed. The signing script checks the tag against the official repository and builds its exact commit. It verifies the signed DMG and app ZIP after stapling their notarization tickets.
+
+```bash
+git fetch origin main --tags
+bash scripts/macos-release.sh sign vX.Y.Z catz-github-notary
+gh release upload vX.Y.Z artifacts/github-macos/vX.Y.Z/*.dmg artifacts/github-macos/vX.Y.Z/*.zip --repo Miraclove/Catz
+```
+
+The publish job checks both Mac installers against Catz's Developer ID team, bundle identifier, version and source commit. It also checks the four release asset digests before publishing the draft.
 
 Catz's update checker reads the latest stable release from the official GitHub repository. The Windows updater expects `Catz_X.Y.Z_x64-setup.exe`, and the macOS updater expects `Catz_X.Y.Z_universal.dmg`. Keep the installer filenames aligned with the application version and the `vX.Y.Z` tag. The checker uses the release asset's SHA-256 digest or the matching entry in `SHA256SUMS.txt`.
