@@ -166,6 +166,22 @@ jobs:
           }
           Write-Host "Verified the timestamped Windows installer signature for $publisher."
 
+      - name: Verify signed Windows installer payload
+        shell: pwsh
+        env:
+          INSTALLER_PATH: ${{ steps.installer.outputs.path }}
+        run: |
+          $sevenZip = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+          & $sevenZip t $env:INSTALLER_PATH
+          if ($LASTEXITCODE -ne 0) {
+            throw 'The signed Windows installer payload failed its integrity check.'
+          }
+          $entries = & $sevenZip l -slt $env:INSTALLER_PATH
+          if ($LASTEXITCODE -ne 0 -or -not ($entries -match '^Path = (.*[/\\])?catz\.exe$')) {
+            throw 'The signed Windows installer does not contain the Catz executable.'
+          }
+          Write-Host 'Verified the signed Windows installer payload.'
+
       - name: Upload signed Windows installer
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
