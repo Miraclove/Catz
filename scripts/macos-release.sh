@@ -1,10 +1,11 @@
 #!/bin/bash
 set -euo pipefail
 
-# These public identifiers tie the release to Catz's Apple Developer team.
+# Keep these public identifiers stable for Input Monitoring grants from v0.5.3.
 team_id=735RQG767A
 bundle_id=com.miraclove.catz
 developer_id="anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"$team_id\""
+app_requirement="identifier \"$bundle_id\" and $developer_id"
 repo_url=https://github.com/Miraclove/Catz.git
 
 fail() {
@@ -35,8 +36,9 @@ trap cleanup EXIT
 
 verify_app() {
   local app=$1 commit=$2 plist="$1/Contents/Info.plist" signature architectures
+  local architecture expected_requirement embedded_requirement
   [[ -d "$app" && ! -L "$app" ]] || fail "Missing Catz.app."
-  codesign --verify --strict --deep --all-architectures -R="$developer_id and identifier \"$bundle_id\"" "$app"
+  codesign --verify --strict --deep --all-architectures -R="$app_requirement" "$app"
   signature=$(codesign --display --verbose=4 "$app" 2>&1)
   grep -Eq '^CodeDirectory .*flags=.*runtime' <<<"$signature" || fail "Catz.app must use the hardened runtime."
   grep -q '^Timestamp=' <<<"$signature" || fail "Catz.app is missing a secure timestamp."
@@ -47,6 +49,14 @@ verify_app() {
   architectures=$(lipo -archs "$app/Contents/MacOS/catz")
   [[ " $architectures " == *" arm64 "* && " $architectures " == *" x86_64 "* ]] ||
     fail "Catz.app must contain arm64 and x86_64."
+
+  # macOS records the embedded designated requirement when granting Input Monitoring.
+  expected_requirement=$(csreq -r "=$app_requirement" -t)
+  for architecture in arm64 x86_64; do
+    embedded_requirement=$(codesign --display --architecture "$architecture" -r- "$app" | sed -n 's/^designated => //p')
+    [[ -n "$embedded_requirement" && "$(csreq -r "=$embedded_requirement" -t)" == "$expected_requirement" ]] ||
+      fail "Catz.app ($architecture) must preserve the v0.5.3 designated requirement for Input Monitoring."
+  done
 }
 
 verify_assets() {
@@ -74,7 +84,7 @@ verify_assets() {
     /usr/bin/syspolicy_check distribution "$mounted/Catz.app"
     /usr/bin/syspolicy_check distribution "$work_dir/zip/Catz.app"
   fi
-  printf 'Verified Developer ID, notarization, version and source revision for %s.\n' "$tag"
+  printf 'Verified Developer ID, Input Monitoring signing identity, notarization, version and source revision for %s.\n' "$tag"
 }
 
 notarize() {

@@ -48,6 +48,6 @@ bash scripts/macos-release.sh sign vX.Y.Z catz-github-notary
 gh release upload vX.Y.Z artifacts/github-macos/vX.Y.Z/*.dmg artifacts/github-macos/vX.Y.Z/*.zip --repo Miraclove/Catz
 ```
 
-The publish job checks both Mac installers against Catz's Developer ID team, bundle identifier, version and source commit. It also checks the four release asset digests before publishing the draft.
+The publish job checks both Mac installers against Catz's Developer ID team, bundle identifier, version and source commit. It verifies that the Intel and Apple silicon signatures both preserve the [designated requirement](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements/) established in v0.5.3, which macOS uses to match existing Input Monitoring grants. Keep this requirement stable when renewing the signing certificate. The job also checks the four release asset digests before publishing the draft.
 
 Catz's update checker reads the latest stable release from the official GitHub repository. The Windows updater expects `Catz_X.Y.Z_x64-setup.exe`, and the macOS updater expects `Catz_X.Y.Z_universal.dmg`. Keep the installer filenames aligned with the application version and the `vX.Y.Z` tag. The checker uses the release asset's SHA-256 digest or the matching entry in `SHA256SUMS.txt`.
