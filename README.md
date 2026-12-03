@@ -12,6 +12,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/Miraclove/Catz/releases/download/v0.5.3/Catz_0.5.3_universal.dmg"><strong>Download for macOS (v0.5.3)</strong></a> ·
   <a href="https://github.com/Miraclove/Catz/releases/latest">GitHub releases</a> ·
   <a href="https://miraclove.github.io/Catz/">Try in your browser</a> ·
   <a href="docs/INSTALL.md">Installation guide</a>
@@ -29,14 +30,9 @@
 
 For **Windows 10 or 11 (x64)**, we recommend [installing Catz from the Microsoft Store](https://apps.microsoft.com/detail/9P3W9MB4WQFP). The Store manages installation and updates for this edition.
 
-For macOS or a manual Windows install, open the [latest GitHub release](https://github.com/Miraclove/Catz/releases/latest) and choose your package under **Assets**.
+For **macOS 10.15 or later** on Intel or Apple silicon, download the [signed and notarized Catz v0.5.3 DMG](https://github.com/Miraclove/Catz/releases/download/v0.5.3/Catz_0.5.3_universal.dmg).
 
-| Platform | GitHub package |
-| --- | --- |
-| Windows 10 or 11 (x64) | `Catz_*_x64-setup.exe` |
-| macOS 10.15+ (Intel and Apple silicon) | `Catz_*_universal.dmg` |
-
-GitHub releases include `SHA256SUMS.txt`. The [installation guide](docs/INSTALL.md) covers checksums, first launch, and the **Input Monitoring** permission on macOS.
+The [v0.5.3 release assets](https://github.com/Miraclove/Catz/releases/tag/v0.5.3) include a manual Windows installer, a macOS ZIP, and `SHA256SUMS.txt`. The [installation guide](docs/INSTALL.md) covers checksums, first launch, and the **Input Monitoring** permission on macOS.
 
 Drag the cat to move it. Right-click it or use the tray or menu bar to open **Settings**, pause input, or hide the pet.
 

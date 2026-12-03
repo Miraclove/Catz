@@ -54,6 +54,9 @@ button, input { font: inherit; }
 .button-small { min-height: 36px; padding: 0 14px; font-size: 12px; }
 .button-primary { border-color: transparent; color: #fffdf8; background: var(--sage-dark); }
 .button-primary:hover { background: #3f5d43; }
+.store-badge { max-width: 100%; border-radius: 4px; }
+.store-badge img { height: auto; }
+.store-badge:focus-visible { outline: 2px solid var(--sage-dark); outline-offset: 3px; }
 
 /* hero */
 .hero { padding: 70px 0 54px; }
@@ -62,7 +65,7 @@ button, input { font: inherit; }
 .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sage); box-shadow: 0 0 0 5px rgba(112, 141, 109, 0.13); }
 .hero h1 { max-width: 670px; margin: 0; font-family: var(--serif); font-size: clamp(42px, 5.4vw, 68px); font-weight: 600; line-height: 1.02; letter-spacing: -0.045em; }
 .hero-lead { max-width: 590px; margin: 24px 0 0; color: var(--muted); font-size: 16px; line-height: 1.75; }
-.hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
+.hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 30px; }
 .hero-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 20px; color: var(--muted); font-size: 11px; font-weight: 600; }
 .hero-visual { padding: 10px 0 18px; }
 .window-card { overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.8); border-radius: 24px; background: rgba(255, 253, 248, .67); box-shadow: 0 44px 90px -46px rgba(57, 44, 29, .65), inset 0 1px 0 #fff; }
@@ -153,7 +156,7 @@ button, input { font: inherit; }
 
 /* download */
 .download-panel { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 60px; padding: 48px; border: 1px solid rgba(255, 255, 255, .8); border-radius: 26px; background: linear-gradient(135deg, rgba(255, 253, 248, .92), rgba(239, 243, 229, .82)); box-shadow: 0 40px 80px -50px rgba(54, 42, 28, .55); }
-.download-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 24px; }
+.download-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 24px; }
 .download-note { margin-top: 14px !important; font-size: 10px !important; }
 .download-note a { color: var(--sage-dark); }
 .download-platforms { display: grid; gap: 10px; align-content: center; }
@@ -210,7 +213,7 @@ button, input { font: inherit; }
   .hero-grid { gap: 28px; }
   .hero h1 { font-size: 42px; }
   .hero-lead { font-size: 14.5px; }
-  .hero-actions .button { width: 100%; }
+  .hero-actions .button { padding-inline: 12px; }
   .hero-visual { padding: 0; }
   .status-grid { grid-template-columns: 1fr; }
   .status-grid > div { border-left: 0; padding-left: 0; }
