@@ -20,6 +20,7 @@ Do not bump the version for every commit, documentation change or CI change. A v
 - `0.5.0` — Connect, launch at sign-in, interactive screen-edge cats and menus themed to the active cat.
 - `0.5.1` — macOS compatibility fix for Chinese input methods.
 - `0.5.2` — macOS keyboard release and Input Monitoring setup fixes.
+- `0.5.3` — signed GitHub downloads, a themed macOS language picker and clearer Input Monitoring setup.
 
 ## Release checklist
 
