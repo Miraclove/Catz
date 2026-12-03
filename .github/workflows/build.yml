@@ -42,7 +42,8 @@ jobs:
         run: |
           bundle=src-tauri/target/universal-apple-darwin/release/bundle
           executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$bundle/macos/Catz.app/Contents/Info.plist")
-          lipo "$bundle/macos/Catz.app/Contents/MacOS/$executable" -verify_arch arm64 x86_64
+          architectures=$(lipo -archs "$bundle/macos/Catz.app/Contents/MacOS/$executable")
+          [[ " $architectures " == *" arm64 "* && " $architectures " == *" x86_64 "* ]]
           mkdir -p release-macos
           ditto -c -k --keepParent "$bundle/macos/Catz.app" release-macos/Catz-universal.app.zip
           cp "$bundle"/dmg/*.dmg release-macos/
