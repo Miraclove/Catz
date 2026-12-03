@@ -68,6 +68,12 @@ verify_assets() {
   xcrun stapler validate "$work_dir/zip/Catz.app"
   cmp -s "$mounted/Catz.app/Contents/MacOS/catz" "$work_dir/zip/Catz.app/Contents/MacOS/catz" ||
     fail "The DMG and ZIP contain different Catz executables."
+
+  # The distribution check evaluates bundles even when Gatekeeper is disabled locally.
+  if [[ -x /usr/bin/syspolicy_check ]]; then
+    /usr/bin/syspolicy_check distribution "$mounted/Catz.app"
+    /usr/bin/syspolicy_check distribution "$work_dir/zip/Catz.app"
+  fi
   printf 'Verified Developer ID, notarization, version and source revision for %s.\n' "$tag"
 }
 
@@ -132,8 +138,6 @@ sign_assets() {
   notarize "$work_dir/assets/$dmg_name" "$profile"
   xcrun stapler staple "$work_dir/assets/$dmg_name"
   verify_assets "$commit" "$work_dir/assets"
-  spctl --assess --type execute --verbose=2 "$app"
-  spctl --assess --type open --context context:primary-signature --verbose=2 "$work_dir/assets/$dmg_name"
 
   mkdir -p -- "$(dirname "$destination")"
   mkdir -- "$destination"
