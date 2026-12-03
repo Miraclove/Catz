@@ -4,7 +4,7 @@ set -euo pipefail
 # These public identifiers tie the release to Catz's Apple Developer team.
 team_id=735RQG767A
 bundle_id=com.miraclove.catz
-developer_id="anchor apple generic and certificate leaf[subject.OU] = \"$team_id\" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"
+developer_id="anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"$team_id\""
 repo_url=https://github.com/Miraclove/Catz.git
 
 fail() {
