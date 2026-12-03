@@ -34,7 +34,7 @@ cleanup() {
 trap cleanup EXIT
 
 verify_app() {
-  local app=$1 commit=$2 plist="$1/Contents/Info.plist" signature
+  local app=$1 commit=$2 plist="$1/Contents/Info.plist" signature architectures
   [[ -d "$app" && ! -L "$app" ]] || fail "Missing Catz.app."
   codesign --verify --strict --deep --all-architectures -R="$developer_id and identifier \"$bundle_id\"" "$app"
   signature=$(codesign --display --verbose=4 "$app" 2>&1)
@@ -44,7 +44,9 @@ verify_app() {
     fail "Catz.app does not match $tag."
   [[ "$(/usr/libexec/PlistBuddy -c 'Print :CatzSourceRevision' "$plist")" == "$commit" ]] ||
     fail "Catz.app was not signed for the expected release commit."
-  lipo "$app/Contents/MacOS/catz" -verify_arch arm64 x86_64
+  architectures=$(lipo -archs "$app/Contents/MacOS/catz")
+  [[ " $architectures " == *" arm64 "* && " $architectures " == *" x86_64 "* ]] ||
+    fail "Catz.app must contain arm64 and x86_64."
 }
 
 verify_assets() {
