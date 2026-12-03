@@ -42,6 +42,12 @@ Move **Catz.app** to **Applications** before opening it. Starting with v0.5.3, G
 
 On macOS 12 or earlier, the settings pane is **System Preferences → Security & Privacy → Privacy → Input Monitoring**. You can turn off access from the same pane at any time.
 
+#### Moving from GitHub v0.5.2 or earlier
+
+macOS requires a new Input Monitoring grant the first time you upgrade to the Developer ID signed GitHub edition. If Catz is already listed and input still fails after you reopen the app, remove the old Catz entry from Input Monitoring. Open Catz from **Applications** and use **Set up Input Monitoring** to register the new copy. Turn on Catz and choose **Quit & Reopen** if macOS asks.
+
+After this one-time setup, GitHub updates use the same signing identity so macOS can keep your authorization.
+
 ## Software updates
 
 Catz checks GitHub for a newer stable release shortly after startup and every 12 hours while it runs. It shows one desktop reminder for each new version. Open **Settings → General → Software Update** or choose **Software Update** from the tray menu to check manually.
@@ -49,7 +55,7 @@ Catz checks GitHub for a newer stable release shortly after startup and every 12
 Catz verifies the download against the GitHub release's SHA-256 checksum.
 
 - On an installed Windows copy, choose **Update and restart**. Catz saves your settings, updates the existing installation and restarts automatically. Windows v0.4.0 and v0.4.1 show **Download and open installer**. That button also starts an in-place upgrade when the new installer supports it.
-- On macOS, choose **Download and open installer**, then replace Catz in Applications from the disk image.
+- On macOS, choose **Download and open installer**. Quit Catz, replace the copy in **Applications** from the disk image, then open it from **Applications**.
 
 **View on GitHub** opens the release notes and downloads.
 
