@@ -5,15 +5,18 @@ use tauri::{
     WebviewWindow,
 };
 
-const MAX_FRAME_BYTES: usize = 3 * 1024 * 1024;
 const MAX_FRAME_EDGE: u32 = 2048;
-const PNG_MAGIC: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
 
 extern "C" {
     fn catz_prepare_native_canvas(webview: *mut c_void) -> bool;
     fn catz_prepare_native_popup(webview: *mut c_void);
     fn catz_round_native_window(webview: *mut c_void, radius: f64);
-    fn catz_render_native_canvas(webview: *mut c_void, data: *const u8, len: usize) -> bool;
+    fn catz_render_native_canvas(
+        webview: *mut c_void,
+        data: *const u8,
+        width: u32,
+        height: u32,
+    ) -> bool;
     fn catz_set_native_overlay_regions(webview: *mut c_void, regions: *const OverlayRegion, count: usize);
 }
 
@@ -50,25 +53,43 @@ pub(crate) fn round_window(window: &WebviewWindow, radius: f64) -> tauri::Result
 }
 
 #[tauri::command]
-pub(crate) fn present_native_canvas(window: WebviewWindow, request: Request<'_>) -> Result<(), String> {
+pub(crate) async fn present_native_canvas(
+    window: WebviewWindow,
+    request: Request<'_>,
+) -> Result<(), String> {
     if window.label() != "main" {
         return Err("Only the pet window can present desktop frames.".into());
     }
-    let InvokeBody::Raw(frame) = request.body() else {
-        return Err("Expected a PNG desktop frame.".into());
+    let dimension = |header| {
+        request.headers().get(header)?.to_str().ok()?.parse::<u32>().ok()
     };
-    if !valid_frame(frame) {
-        return Err("The desktop frame is too large or is invalid.".into());
+    let (Some(width), Some(height), InvokeBody::Raw(frame)) = (
+        dimension("x-catz-frame-width"),
+        dimension("x-catz-frame-height"),
+        request.body(),
+    ) else {
+        return Err("Expected a desktop frame with RGBA pixels and dimensions.".into());
+    };
+    if !valid_frame(width, height, frame.len()) {
+        return Err("The desktop frame dimensions or pixel count are invalid.".into());
     }
+
     let frame = frame.clone();
+    let (displayed, mut result) = tauri::async_runtime::channel(1);
     window
         .with_webview(move |webview| {
-            // AppKit copies the bytes before the frame buffer leaves this callback.
-            if !unsafe { catz_render_native_canvas(webview.inner(), frame.as_ptr(), frame.len()) } {
-                eprintln!("Could not display a desktop frame");
-            }
+            // AppKit copies the pixels into the image that Core Animation retains.
+            let success = unsafe {
+                catz_render_native_canvas(webview.inner(), frame.as_ptr(), width, height)
+            };
+            let _ = displayed.try_send(success);
         })
-        .map_err(|error| error.to_string())
+        .map_err(|error| error.to_string())?;
+    if result.recv().await == Some(true) {
+        Ok(())
+    } else {
+        Err("Could not display the desktop frame.".into())
+    }
 }
 
 #[tauri::command]
@@ -94,14 +115,23 @@ pub(crate) fn set_native_overlay_regions(window: WebviewWindow, regions: Vec<Ove
         .map_err(|error| error.to_string())
 }
 
-fn valid_frame(frame: &[u8]) -> bool {
-    if !(24..=MAX_FRAME_BYTES).contains(&frame.len())
-        || &frame[..8] != PNG_MAGIC
-        || &frame[12..16] != b"IHDR"
-    {
-        return false;
+fn valid_frame(width: u32, height: u32, byte_count: usize) -> bool {
+    (1..=MAX_FRAME_EDGE).contains(&width)
+        && (1..=MAX_FRAME_EDGE).contains(&height)
+        && byte_count == width as usize * height as usize * 4
+}
+
+#[cfg(test)]
+mod tests {
+    use super::valid_frame;
+
+    #[test]
+    fn requires_a_complete_bounded_rgba_frame() {
+        assert!(valid_frame(1128, 960, 1128 * 960 * 4));
+        assert!(valid_frame(2048, 2048, 2048 * 2048 * 4));
+        assert!(!valid_frame(1128, 960, 1128 * 960 * 4 - 1));
+        assert!(!valid_frame(2049, 1, 2049 * 4));
+        assert!(!valid_frame(0, 960, 0));
+        assert!(!valid_frame(u32::MAX, u32::MAX, 0));
     }
-    let width = u32::from_be_bytes([frame[16], frame[17], frame[18], frame[19]]);
-    let height = u32::from_be_bytes([frame[20], frame[21], frame[22], frame[23]]);
-    (1..=MAX_FRAME_EDGE).contains(&width) && (1..=MAX_FRAME_EDGE).contains(&height)
 }

@@ -33,5 +33,7 @@ jobs:
           node --check plugins/paw-counter/index.js
       - name: Build frontend
         run: npm run build:frontend
+      - name: Test desktop frame delivery
+        run: node --test scripts/native-overlay.test.mjs
       - name: Repository and i18n checks
         run: node scripts/ci-check.mjs
