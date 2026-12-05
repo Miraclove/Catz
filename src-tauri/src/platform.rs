@@ -220,6 +220,7 @@ mod imp {
     extern "C" {
         fn CGEventCreate(source: *const c_void) -> CGEventRef;
         fn CGEventGetLocation(event: CGEventRef) -> CGPoint;
+        fn CGEventSourceButtonState(state: i32, button: u32) -> bool;
         fn CGEventSourceFlagsState(state: i32) -> u64;
         fn CGPreflightListenEventAccess() -> u8;
     }
@@ -256,6 +257,12 @@ mod imp {
 
     pub fn input_monitoring_granted() -> bool {
         unsafe { CGPreflightListenEventAccess() != 0 }
+    }
+
+    pub fn primary_mouse_button_pressed() -> bool {
+        const COMBINED_SESSION: i32 = 0;
+        const LEFT_MOUSE_BUTTON: u32 = 0;
+        unsafe { CGEventSourceButtonState(COMBINED_SESSION, LEFT_MOUSE_BUTTON) }
     }
 
     pub fn control_pressed() -> bool {

@@ -251,9 +251,8 @@ impl Runtime {
                         pressed: false,
                     } = &raw
                     {
-                        if code == "MouseLeft" && runtime.is_dragging() {
-                            runtime.set_dragging(false);
-                            runtime.play_edge_peek();
+                        if code == "MouseLeft" {
+                            runtime.finish_drag();
                         }
                     }
                     runtime
@@ -279,6 +278,11 @@ impl Runtime {
                 let mut last_permission_check = Instant::now();
                 loop {
                     std::thread::sleep(Duration::from_millis(16));
+                    // AppKit can finish tracking a window drag without a global event tap.
+                    #[cfg(target_os = "macos")]
+                    if runtime.is_dragging() && !platform::primary_mouse_button_pressed() {
+                        runtime.finish_drag();
+                    }
                     #[cfg(target_os = "macos")]
                     if last_permission_check.elapsed() >= Duration::from_secs(1) {
                         last_permission_check = Instant::now();
@@ -387,6 +391,14 @@ impl Runtime {
 
     pub fn is_dragging(&self) -> bool {
         self.inner.dragging.load(Ordering::Relaxed)
+    }
+
+    fn finish_drag(&self) {
+        if self.inner.dragging.swap(false, Ordering::Relaxed) {
+            self.refresh_hit_test();
+            self.save_window_position();
+            self.play_edge_peek();
+        }
     }
 
     pub fn update_settings(&self, patch: &Value) -> Result<Settings, String> {

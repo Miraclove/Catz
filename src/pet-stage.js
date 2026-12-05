@@ -10,7 +10,7 @@ import { watchForUpdates } from "./updates.js";
 import { createDeskDevices } from "./desk-devices.js";
 import { createCatSpeech } from "./cat-speech.js";
 import { createPetMenu } from "./pet-menu.js";
-import { overlayRegion } from "./native-overlay.js";
+import { createNativeCanvasPresenter, overlayRegion } from "./native-overlay.js";
 const D={
   x:118, y:331, width:276, height:72
 }, Vt=8, se=11.8, zt=D.x+D.width/2, Xe=D.y+D.height, it=520, Ge=.68, Fe=340;
@@ -2372,8 +2372,7 @@ export function mountDesktopPet(fn){
   let updateChecks;
   let macOS = false;
   let nativeCanvas = false;
-  let nativeFrameInFlight = false;
-  let nativeFrameAt = -Infinity;
+  const presentNativeCanvas = createNativeCanvasPresenter(yn.ctx, invoke);
   let nativeOverlaySnapshot = "[]";
   function syncNativeOverlays(){
     if (!nativeCanvas) return;
@@ -2396,20 +2395,10 @@ export function mountDesktopPet(fn){
       console.error("Could not update the desktop overlays", error);
     });
   }
-  function presentNativeFrame(now){
-    if (!nativeCanvas || nativeFrameInFlight || now - nativeFrameAt < 1000 / 30) return;
+  function presentNativeFrame(){
+    if (!nativeCanvas) return;
     syncNativeOverlays();
-    nativeFrameAt = now;
-    nativeFrameInFlight = true;
-    Ct.toBlob(async (blob) => {
-      try {
-        if (blob) await invoke("present_native_canvas", await blob.arrayBuffer());
-      } catch (error) {
-        console.error("Could not present the desktop frame", error);
-      } finally {
-        nativeFrameInFlight = false;
-      }
-    }, "image/png");
+    presentNativeCanvas();
   }
   const quietSpeech = () => R.reducedMotion || R.paused || systemReducedMotion.matches;
   const catSpeech = createCatSpeech(X("#pet-speech"), {
@@ -2725,7 +2714,7 @@ export function mountDesktopPet(fn){
       }
       if(seconds < playback.duration && !returned && !R.reducedMotion && !R.paused && !systemReducedMotion.matches){
         yn.draw(H.pose, R, now, null, { ...playback, seconds, returnSeconds });
-        presentNativeFrame(t);
+        presentNativeFrame();
         St=t, Ht=t;
         return;
       }
@@ -2745,7 +2734,7 @@ export function mountDesktopPet(fn){
       closed: sadCall ? Math.max(e.closed, .34 * meow) : e.closed,
     } : e;
     yn.draw(displayPose, R, now, J), St=t, Ht=t;
-    presentNativeFrame(t);
+    presentNativeFrame();
     const speechMoved = catSpeech.follow(displayPose);
     const s=xn(e);
     (speechMoved || (J?t-De>=33:n||s.some((o, i)=>o!==bn[i])))&&(De=t, wn(s))

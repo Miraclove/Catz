@@ -6,7 +6,8 @@
 #include <stdint.h>
 #include <math.h>
 
-@interface CatzCanvasView : NSImageView
+@interface CatzCanvasView : NSView
+@property(nonatomic, strong) CALayer *frameLayer;
 @property(nonatomic, strong) CALayer *menuShadow;
 @end
 
@@ -59,8 +60,12 @@ static CatzCanvasView *canvasForWebView(WKWebView *webView) {
 
     canvas = [[CatzCanvasView alloc] initWithFrame:webView.frame];
     canvas.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-    canvas.imageScaling = NSImageScaleAxesIndependently;
     canvas.wantsLayer = YES;
+    canvas.frameLayer = [CALayer layer];
+    canvas.frameLayer.frame = canvas.bounds;
+    canvas.frameLayer.autoresizingMask = kCALayerWidthSizable | kCALayerHeightSizable;
+    canvas.frameLayer.contentsGravity = kCAGravityResize;
+    [canvas.layer addSublayer:canvas.frameLayer];
     canvas.menuShadow = [CALayer layer];
     canvas.menuShadow.shadowColor = NSColor.blackColor.CGColor;
     canvas.menuShadow.shadowOpacity = 0.25;
@@ -94,14 +99,37 @@ void catz_round_native_window(void *webview, double radius) {
     }
 }
 
-bool catz_render_native_canvas(void *webview, const uint8_t *bytes, size_t length) {
+bool catz_render_native_canvas(void *webview, const uint8_t *bytes, uint32_t width, uint32_t height) {
     @autoreleasepool {
         CatzCanvasView *canvas = canvasForWebView((__bridge WKWebView *)webview);
-        NSImage *frame = [[NSImage alloc] initWithData:[NSData dataWithBytes:bytes length:length]];
-        if (!canvas || !frame) {
+        if (!canvas) {
             return false;
         }
-        canvas.image = frame;
+
+        const size_t rowBytes = (size_t)width * 4;
+        NSData *pixels = [NSData dataWithBytes:bytes length:rowBytes * height];
+        CGDataProviderRef provider = CGDataProviderCreateWithCFData((__bridge CFDataRef)pixels);
+        if (!provider) {
+            return false;
+        }
+        CGColorSpaceRef colorSpace = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+        if (!colorSpace) {
+            CGDataProviderRelease(provider);
+            return false;
+        }
+        CGImageRef frame = CGImageCreate(width, height, 8, 32, rowBytes, colorSpace,
+            kCGBitmapByteOrder32Big | kCGImageAlphaLast, provider, NULL, true,
+            kCGRenderingIntentDefault);
+        CGColorSpaceRelease(colorSpace);
+        CGDataProviderRelease(provider);
+        if (!frame) {
+            return false;
+        }
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
+        canvas.frameLayer.contents = (__bridge id)frame;
+        [CATransaction commit];
+        CGImageRelease(frame);
         return true;
     }
 }
