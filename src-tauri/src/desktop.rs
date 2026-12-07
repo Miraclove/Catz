@@ -1,5 +1,5 @@
 use std::error::Error;
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "linux"))]
 use std::sync::Mutex;
 
 use tauri::image::Image;
@@ -24,6 +24,9 @@ const DESKTOP_ICON_SIZE: u32 = 32;
 #[cfg(target_os = "windows")]
 #[derive(Default)]
 struct WindowIcons(Mutex<Option<crate::platform::WindowIcon>>);
+
+#[cfg(target_os = "linux")]
+struct WindowIcons(Mutex<Image<'static>>);
 
 #[cfg(target_os = "windows")]
 struct WebviewProfile(std::path::PathBuf);
@@ -51,31 +54,19 @@ pub fn setup(app: &mut App, runtime: Runtime) -> Result<(), Box<dyn Error>> {
         let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
     }
 
-    let settings = runtime.settings();
-    build_tray(
-        app.handle(),
-        Image::from_bytes(include_bytes!("../icons/32x32.png"))?,
-    )?;
-    let main = build_main_window(app, &settings)?;
-    restore_position(app, &main, &runtime);
+    let icon = Image::from_bytes(include_bytes!("../icons/32x32.png"))?;
+    #[cfg(target_os = "linux")]
+    app.manage(WindowIcons(Mutex::new(icon.clone())));
+    build_tray(app.handle(), icon)?;
 
-    #[cfg(all(target_os = "macos", feature = "mac-app-store"))]
-    crate::native_canvas::prepare(&main)?;
-
-    #[cfg(target_os = "windows")]
-    {
-        if let Ok(hwnd) = main.hwnd() {
-            crate::platform::set_capture_excluded(hwnd.0 as isize, settings.privacy_mode);
-        }
+    if cfg!(target_os = "linux") && !runtime.permissions().supported {
+        let settings = build_settings_window(app.handle())?;
+        settings.show()?;
+        settings.set_focus()?;
+        return Ok(());
     }
 
-    let _ = main.set_ignore_cursor_events(true);
-    main.show()?;
-    // Some Windows/WebView2 combinations keep the webview at its default
-    // 800x600 when the window was built hidden; force a relayout.
-    let _ = main.set_size(tauri::LogicalSize::new(564.0, 480.0));
-    runtime.apply_window_settings(&settings);
-
+    show_desktop_pet(app, &runtime)?;
     if let Err(error) = build_settings_window(app.handle()) {
         eprintln!("failed to pre-create settings window: {error}");
     }
@@ -87,6 +78,48 @@ pub fn setup(app: &mut App, runtime: Runtime) -> Result<(), Box<dyn Error>> {
     }
     runtime.start();
     Ok(())
+}
+
+fn show_desktop_pet(app: &App, runtime: &Runtime) -> Result<(), Box<dyn Error>> {
+    let settings = runtime.settings();
+    let main = build_main_window(app, &settings)?;
+    restore_position(app, &main, runtime);
+
+    #[cfg(all(target_os = "macos", feature = "mac-app-store"))]
+    crate::native_canvas::prepare(&main)?;
+
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(hwnd) = main.hwnd() {
+            crate::platform::set_capture_excluded(hwnd.0 as isize, settings.privacy_mode);
+        }
+    }
+
+    set_pet_cursor_ignored(&main, true);
+    main.show()?;
+    // Some Windows/WebView2 combinations keep the webview at its default
+    // 800x600 when the window was built hidden; force a relayout.
+    let _ = main.set_size(tauri::LogicalSize::new(564.0, 480.0));
+    runtime.apply_window_settings(&settings);
+    Ok(())
+}
+
+pub(crate) fn set_pet_cursor_ignored(window: &WebviewWindow, ignored: bool) {
+    #[cfg(target_os = "linux")]
+    {
+        use gtk::prelude::WidgetExt;
+
+        let pet = window.clone();
+        let _ = window.run_on_main_thread(move || {
+            if let Ok(widget) = pet.gtk_window() {
+                // GTK remembers the input shape even before the window is mapped.
+                let region = ignored.then(gtk::cairo::Region::create);
+                widget.input_shape_combine_region(region.as_ref());
+            }
+        });
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = window.set_ignore_cursor_events(ignored);
 }
 
 fn build_main_window(app: &App, settings: &Settings) -> tauri::Result<WebviewWindow> {
@@ -119,7 +152,10 @@ fn build_main_window(app: &App, settings: &Settings) -> tauri::Result<WebviewWin
         app.manage(WebviewProfile(profile));
         Ok(window)
     }
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "linux")]
+    return builder().icon(app.state::<WindowIcons>().portrait())?.build();
+
+    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
     builder().build()
 }
 
@@ -277,6 +313,8 @@ fn build_settings_window(app: &AppHandle) -> Result<WebviewWindow, Box<dyn Error
     } else {
         builder
     };
+    #[cfg(target_os = "linux")]
+    let builder = builder.icon(app.state::<WindowIcons>().portrait())?;
     let window = builder.build()?;
     #[cfg(all(target_os = "macos", feature = "mac-app-store"))]
     // Match the radius of the shared settings panel in styles.css.
@@ -346,9 +384,13 @@ fn build_tray_menu<M: Manager<R>, R: TauriRuntime>(
     manager: &M,
     language: &str,
 ) -> tauri::Result<Menu<R>> {
-    let menu = MenuBuilder::new(manager)
-        .text("toggle", labels::text(language, "toggle"))
-        .text("settings", labels::text(language, "settings"));
+    let menu = MenuBuilder::new(manager);
+    let menu = if cfg!(target_os = "linux") && !manager.state::<Runtime>().permissions().supported {
+        menu
+    } else {
+        menu.text("toggle", labels::text(language, "toggle"))
+    };
+    let menu = menu.text("settings", labels::text(language, "settings"));
     let menu = if crate::platform::MAC_APP_STORE {
         menu
     } else {
@@ -386,6 +428,17 @@ fn apply_window_icon(window: &WebviewWindow, icon: &crate::platform::WindowIcon)
     }
 }
 
+#[cfg(target_os = "linux")]
+impl WindowIcons {
+    fn portrait(&self) -> Image<'static> {
+        self.0.lock().unwrap_or_else(|error| error.into_inner()).clone()
+    }
+
+    fn set_portrait(&self, icon: Image<'static>) {
+        *self.0.lock().unwrap_or_else(|error| error.into_inner()) = icon;
+    }
+}
+
 pub fn update_desktop_icon(app: &AppHandle, rgba: Vec<u8>) -> Result<(), String> {
     if rgba.len() != (DESKTOP_ICON_SIZE * DESKTOP_ICON_SIZE * 4) as usize {
         return Err("The desktop icon must contain exactly 32 × 32 RGBA pixels.".into());
@@ -406,10 +459,17 @@ pub fn update_desktop_icon(app: &AppHandle, rgba: Vec<u8>) -> Result<(), String>
         })
         .map_err(|error| error.to_string())?;
     }
-    update_tray_portrait(
-        app,
-        Image::new_owned(rgba, DESKTOP_ICON_SIZE, DESKTOP_ICON_SIZE),
-    )
+    let icon = Image::new_owned(rgba, DESKTOP_ICON_SIZE, DESKTOP_ICON_SIZE);
+    #[cfg(target_os = "linux")]
+    {
+        app.state::<WindowIcons>().set_portrait(icon.clone());
+        for label in [MAIN_LABEL, SETTINGS_LABEL] {
+            if let Some(window) = app.get_webview_window(label) {
+                window.set_icon(icon.clone()).map_err(|error| error.to_string())?;
+            }
+        }
+    }
+    update_tray_portrait(app, icon)
 }
 
 fn update_tray_portrait(app: &AppHandle, icon: Image<'static>) -> Result<(), String> {

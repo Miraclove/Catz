@@ -211,7 +211,7 @@ pub async fn close_tray_menu(window: WebviewWindow) -> Result<(), String> {
 
 #[tauri::command]
 pub fn get_mcp_config() -> Value {
-    let command = std::env::current_exe()
+    let command = platform::launcher_executable()
         .map(|path| path.display().to_string())
         .unwrap_or_else(|_| "Catz".into());
     json!({

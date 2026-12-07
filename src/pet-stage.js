@@ -2371,6 +2371,7 @@ export function mountDesktopPet(fn){
   let mn=!1, pt=!0, qe=0;
   let updateChecks;
   let macOS = false;
+  let linux = false;
   let nativeCanvas = false;
   const presentNativeCanvas = createNativeCanvasPresenter(yn.ctx, invoke);
   let nativeOverlaySnapshot = "[]";
@@ -2762,7 +2763,7 @@ export function mountDesktopPet(fn){
     t.preventDefault();
     if (!petMenu || presencePlayback || !pt || petMenu.contains(t.target)) return;
     const { clientX: x, clientY: y } = t;
-    if (R.clickThrough || !petMenu.open(x, y)) Z.openMenu({ x, y }).catch($t);
+    if (linux || R.clickThrough || !petMenu.open(x, y)) Z.openMenu({ x, y }).catch($t);
   });
   let st=null;
   Ct.addEventListener("pointerdown", t=>{
@@ -2848,6 +2849,7 @@ export function mountDesktopPet(fn){
         t=!0, It(s)
       }, changePresence, showPetNotification, setPetViewport);
       macOS = e.platform === "macos";
+      linux = e.platform === "linux";
       nativeCanvas = e.macAppStore === true;
       document.documentElement.toggleAttribute("data-native-overlay", nativeCanvas);
       if (e.petViewport) setPetViewport(e.petViewport);

@@ -37,3 +37,33 @@ jobs:
         run: node --test scripts/native-overlay.test.mjs
       - name: Repository and i18n checks
         run: node scripts/ci-check.mjs
+
+  linux:
+    name: Test Linux native code
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install native dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libdbus-1-dev libssl-dev libx11-dev libxi-dev libxtst-dev dbus-x11 xvfb xauth xdotool
+      - name: Build frontend and test Linux
+        run: |
+          npm run build:frontend
+          cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - name: Check Linux desktop startup
+        run: |
+          npm ci
+          npm run build:linux -- --debug --no-bundle
+          XDG_SESSION_TYPE=x11 GDK_BACKEND=x11 xvfb-run -a dbus-run-session -- bash -ec '
+            src-tauri/target/debug/catz >"$RUNNER_TEMP/catz-desktop.log" 2>&1 &
+            pid=$!
+            trap "kill $pid 2>/dev/null || true" EXIT
+            timeout 20s xdotool search --sync --onlyvisible --name "^Catz$" ||
+              { cat "$RUNNER_TEMP/catz-desktop.log"; exit 1; }
+          '

@@ -314,12 +314,23 @@ mod imp {
     }
 }
 
-#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+#[cfg(target_os = "linux")]
 mod imp {
-    pub fn open_external(target: &std::ffi::OsStr) -> std::io::Result<()> {
-        std::process::Command::new("xdg-open").arg(target).spawn().map(|_| ())
+    use gtk::gdk::{self, prelude::DisplayExtManual};
+
+    pub fn supported() -> bool {
+        // XWayland cannot see input delivered to native Wayland applications.
+        !matches!(std::env::var("XDG_SESSION_TYPE").as_deref(), Ok("wayland"))
+            && gdk::Display::default().is_some_and(|display| display.backend().is_x11())
     }
 
+    pub fn input_monitoring_granted() -> bool {
+        true
+    }
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+mod imp {
     pub fn cursor_position(_scale: f64) -> Option<(f64, f64)> {
         None
     }
@@ -338,6 +349,21 @@ mod imp {
 }
 
 pub use imp::*;
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+pub fn open_external(target: &std::ffi::OsStr) -> std::io::Result<()> {
+    std::process::Command::new("xdg-open").arg(target).spawn().map(|_| ())
+}
+
+pub fn launcher_executable() -> std::io::Result<std::path::PathBuf> {
+    #[cfg(target_os = "linux")]
+    if let Some(path) = std::env::var_os("APPIMAGE").map(std::path::PathBuf::from) {
+        if path.is_absolute() && path.is_file() {
+            return Ok(path);
+        }
+    }
+    std::env::current_exe()
+}
 
 pub(crate) const MAC_APP_STORE: bool = cfg!(all(target_os = "macos", feature = "mac-app-store"));
 

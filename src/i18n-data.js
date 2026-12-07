@@ -360,6 +360,7 @@ export const SOURCE = [
   "Turn on Catz",
   "Quit & Reopen",
   "Catz processes keyboard and mouse activity in memory on this device.",
+  "The desktop cat and global input require an X11 session.",
 ];
 
 export const TRANSLATIONS = {
@@ -725,6 +726,7 @@ export const TRANSLATIONS = {
     "开启 Catz",
     "退出并重新打开",
     "Catz 仅在本设备的内存中处理键盘和鼠标活动。",
+    "桌面猫咪和全局输入需要 X11 会话。",
   ],
   "ja": [
     "Codex のタスク",
@@ -1088,6 +1090,7 @@ export const TRANSLATIONS = {
     "Catz をオンにする",
     "終了して開き直す",
     "Catz はキーボードとマウスの操作をこのデバイスのメモリ内で処理します。",
+    "デスクトップの猫とグローバル入力を使うには X11 セッションが必要です。",
   ],
   "ko": [
     "Codex 작업",
@@ -1451,6 +1454,7 @@ export const TRANSLATIONS = {
     "Catz 켜기",
     "종료 후 다시 열기",
     "Catz는 키보드와 마우스 동작을 이 기기의 메모리에서 처리합니다.",
+    "데스크톱 고양이와 전역 입력을 사용하려면 X11 세션이 필요합니다.",
   ],
   "es": [
     "Tarea de Codex",
@@ -1814,6 +1818,7 @@ export const TRANSLATIONS = {
     "Activa Catz",
     "Sal y vuelve a abrir",
     "Catz procesa en memoria la actividad del teclado y el ratón en este dispositivo.",
+    "El gato de escritorio y la entrada global requieren una sesión X11.",
   ],
   "fr": [
     "Tâche Codex",
@@ -2177,6 +2182,7 @@ export const TRANSLATIONS = {
     "Activez Catz",
     "Quittez et rouvrez",
     "Catz traite l’activité du clavier et de la souris en mémoire sur cet appareil.",
+    "Le chat de bureau et la saisie globale nécessitent une session X11.",
   ],
   "de": [
     "Codex-Aufgabe",
@@ -2540,6 +2546,7 @@ export const TRANSLATIONS = {
     "Catz aktivieren",
     "Beenden und erneut öffnen",
     "Catz verarbeitet Tastatur- und Mausaktivität im Arbeitsspeicher dieses Geräts.",
+    "Die Desktop-Katze und die globale Eingabe benötigen eine X11-Sitzung.",
   ],
   "pt-BR": [
     "Tarefa do Codex",
@@ -2903,5 +2910,6 @@ export const TRANSLATIONS = {
     "Ative o Catz",
     "Encerre e reabra",
     "O Catz processa a atividade do teclado e do mouse na memória deste dispositivo.",
+    "O gato da área de trabalho e a entrada global exigem uma sessão X11.",
   ]
 };

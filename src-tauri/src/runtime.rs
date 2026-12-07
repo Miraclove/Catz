@@ -8,7 +8,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
-use crate::desktop::cat_screen_edge;
+use crate::desktop::{cat_screen_edge, set_pet_cursor_ignored};
 use crate::input::{self, InputState, Pulse, RawInput};
 use crate::platform;
 use crate::presence::{Presence, PresenceAction};
@@ -103,10 +103,14 @@ impl Runtime {
         fs::create_dir_all(&data_dir).map_err(|error| error.to_string())?;
         let store_path = settings::store_path(&data_dir);
         let loaded = settings::load(&store_path);
-        let granted = platform::input_monitoring_granted();
         let supported = platform::supported();
+        let granted = supported && platform::input_monitoring_granted();
         let message = if !supported {
-            "Global keyboard and mouse are not supported on this system.".to_string()
+            if cfg!(target_os = "linux") {
+                "The desktop cat and global input require an X11 session.".to_string()
+            } else {
+                "Global keyboard and mouse are not supported on this system.".to_string()
+            }
         } else if !granted {
             "Open System Settings → Privacy & Security → Input Monitoring, enable Catz, then restart the app."
                 .to_string()
@@ -217,14 +221,16 @@ impl Runtime {
     }
 
     pub fn start(&self) {
+        if self.main_window().is_none() {
+            return;
+        }
         self.start_input();
         self.start_ticker();
         self.restart_mcp_watchers();
     }
 
     fn start_input(&self) {
-        if !platform::supported() {
-            self.set_listener_state(false, "Global keyboard and mouse are not supported on this system.");
+        if !self.permissions().supported {
             return;
         }
         if !platform::input_monitoring_granted() {
@@ -327,6 +333,12 @@ impl Runtime {
         let window = self.main_window()?;
         let scale = window.scale_factor().ok().filter(|s| *s > 0.0)?;
         let position = window.outer_position().ok()?;
+        #[cfg(target_os = "linux")]
+        let (x, y) = {
+            let cursor = window.cursor_position().ok()?;
+            (cursor.x, cursor.y)
+        };
+        #[cfg(not(target_os = "linux"))]
         let (x, y) = platform::cursor_position(scale)?;
         Some(((x - position.x as f64) / scale, (y - position.y as f64) / scale))
     }
@@ -377,7 +389,7 @@ impl Runtime {
             .swap(ignore, Ordering::Relaxed)
             != ignore
         {
-            let _ = window.set_ignore_cursor_events(ignore);
+            set_pet_cursor_ignored(&window, ignore);
         }
     }
 
@@ -457,7 +469,7 @@ impl Runtime {
                 .permissions
                 .lock()
                 .unwrap_or_else(|e| e.into_inner());
-            permissions.input_monitoring = platform::input_monitoring_granted();
+            permissions.input_monitoring = permissions.supported && platform::input_monitoring_granted();
             permissions.listener_running = running && permissions.input_monitoring;
             permissions.message = message.into();
         }
@@ -568,7 +580,7 @@ impl Runtime {
     fn apply_presence(&self, window: &WebviewWindow, action: PresenceAction, was_visible: bool) {
         if action.motion.is_some() || action.visible {
             self.inner.ignored.store(true, Ordering::Relaxed);
-            let _ = window.set_ignore_cursor_events(true);
+            set_pet_cursor_ignored(window, true);
         }
         if action.visible && !was_visible {
             let _ = window.show();

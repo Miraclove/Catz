@@ -34,7 +34,11 @@ fn autostart_error(error: std::io::Error) -> String {
     error.to_string()
 }
 
-#[cfg(any(target_os = "windows", all(target_os = "macos", not(feature = "mac-app-store"))))]
+#[cfg(any(
+    target_os = "windows",
+    target_os = "linux",
+    all(target_os = "macos", not(feature = "mac-app-store"))
+))]
 fn missing_is_none<T>(result: std::io::Result<T>) -> std::io::Result<Option<T>> {
     match result {
         Ok(value) => Ok(Some(value)),
@@ -245,7 +249,111 @@ mod imp {
     }
 }
 
-#[cfg(not(any(target_os = "windows", all(target_os = "macos", not(feature = "mac-app-store")))))]
+#[cfg(target_os = "linux")]
+mod imp {
+    use super::missing_is_none;
+    use atomicwrites::{AllowOverwrite, AtomicFile};
+    use gtk::glib::{KeyFile, KeyFileFlags};
+    use std::fs;
+    use std::io::{self, Write};
+    use std::path::{Path, PathBuf};
+
+    pub const AVAILABLE: bool = true;
+    const GROUP: &str = "Desktop Entry";
+
+    fn entry_path() -> io::Result<PathBuf> {
+        dirs::config_dir()
+            .map(|path| path.join("autostart/com.miraclove.catz.desktop"))
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "The config directory is unavailable"))
+    }
+
+    pub fn is_enabled() -> io::Result<bool> {
+        let Some(contents) = missing_is_none(fs::read_to_string(entry_path()?))? else {
+            return Ok(false);
+        };
+        let entry = KeyFile::new();
+        if entry.load_from_data(&contents, KeyFileFlags::NONE).is_err()
+            || entry.boolean(GROUP, "Hidden").unwrap_or(false)
+            || !entry.boolean(GROUP, "X-GNOME-Autostart-enabled").unwrap_or(true)
+        {
+            return Ok(false);
+        }
+        Ok(entry.string(GROUP, "TryExec").is_ok_and(|executable| {
+            let executable = Path::new(executable.as_str());
+            executable.is_absolute() && executable.is_file()
+        }))
+    }
+
+    pub fn set_enabled(enabled: bool) -> io::Result<()> {
+        let path = entry_path()?;
+        if !enabled {
+            missing_is_none(fs::remove_file(path))?;
+            return Ok(());
+        }
+
+        write_entry(&path, &crate::platform::launcher_executable()?)
+    }
+
+    fn write_entry(path: &Path, executable: &Path) -> io::Result<()> {
+        let executable = executable.to_str().ok_or_else(|| {
+            io::Error::new(io::ErrorKind::InvalidData, "The executable path is not valid UTF-8")
+        })?;
+
+        // Quote the command using the Desktop Entry rules, then let KeyFile
+        // escape the value for storage. A literal percent is a doubled field code.
+        let mut command = String::from("\"");
+        for character in executable.chars() {
+            match character {
+                '"' | '`' | '$' | '\\' => command.push('\\'),
+                '%' => command.push('%'),
+                _ => {}
+            }
+            command.push(character);
+        }
+        command.push('"');
+
+        let entry = KeyFile::new();
+        entry.set_string(GROUP, "Type", "Application");
+        entry.set_string(GROUP, "Name", "Catz");
+        entry.set_string(GROUP, "Icon", "catz");
+        entry.set_string(GROUP, "Exec", &command);
+        entry.set_string(GROUP, "TryExec", executable);
+
+        fs::create_dir_all(path.parent().expect("autostart entry has a parent"))?;
+        AtomicFile::new(path, AllowOverwrite)
+            .write(|file| file.write_all(entry.to_data().as_bytes()))
+            .map_err(io::Error::other)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn autostart_quotes_an_appimage_path() -> io::Result<()> {
+            let directory = tempfile::tempdir()?;
+            let executable = directory.path().join("猫 \"$100%\\.AppImage");
+            let path = directory.path().join("autostart/catz.desktop");
+            write_entry(&path, &executable)?;
+
+            let entry = KeyFile::new();
+            entry.load_from_file(path, KeyFileFlags::NONE).map_err(io::Error::other)?;
+            assert_eq!(entry.string(GROUP, "TryExec").unwrap(), executable.to_str().unwrap());
+            let prefix = directory.path().to_str().unwrap();
+            assert_eq!(
+                entry.string(GROUP, "Exec").unwrap(),
+                format!(r#""{prefix}/猫 \"\$100%%\\.AppImage""#)
+            );
+            Ok(())
+        }
+    }
+}
+
+#[cfg(not(any(
+    target_os = "windows",
+    target_os = "linux",
+    all(target_os = "macos", not(feature = "mac-app-store"))
+)))]
 mod imp {
     use std::io;
 

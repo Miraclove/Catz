@@ -492,7 +492,7 @@ function he(s){
     <div class="pref-row">
       <label class="pref-label" for="${s}-volume">${t} volume</label><div class="scale-control"><input id="${s}-volume"type="range"min="0"max="100"step="1"><output id="${s}-value"for="${s}-volume"></output>
       </div></div>
-  </div>`}function ke(s, t, { usesSystemPreferences = false } = {}) {
+  </div>`}function ke(s, t, { usesSystemPreferences = false, desktopAvailable = true } = {}) {
   const monitoringPrompt = usesSystemPreferences
     ? "If macOS shows a permission prompt, choose Open System Preferences."
     : "If macOS shows a permission prompt, choose Open System Settings.";
@@ -516,6 +516,7 @@ function he(s){
   </strong><span>${J}</span></div>
             <button class="icon-button" id="quit" type="button" aria-label="Quit ${m}" title="Quit ${m}">${F("M12 3v8m-4.5-6a8 8 0 1 0 9 0")}</button></footer>
         </aside><div class="panel-scroll"><section id="page-general"aria-labelledby="title-general"><h1 id="title-general">General</h1>
+            ${desktopAvailable ? "" : '<p class="pref-note" id="desktop-unavailable"></p>'}
             ${isMac ? `<div class="pref-group input-monitoring-overview" id="input-monitoring-overview" hidden>
               <div class="pref-row">
                 <div><span class="pref-label">Input Monitoring</span><p id="input-monitoring-overview-note"></p></div>
@@ -540,7 +541,7 @@ function he(s){
               ${y("handoverAnimation")}
               ${y("duelVoice", { nested: true })}
             </div>
-            <h3>Desktop window</h3>
+            ${desktopAvailable ? `<h3>Desktop window</h3>
             <div class="pref-group">
               ${y("alwaysOnTop")}
               ${y("clickThrough")}
@@ -548,7 +549,7 @@ function he(s){
                 <span class="pref-label">Cat position</span>
                 <button class="secondary-button" id="reset-position" type="button">Find my cat</button>
               </div>
-            </div>
+            </div>` : ""}
           </section>
           <section id="page-input" aria-labelledby="title-input" hidden>
             <h1 id="title-input">Input Sync</h1>
@@ -725,6 +726,10 @@ function he(s){
       } else if (o.privacyMode) {
         detail = "Privacy mode is on. Typing shows only anonymous paw taps.";
       }
+    } else if (!desktopAvailable) {
+      connection = "Preview";
+      detail = message;
+      setLocalizedText(e("#desktop-unavailable"), detail);
     } else if (supported === false) {
       detail = "Global input is not supported on this system.";
     } else if (isMac) {
@@ -734,9 +739,11 @@ function he(s){
       if (inputMonitoring) connection = "Connecting";
       detail = "Connecting to keyboard and mouse. If it stays disconnected, quit and reopen the app.";
     } else if (message?.startsWith("Input sync disconnected: ")) {
+      connection = "Input sync disconnected";
       detail = "Input sync disconnected. {error}";
       detailValues = { error: message.slice("Input sync disconnected: ".length) };
     } else {
+      if (inputMonitoring) connection = "Connecting";
       detail = message || "Waiting for Input Monitoring.";
     }
 
@@ -796,7 +803,7 @@ function he(s){
     $({
       breed:g.value
     })
-  }), e("#reset-position").addEventListener("click", ()=>{
+  }), e("#reset-position")?.addEventListener("click", ()=>{
     w.reset().then(()=>k(f?"The cat is back in a visible desktop position.":"The desktop app can recover the window position.")).catch(v)
   }), e("#quit").addEventListener("click", ()=>{
     f?w.quit().catch(v):k("You can close this tab to leave the browser preview.")

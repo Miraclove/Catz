@@ -129,8 +129,10 @@ fn main() {
                 eprintln!("{message}");
                 let _ = std::fs::write(std::env::temp_dir().join("catz-startup-error.log"), message);
                 app.handle().exit(1);
-            } else if let Err(error) = notify::start(app.handle().clone()) {
-                eprintln!("failed to start local notification API: {error}");
+            } else if app.get_webview_window("main").is_some() {
+                if let Err(error) = notify::start(app.handle().clone()) {
+                    eprintln!("failed to start local notification API: {error}");
+                }
             }
             Ok(())
         })

@@ -10,6 +10,37 @@ permissions:
   contents: read
 
 jobs:
+  linux:
+    name: Linux (x64)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libdbus-1-dev libssl-dev libx11-dev libxi-dev libxtst-dev librsvg2-dev patchelf
+          npm ci
+
+      - name: Build Linux packages
+        run: npm run build:linux
+
+      - name: Upload Linux packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: catz-linux-x64
+          path: |
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/appimage/*.AppImage
+          if-no-files-found: error
+
   macos:
     name: macOS (Universal)
     runs-on: macos-15
@@ -192,7 +223,7 @@ jobs:
   publish:
     name: Publish release
     if: github.repository == 'Miraclove/Catz' && startsWith(github.ref, 'refs/tags/v')
-    needs: [macos, windows-sign]
+    needs: [linux, macos, windows-sign]
     runs-on: macos-15
     concurrency:
       group: catz-release-${{ github.ref }}
@@ -210,6 +241,12 @@ jobs:
           name: catz-windows-x64-signed
           path: release-assets
 
+      - name: Download Linux packages
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: catz-linux-x64
+          path: linux-packages
+
       - name: Verify signed macOS installers and publish the draft
         shell: bash
         env:
@@ -226,7 +263,10 @@ jobs:
           win="Catz_${version}_x64-setup.exe"
           dmg="Catz_${version}_universal.dmg"
           zip=Catz-universal.app.zip
+          deb="Catz_${version}_amd64.deb"
+          appimage="Catz_${version}_amd64.AppImage"
           test -s "release-assets/$win"
+          cp "linux-packages/deb/$deb" "linux-packages/appimage/$appimage" release-assets/
 
           draft="$RUNNER_TEMP/catz-draft.json"
           if ! gh release view "$tag" --json isDraft,assets > "$draft"; then
@@ -248,11 +288,11 @@ jobs:
           env -u GH_TOKEN bash scripts/macos-release.sh verify "$tag" "$commit" release-assets
 
           cd release-assets
-          shasum -a 256 "$win" "$dmg" "$zip" > SHA256SUMS.txt
-          gh release upload "$tag" "$win" SHA256SUMS.txt --clobber
+          shasum -a 256 "$win" "$dmg" "$zip" "$deb" "$appimage" > SHA256SUMS.txt
+          gh release upload "$tag" "$win" "$deb" "$appimage" SHA256SUMS.txt --clobber
           gh release view "$tag" --json isDraft,assets > "$draft"
-          jq -e '.isDraft and (.assets | length == 4)' "$draft" >/dev/null
-          for asset in "$win" "$dmg" "$zip" SHA256SUMS.txt; do
+          jq -e '.isDraft and (.assets | length == 6)' "$draft" >/dev/null
+          for asset in "$win" "$dmg" "$zip" "$deb" "$appimage" SHA256SUMS.txt; do
             digest="sha256:$(shasum -a 256 "$asset" | awk '{print $1}')"
             jq -e --arg name "$asset" --arg digest "$digest" \
               'any(.assets[]; .name == $name and .digest == $digest and .state == "uploaded")' "$draft" >/dev/null

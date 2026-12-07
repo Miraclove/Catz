@@ -362,7 +362,7 @@ fn setup_error(error: io::Error) -> SetupResult {
 }
 
 fn connect(agent: Agent) -> io::Result<SetupResult> {
-    let catz = std::env::current_exe()?;
+    let catz = crate::platform::launcher_executable()?;
     match agent {
         Agent::Codex => find_codex_cli()?.map_or(Ok(SetupResult::MissingCli), |cli| connect_codex(&cli, &catz)),
         Agent::ClaudeDesktop => find_claude_desktop_config()?.map_or(Ok(SetupResult::MissingApp), |path| connect_claude_desktop(&path, &catz)),
