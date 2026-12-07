@@ -15,6 +15,7 @@ use crate::presence::{Presence, PresenceAction};
 use crate::settings::{self, Settings, WindowPos};
 
 const X11_REQUIRED: &str = "The desktop cat and global input require an X11 session.";
+const CONNECTION_UNAVAILABLE: &str = "Could not load the connection configuration.";
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -337,16 +338,24 @@ impl Runtime {
         self.desktop_available() && self.inner.app.try_state::<crate::notify::NotifyInfo>().is_some()
     }
 
-    pub(crate) fn require_notifications(&self) -> Result<(), String> {
-        if self.notifications_available() {
+    pub(crate) fn require_desktop(&self) -> Result<(), String> {
+        if self.desktop_available() {
             return Ok(());
         }
-        let message = if cfg!(target_os = "linux") && !self.desktop_available() {
+        let message = if cfg!(target_os = "linux") {
             X11_REQUIRED
         } else {
-            "Could not load the connection configuration."
+            CONNECTION_UNAVAILABLE
         };
         Err(message.into())
+    }
+
+    pub(crate) fn require_notifications(&self) -> Result<(), String> {
+        self.require_desktop()?;
+        if !self.notifications_available() {
+            return Err(CONNECTION_UNAVAILABLE.into());
+        }
+        Ok(())
     }
 
     fn main_visible(&self) -> bool {
@@ -462,7 +471,7 @@ impl Runtime {
         let old = self.settings();
         let next = old.merged_with(patch)?;
         if next.mcp_servers != old.mcp_servers {
-            self.require_notifications()?;
+            self.require_desktop()?;
         }
         if next == old {
             return Ok(next);
@@ -733,7 +742,7 @@ impl Runtime {
     }
 
     fn restart_mcp_watchers(&self) {
-        if platform::MAC_APP_STORE || !self.notifications_available() {
+        if platform::MAC_APP_STORE || !self.desktop_available() {
             return;
         }
         {

@@ -309,7 +309,7 @@ pub async fn mcp_test_server(
     args: Vec<String>,
     env: std::collections::HashMap<String, String>,
 ) -> Result<Value, String> {
-    runtime.require_notifications()?;
+    runtime.require_desktop()?;
     tauri::async_runtime::spawn_blocking(move || mcp::test_server(&command, &args, &env))
         .await
         .map_err(|error| error.to_string())?

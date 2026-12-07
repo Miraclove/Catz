@@ -44,6 +44,7 @@ try {
     settings: state.settings,
     macAppStore: state.macAppStore,
     macOS: state.platform === "macos",
+    desktopAvailable: state.desktopAvailable,
     notificationsAvailable: state.notificationsAvailable,
   });
   installAutostartSettings({ root: app, invoke });

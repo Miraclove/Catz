@@ -253,7 +253,7 @@ mod imp {
 mod imp {
     use super::missing_is_none;
     use atomicwrites::{AllowOverwrite, AtomicFile};
-    use gtk::glib::{KeyFile, KeyFileFlags};
+    use gtk::glib::{find_program_in_path, shell_parse_argv, KeyFile, KeyFileFlags};
     use std::fs;
     use std::io::{self, Write};
     use std::path::{Path, PathBuf};
@@ -280,10 +280,15 @@ mod imp {
         {
             return Ok(false);
         }
-        Ok(entry.string(GROUP, "TryExec").is_ok_and(|executable| {
+        let target_exists = entry.string(GROUP, "TryExec").is_ok_and(|executable| {
             let executable = Path::new(executable.as_str());
-            executable.is_absolute() && executable.is_file()
-        }))
+            executable.is_absolute() && find_program_in_path(executable).is_some()
+        });
+        let command_exists = entry
+            .string(GROUP, "Exec")
+            .and_then(|command| shell_parse_argv(command.as_str()))
+            .is_ok_and(|args| args.first().is_some_and(|program| find_program_in_path(program).is_some()));
+        Ok(target_exists && command_exists)
     }
 
     pub fn set_enabled(enabled: bool) -> io::Result<()> {
@@ -301,9 +306,14 @@ mod imp {
             io::Error::new(io::ErrorKind::InvalidData, "The executable path is not valid UTF-8")
         })?;
 
-        // Quote the command using the Desktop Entry rules, then let KeyFile
-        // escape the value for storage. A literal percent is a doubled field code.
-        let mut command = String::from("\"");
+        // GIO looks up argv[0] before expanding %% to %. Pass paths with a
+        // percent through a fixed exec command that receives the path as a positional argument.
+        let mut command = if executable.contains('%') {
+            String::from(r#"/bin/sh -c "exec \"\$@\"" catz ""#)
+        } else {
+            String::from("\"")
+        };
+        // Quote the executable using the Desktop Entry rules before KeyFile escapes the value.
         for character in executable.chars() {
             match character {
                 '"' | '`' | '$' | '\\' => command.push('\\'),
@@ -351,7 +361,7 @@ mod imp {
             let prefix = directory.path().to_str().unwrap();
             assert_eq!(
                 entry.string(GROUP, "Exec").unwrap(),
-                format!(r#""{prefix}/猫 \"\$100%%\\.AppImage" --appimage-extract-and-run"#)
+                format!(r#"/bin/sh -c "exec \"\$@\"" catz "{prefix}/猫 \"\$100%%\\.AppImage" --appimage-extract-and-run"#)
             );
             Ok(())
         }

@@ -46,42 +46,7 @@ function toolConfig(config) {
   return { mcpServers: { catz: { command: config.command, args: config.args } } };
 }
 
-export function installConnect({ section, invoke, settings, toast, macAppStore = false }) {
-  section.setAttribute("aria-labelledby", "connect-title");
-  section.innerHTML = `
-    <h1 id="connect-title">Connect</h1>
-    <p class="connect-intro">Let your agent send task notifications to your cat.</p>
-    <div class="pref-group connect-list">
-      ${agents.map((agent) => agentRow(agent, macAppStore)).join("")}
-      <details class="connect-custom">
-        <summary class="connect-row">
-          <span class="connect-icon connect-icon-custom">${icon("custom")}</span>
-          <span class="connect-name">Custom</span>
-          <span class="connect-chevron">${icon("disclosure")}</span>
-        </summary>
-        <div class="connect-disclosure">
-          <p>Paste this configuration into the other app’s MCP settings.</p>
-          <pre class="studio-code" id="connect-config" translate="no"></pre>
-          <button class="secondary-button" id="connect-copy-config" type="button">Copy config</button>
-          <p class="connect-config-status" role="status" hidden></p>
-        </div>
-      </details>
-    </div>
-    ${macAppStore ? "" : `<details class="connect-watch">
-      <summary>Watch an external tool</summary>
-      <p class="pref-note">Catz can inspect tools on another agent's MCP server and watch a tool result, then notify you when it changes.</p>
-      <div class="pref-group">
-        <div class="pref-row"><label class="pref-label" for="mcp-name">Name</label><input class="studio-input" id="mcp-name" placeholder="Claude Code" /></div>
-        <div class="pref-row"><label class="pref-label" for="mcp-cmd">Command</label><input class="studio-input studio-input-wide" id="mcp-cmd" placeholder="npx" /></div>
-        <div class="pref-row"><div><label class="pref-label" for="mcp-args">Arguments</label><p>Space-separated command arguments.</p></div><input class="studio-input studio-input-wide" id="mcp-args" /></div>
-        <div class="pref-row"><label class="pref-label" for="mcp-watch-tool">Watch tool</label><select class="breed-select" id="mcp-watch-tool"><option value="">None</option></select></div>
-        <div class="pref-row"><div><label class="pref-label" for="mcp-watch-args">Watch arguments</label><p>JSON object passed to the watch tool.</p></div><input class="studio-input studio-input-wide" id="mcp-watch-args" placeholder="{}" /></div>
-        <div class="pref-row"><div><span class="pref-label">Discovered tools</span><p id="mcp-tools" role="status">Not tested yet.</p></div><div class="studio-inline"><button class="secondary-button" id="mcp-test" type="button">Test</button><button class="primary-button" id="mcp-add" type="button">Add server</button></div></div>
-      </div>
-      <div id="mcp-list"></div>
-    </details>`}`;
-
-  const find = (selector) => section.querySelector(selector);
+function installAgentNotifications(find, invoke, toast, macAppStore) {
   let configuration;
   async function getConfiguration() {
     configuration ??= invoke("get_mcp_config").catch((error) => {
@@ -180,6 +145,45 @@ export function installConnect({ section, invoke, settings, toast, macAppStore =
       setLocalizedText(configStatus, "Could not copy the connection configuration.");
     }
   });
+}
+
+export function installConnect({ section, invoke, settings, toast, macAppStore = false, notificationsAvailable = true }) {
+  section.setAttribute("aria-labelledby", "connect-title");
+  section.innerHTML = `
+    <h1 id="connect-title">Connect</h1>
+    ${notificationsAvailable ? `<p class="connect-intro">Let your agent send task notifications to your cat.</p>
+    <div class="pref-group connect-list">
+      ${agents.map((agent) => agentRow(agent, macAppStore)).join("")}
+      <details class="connect-custom">
+        <summary class="connect-row">
+          <span class="connect-icon connect-icon-custom">${icon("custom")}</span>
+          <span class="connect-name">Custom</span>
+          <span class="connect-chevron">${icon("disclosure")}</span>
+        </summary>
+        <div class="connect-disclosure">
+          <p>Paste this configuration into the other app’s MCP settings.</p>
+          <pre class="studio-code" id="connect-config" translate="no"></pre>
+          <button class="secondary-button" id="connect-copy-config" type="button">Copy config</button>
+          <p class="connect-config-status" role="status" hidden></p>
+        </div>
+      </details>
+    </div>` : ""}
+    ${macAppStore ? "" : `<details class="connect-watch">
+      <summary>Watch an external tool</summary>
+      <p class="pref-note">Catz can inspect tools on another agent's MCP server and watch a tool result, then notify you when it changes.</p>
+      <div class="pref-group">
+        <div class="pref-row"><label class="pref-label" for="mcp-name">Name</label><input class="studio-input" id="mcp-name" placeholder="Claude Code" /></div>
+        <div class="pref-row"><label class="pref-label" for="mcp-cmd">Command</label><input class="studio-input studio-input-wide" id="mcp-cmd" placeholder="npx" /></div>
+        <div class="pref-row"><div><label class="pref-label" for="mcp-args">Arguments</label><p>Space-separated command arguments.</p></div><input class="studio-input studio-input-wide" id="mcp-args" /></div>
+        <div class="pref-row"><label class="pref-label" for="mcp-watch-tool">Watch tool</label><select class="breed-select" id="mcp-watch-tool"><option value="">None</option></select></div>
+        <div class="pref-row"><div><label class="pref-label" for="mcp-watch-args">Watch arguments</label><p>JSON object passed to the watch tool.</p></div><input class="studio-input studio-input-wide" id="mcp-watch-args" placeholder="{}" /></div>
+        <div class="pref-row"><div><span class="pref-label">Discovered tools</span><p id="mcp-tools" role="status">Not tested yet.</p></div><div class="studio-inline"><button class="secondary-button" id="mcp-test" type="button">Test</button><button class="primary-button" id="mcp-add" type="button">Add server</button></div></div>
+      </div>
+      <div id="mcp-list"></div>
+    </details>`}`;
+
+  const find = (selector) => section.querySelector(selector);
+  if (notificationsAvailable) installAgentNotifications(find, invoke, toast, macAppStore);
 
   if (macAppStore) return;
   const watchers = find(".connect-watch");

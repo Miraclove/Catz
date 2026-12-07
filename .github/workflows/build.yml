@@ -48,6 +48,10 @@ jobs:
           done
 
           check_x64() {
+            if [[ ! -f "$1" || ! -x "$1" ]]; then
+              echo "Expected an executable file: $1" >&2
+              exit 1
+            fi
             if ! LC_ALL=C readelf -h "$1" | grep -E 'Machine:[[:space:]]+Advanced Micro Devices X86-64' >/dev/null; then
               echo "Expected an x86-64 ELF executable: $1" >&2
               exit 1
@@ -63,8 +67,8 @@ jobs:
           dpkg-deb --extract "$deb" "$inspect/deb"
           check_x64 "$inspect/deb/usr/bin/catz"
 
-          if [[ ! -x "$appimage" || "$(od -An -tx1 -j8 -N3 "$appimage" | tr -d '[:space:]')" != 414902 ]]; then
-            echo "Expected an executable type 2 AppImage: $appimage" >&2
+          if [[ "$(od -An -tx1 -j8 -N3 "$appimage" | tr -d '[:space:]')" != 414902 ]]; then
+            echo "Expected a type 2 AppImage: $appimage" >&2
             exit 1
           fi
           check_x64 "$appimage"
