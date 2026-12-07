@@ -28,7 +28,7 @@ try {
   const state = await invoke("get_settings_state");
   const panel = mountSettings(app, closeWindow, {
     usesSystemPreferences: state.usesSystemPreferences,
-    desktopAvailable: state.platform !== "linux" || state.status.permissions.supported,
+    desktopAvailable: state.desktopAvailable,
   });
   setLanguage(state.settings.language || "en");
   panel.setSettings(state.settings);
@@ -44,6 +44,7 @@ try {
     settings: state.settings,
     macAppStore: state.macAppStore,
     macOS: state.platform === "macos",
+    notificationsAvailable: state.notificationsAvailable,
   });
   installAutostartSettings({ root: app, invoke });
   if (!state.macAppStore) {

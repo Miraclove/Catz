@@ -53,9 +53,9 @@ After this one-time setup, GitHub updates use the same signing identity so macOS
 Use the x64 `.deb` or AppImage from a release that includes Linux builds. Compare the output of `sha256sum` for the downloaded file with its entry in `SHA256SUMS.txt`. [GitHub releases](https://github.com/Miraclove/Catz/releases)
 
 - On Debian or Ubuntu, install the `.deb` with `sudo apt install ./Catz_X.Y.Z_amd64.deb`, then open Catz from the application launcher.
-- For the AppImage, make it executable with `chmod +x Catz_X.Y.Z_amd64.AppImage` and open it. If FUSE is unavailable, run it with `--appimage-extract-and-run`.
+- For the AppImage, make it executable with `chmod +x Catz_X.Y.Z_amd64.AppImage` and open it. If FUSE is unavailable, run it with `--appimage-extract-and-run`. Catz includes that option in the launch-at-sign-in entry and agent commands it creates in this mode.
 
-Use a composited X11 session for the transparent desktop cat, pointer tracking, and keyboard and mouse reactions. On Wayland, Catz opens Settings and you can preview cats in **Add Your Cat**. Choose an X11 session at sign-in to use the desktop cat.
+Use a composited X11 session for the transparent desktop cat, pointer tracking, and keyboard and mouse reactions. Desktop notifications and **Connect**, including tool watchers, are available when the desktop cat is running. On Wayland, Catz opens Settings and you can preview cats in **Add Your Cat**. To check for updates on Wayland, use **Settings → General → Software Update**.
 
 The tray icon appears in panels with AppIndicator support. You can also right-click the cat to open Settings. If the cat is hidden, launch Catz again to show it and open Settings.
 
@@ -63,13 +63,13 @@ Linux stores preferences in `${XDG_DATA_HOME:-$HOME/.local/share}/com.miraclove.
 
 ## Software updates
 
-Catz checks GitHub for a newer stable release shortly after startup and every 12 hours while it runs. It shows one desktop reminder for each new version. Open **Settings → General → Software Update** or choose **Software Update** from the tray menu to check manually.
+Catz checks GitHub for a newer stable release shortly after the desktop pet starts and every 12 hours while it runs. It shows one desktop reminder for each new version. Open **Settings → General → Software Update** or choose **Software Update** from the tray menu to check manually.
 
 Catz verifies the download against the GitHub release's SHA-256 checksum.
 
 - On an installed Windows copy, choose **Update and restart**. Catz saves your settings, updates the existing installation and restarts automatically. Windows v0.4.0 and v0.4.1 show **Download and open installer**. That button also starts an in-place upgrade when the new installer supports it.
 - On macOS, choose **Download and open installer**. Quit Catz, replace the copy in **Applications** from the disk image, then open it from **Applications**.
-- On Linux, choose **View on GitHub**, then install the newer `.deb` or replace the AppImage.
+- On Linux, choose **View on GitHub**, then install the newer `.deb` or replace the AppImage at the same path. The launch-at-sign-in entry and saved agent commands use that path.
 
 **View on GitHub** opens the release notes and downloads.
 

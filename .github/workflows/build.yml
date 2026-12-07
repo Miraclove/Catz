@@ -32,13 +32,53 @@ jobs:
       - name: Build Linux packages
         run: npm run build:linux
 
+      - name: Verify Linux packages
+        id: linux-packages
+        run: |
+          set -euo pipefail
+          version="$(node -p 'require("./package.json").version')"
+          bundle=src-tauri/target/release/bundle
+          deb="$bundle/deb/Catz_${version}_amd64.deb"
+          appimage="$bundle/appimage/Catz_${version}_amd64.AppImage"
+          for package in "$deb" "$appimage"; do
+            if [[ ! -s "$package" ]]; then
+              echo "Missing or empty package: $package" >&2
+              exit 1
+            fi
+          done
+
+          check_x64() {
+            if ! LC_ALL=C readelf -h "$1" | grep -E 'Machine:[[:space:]]+Advanced Micro Devices X86-64' >/dev/null; then
+              echo "Expected an x86-64 ELF executable: $1" >&2
+              exit 1
+            fi
+          }
+
+          inspect="$(mktemp -d)"
+          trap 'rm -rf "$inspect"' EXIT
+          if [[ "$(dpkg-deb --field "$deb" Architecture)" != amd64 ]]; then
+            echo "Expected an amd64 Debian package: $deb" >&2
+            exit 1
+          fi
+          dpkg-deb --extract "$deb" "$inspect/deb"
+          check_x64 "$inspect/deb/usr/bin/catz"
+
+          if [[ ! -x "$appimage" || "$(od -An -tx1 -j8 -N3 "$appimage" | tr -d '[:space:]')" != 414902 ]]; then
+            echo "Expected an executable type 2 AppImage: $appimage" >&2
+            exit 1
+          fi
+          check_x64 "$appimage"
+          (cd "$inspect" && "$GITHUB_WORKSPACE/$appimage" --appimage-extract 'usr/bin/catz' >/dev/null)
+          check_x64 "$inspect/squashfs-root/usr/bin/catz"
+          printf 'deb=%s\nappimage=%s\n' "$deb" "$appimage" >> "$GITHUB_OUTPUT"
+
       - name: Upload Linux packages
         uses: actions/upload-artifact@v4
         with:
           name: catz-linux-x64
           path: |
-            src-tauri/target/release/bundle/deb/*.deb
-            src-tauri/target/release/bundle/appimage/*.AppImage
+            ${{ steps.linux-packages.outputs.deb }}
+            ${{ steps.linux-packages.outputs.appimage }}
           if-no-files-found: error
 
   macos:

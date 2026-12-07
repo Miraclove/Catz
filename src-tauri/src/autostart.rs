@@ -258,6 +258,8 @@ mod imp {
     use std::io::{self, Write};
     use std::path::{Path, PathBuf};
 
+    use crate::platform::Launcher;
+
     pub const AVAILABLE: bool = true;
     const GROUP: &str = "Desktop Entry";
 
@@ -291,11 +293,11 @@ mod imp {
             return Ok(());
         }
 
-        write_entry(&path, &crate::platform::launcher_executable()?)
+        write_entry(&path, &crate::platform::launcher()?)
     }
 
-    fn write_entry(path: &Path, executable: &Path) -> io::Result<()> {
-        let executable = executable.to_str().ok_or_else(|| {
+    fn write_entry(path: &Path, launcher: &Launcher) -> io::Result<()> {
+        let executable = launcher.executable.to_str().ok_or_else(|| {
             io::Error::new(io::ErrorKind::InvalidData, "The executable path is not valid UTF-8")
         })?;
 
@@ -311,6 +313,10 @@ mod imp {
             command.push(character);
         }
         command.push('"');
+        for argument in launcher.arguments {
+            command.push(' ');
+            command.push_str(argument);
+        }
 
         let entry = KeyFile::new();
         entry.set_string(GROUP, "Type", "Application");
@@ -332,17 +338,20 @@ mod imp {
         #[test]
         fn autostart_quotes_an_appimage_path() -> io::Result<()> {
             let directory = tempfile::tempdir()?;
-            let executable = directory.path().join("猫 \"$100%\\.AppImage");
+            let launcher = Launcher {
+                executable: directory.path().join("猫 \"$100%\\.AppImage"),
+                arguments: &["--appimage-extract-and-run"],
+            };
             let path = directory.path().join("autostart/catz.desktop");
-            write_entry(&path, &executable)?;
+            write_entry(&path, &launcher)?;
 
             let entry = KeyFile::new();
             entry.load_from_file(path, KeyFileFlags::NONE).map_err(io::Error::other)?;
-            assert_eq!(entry.string(GROUP, "TryExec").unwrap(), executable.to_str().unwrap());
+            assert_eq!(entry.string(GROUP, "TryExec").unwrap(), launcher.executable.to_str().unwrap());
             let prefix = directory.path().to_str().unwrap();
             assert_eq!(
                 entry.string(GROUP, "Exec").unwrap(),
-                format!(r#""{prefix}/猫 \"\$100%%\\.AppImage""#)
+                format!(r#""{prefix}/猫 \"\$100%%\\.AppImage" --appimage-extract-and-run"#)
             );
             Ok(())
         }

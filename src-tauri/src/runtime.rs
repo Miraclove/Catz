@@ -14,6 +14,8 @@ use crate::platform;
 use crate::presence::{Presence, PresenceAction};
 use crate::settings::{self, Settings, WindowPos};
 
+const X11_REQUIRED: &str = "The desktop cat and global input require an X11 session.";
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Permissions {
@@ -107,7 +109,7 @@ impl Runtime {
         let granted = supported && platform::input_monitoring_granted();
         let message = if !supported {
             if cfg!(target_os = "linux") {
-                "The desktop cat and global input require an X11 session.".to_string()
+                X11_REQUIRED.to_string()
             } else {
                 "Global keyboard and mouse are not supported on this system.".to_string()
             }
@@ -246,6 +248,8 @@ impl Runtime {
             .spawn(move || {
                 for raw in receiver {
                     if let RawInput::Error(error) = raw {
+                        #[cfg(target_os = "linux")]
+                        runtime.check_linux_drag_release();
                         runtime.set_listener_state(
                             false,
                             format!("Input sync disconnected: {error}"),
@@ -289,6 +293,8 @@ impl Runtime {
                     if runtime.is_dragging() && !platform::primary_mouse_button_pressed() {
                         runtime.finish_drag();
                     }
+                    #[cfg(target_os = "linux")]
+                    runtime.check_linux_drag_release();
                     #[cfg(target_os = "macos")]
                     if last_permission_check.elapsed() >= Duration::from_secs(1) {
                         last_permission_check = Instant::now();
@@ -323,6 +329,26 @@ impl Runtime {
         self.inner.app.get_webview_window("main")
     }
 
+    pub(crate) fn desktop_available(&self) -> bool {
+        self.main_window().is_some()
+    }
+
+    pub(crate) fn notifications_available(&self) -> bool {
+        self.desktop_available() && self.inner.app.try_state::<crate::notify::NotifyInfo>().is_some()
+    }
+
+    pub(crate) fn require_notifications(&self) -> Result<(), String> {
+        if self.notifications_available() {
+            return Ok(());
+        }
+        let message = if cfg!(target_os = "linux") && !self.desktop_available() {
+            X11_REQUIRED
+        } else {
+            "Could not load the connection configuration."
+        };
+        Err(message.into())
+    }
+
     fn main_visible(&self) -> bool {
         self.main_window()
             .and_then(|window| window.is_visible().ok())
@@ -350,6 +376,11 @@ impl Runtime {
             .lock()
             .unwrap_or_else(|e| e.into_inner()) = regions;
         self.refresh_hit_test();
+    }
+
+    #[cfg(target_os = "linux")]
+    pub(crate) fn ignores_cursor_events(&self) -> bool {
+        self.inner.ignored.load(Ordering::Relaxed)
     }
 
     pub fn refresh_hit_test(&self) {
@@ -405,6 +436,20 @@ impl Runtime {
         self.inner.dragging.load(Ordering::Relaxed)
     }
 
+    #[cfg(target_os = "linux")]
+    fn check_linux_drag_release(&self) {
+        if !self.is_dragging() {
+            return;
+        }
+        // The window manager can complete a GTK drag without an XRecord listener.
+        let runtime = self.clone();
+        let _ = self.inner.app.run_on_main_thread(move || {
+            if runtime.is_dragging() && platform::primary_mouse_button_pressed() != Some(true) {
+                runtime.finish_drag();
+            }
+        });
+    }
+
     fn finish_drag(&self) {
         if self.inner.dragging.swap(false, Ordering::Relaxed) {
             self.refresh_hit_test();
@@ -416,6 +461,9 @@ impl Runtime {
     pub fn update_settings(&self, patch: &Value) -> Result<Settings, String> {
         let old = self.settings();
         let next = old.merged_with(patch)?;
+        if next.mcp_servers != old.mcp_servers {
+            self.require_notifications()?;
+        }
         if next == old {
             return Ok(next);
         }
@@ -685,7 +733,7 @@ impl Runtime {
     }
 
     fn restart_mcp_watchers(&self) {
-        if platform::MAC_APP_STORE {
+        if platform::MAC_APP_STORE || !self.notifications_available() {
             return;
         }
         {

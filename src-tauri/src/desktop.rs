@@ -76,7 +76,6 @@ pub fn setup(app: &mut App, runtime: Runtime) -> Result<(), Box<dyn Error>> {
             tray_popup::use_native_menu(app.handle());
         }
     }
-    runtime.start();
     Ok(())
 }
 
@@ -95,6 +94,20 @@ fn show_desktop_pet(app: &App, runtime: &Runtime) -> Result<(), Box<dyn Error>> 
         }
     }
 
+    #[cfg(target_os = "linux")]
+    {
+        use gtk::prelude::{WidgetExt, WidgetExtManual};
+
+        let widget = main.gtk_window()?;
+        let runtime = runtime.clone();
+        // A reparenting X11 window manager starts tracking the input shape on map.
+        widget.connect_map_event(move |widget, _| {
+            set_gtk_pet_input_shape(widget, runtime.ignores_cursor_events());
+            gtk::glib::Propagation::Proceed
+        });
+        widget.connect_unmap(|widget| widget.input_shape_combine_region(None));
+    }
+    #[cfg(not(target_os = "linux"))]
     set_pet_cursor_ignored(&main, true);
     main.show()?;
     // Some Windows/WebView2 combinations keep the webview at its default
@@ -112,14 +125,22 @@ pub(crate) fn set_pet_cursor_ignored(window: &WebviewWindow, ignored: bool) {
         let pet = window.clone();
         let _ = window.run_on_main_thread(move || {
             if let Ok(widget) = pet.gtk_window() {
-                // GTK remembers the input shape even before the window is mapped.
-                let region = ignored.then(gtk::cairo::Region::create);
-                widget.input_shape_combine_region(region.as_ref());
+                if widget.window().is_some_and(|window| window.is_viewable()) {
+                    set_gtk_pet_input_shape(&widget, ignored);
+                }
             }
         });
     }
     #[cfg(not(target_os = "linux"))]
     let _ = window.set_ignore_cursor_events(ignored);
+}
+
+#[cfg(target_os = "linux")]
+fn set_gtk_pet_input_shape(widget: &gtk::ApplicationWindow, ignored: bool) {
+    use gtk::prelude::WidgetExt;
+
+    let region = ignored.then(gtk::cairo::Region::create);
+    widget.input_shape_combine_region(region.as_ref());
 }
 
 fn build_main_window(app: &App, settings: &Settings) -> tauri::Result<WebviewWindow> {

@@ -122,17 +122,21 @@ fn main() {
             let startup: Result<(), Box<dyn Error>> = (|| {
                 let runtime = Runtime::new(app.handle().clone()).map_err(io::Error::other)?;
                 ai::migrate_legacy_openai_key(&runtime.settings());
-                desktop::setup(app, runtime)
+                desktop::setup(app, runtime.clone())?;
+                if runtime.desktop_available() {
+                    match notify::start(app.handle().clone()) {
+                        Ok(info) => { app.manage(info); }
+                        Err(error) => eprintln!("failed to start local notification API: {error}"),
+                    }
+                }
+                runtime.start();
+                Ok(())
             })();
             if let Err(error) = startup {
                 let message = format!("Could not start Catz: {error}");
                 eprintln!("{message}");
                 let _ = std::fs::write(std::env::temp_dir().join("catz-startup-error.log"), message);
                 app.handle().exit(1);
-            } else if app.get_webview_window("main").is_some() {
-                if let Err(error) = notify::start(app.handle().clone()) {
-                    eprintln!("failed to start local notification API: {error}");
-                }
             }
             Ok(())
         })
