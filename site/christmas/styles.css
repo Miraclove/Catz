@@ -1,9 +1,17 @@
+html.workshop-root {
+  min-width: 0;
+}
+
 .workshop-page {
   padding: 24px 16px;
 }
 
 .workshop {
   width: min(564px, 100%);
+}
+
+.workshop #app {
+  width: 100%;
 }
 
 .workshop-heading {
