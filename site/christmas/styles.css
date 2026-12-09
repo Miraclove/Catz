@@ -121,6 +121,15 @@ html.workshop-root {
   border-color: #eddbbb;
 }
 
+.workshop-page .pet-stage.has-workshop {
+  background: #b5cbbf url("./winter-post-window.webp") center / cover no-repeat;
+}
+
+.workshop-page .pet-stage.has-workshop::before,
+.workshop-page .pet-stage.has-workshop::after {
+  background: none;
+}
+
 .workshop-page #pet {
   touch-action: pan-y pinch-zoom;
 }
