@@ -104,6 +104,7 @@ html.workshop-root {
 
 .workshop-page .preview-heading,
 .workshop-page .preview-tag,
+.workshop-page #status,
 .workshop-page .preview-footer > p {
   display: none;
 }
@@ -124,6 +125,10 @@ html.workshop-root {
   touch-action: pan-y pinch-zoom;
 }
 
+.workshop-page #recover-interaction {
+  min-height: 44px;
+}
+
 .workshop-page .preview-workshop {
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
@@ -140,8 +145,13 @@ html.workshop-root {
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
 }
 
-.workshop-page #preview-workshop-try {
+.workshop-page #preview-workshop-try,
+.workshop-page .preview-workshop:not([data-gift-state="opened"]) #preview-workshop-open {
   grid-column: 1 / -1;
+}
+
+.workshop-page .preview-workshop:not([data-gift-state="opened"]) #preview-workshop-save {
+  display: none;
 }
 
 .workshop-page .preview-workshop-actions button {

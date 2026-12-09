@@ -6,31 +6,31 @@ import { b as previewAdapter } from "../pet/workshop-settings-panel.js";
 SOURCE.push(
   "Catz Christmas Workshop",
   "I left you a gift.",
-  "Will you pull the ribbon for me?",
+  "Tap the present to see what’s inside.",
   "— Your desktop cat",
   "Download Catz for desktop",
 );
 const workshopTranslations = {
   "zh-CN": [
-    "Catz 圣诞工坊", "给你留了份礼物。", "替我拉一下丝带吧。", "— 你桌上的猫", "下载 Catz 桌面版",
+    "Catz 圣诞工坊", "给你留了份礼物。", "点开礼盒看看？", "— 你桌上的猫", "下载 Catz 桌面版",
   ],
   ja: [
-    "Catz クリスマス工房", "プレゼントを置いておいたよ。", "リボンを引いてくれる？", "— デスクの猫より", "デスクトップ版 Catz をダウンロード",
+    "Catz クリスマス工房", "プレゼントを置いておいたよ。", "箱を開けて、中を見てみてね。", "— デスクの猫より", "デスクトップ版 Catz をダウンロード",
   ],
   ko: [
-    "Catz 크리스마스 공방", "너한테 줄 선물을 두고 갔어.", "리본을 당겨 줄래?", "— 네 책상 위 고양이", "데스크톱용 Catz 다운로드",
+    "Catz 크리스마스 공방", "너한테 줄 선물을 두고 갔어.", "선물 상자를 열어 볼래?", "— 네 책상 위 고양이", "데스크톱용 Catz 다운로드",
   ],
   es: [
-    "Taller de Navidad de Catz", "Te dejé un regalo.", "¿Tiras del lazo por mí?", "— Tu gato de escritorio", "Descargar Catz para escritorio",
+    "Taller de Navidad de Catz", "Te dejé un regalo.", "Abre el regalo y mira qué hay dentro.", "— Tu gato de escritorio", "Descargar Catz para escritorio",
   ],
   fr: [
-    "Atelier de Noël de Catz", "Je t’ai laissé un cadeau.", "Tu veux bien tirer sur le ruban ?", "— Ton chat de bureau", "Télécharger Catz pour ordinateur",
+    "Atelier de Noël de Catz", "Je t’ai laissé un cadeau.", "Ouvre le cadeau pour voir ce qu’il y a dedans.", "— Ton chat de bureau", "Télécharger Catz pour ordinateur",
   ],
   de: [
-    "Catz-Weihnachtswerkstatt", "Ich hab ein Geschenk für dich.", "Ziehst du für mich an der Schleife?", "— Deine Schreibtischkatze", "Catz für den Desktop herunterladen",
+    "Catz-Weihnachtswerkstatt", "Ich hab ein Geschenk für dich.", "Mach das Geschenk auf und schau hinein.", "— Deine Schreibtischkatze", "Catz für den Desktop herunterladen",
   ],
   "pt-BR": [
-    "Oficina de Natal do Catz", "Deixei um presente pra você.", "Puxa o laço pra mim?", "— Seu gato de mesa", "Baixar Catz para desktop",
+    "Oficina de Natal do Catz", "Deixei um presente pra você.", "Abra o presente pra ver o que tem dentro.", "— Seu gato de mesa", "Baixar Catz para desktop",
   ],
 };
 for (const [language, messages] of Object.entries(workshopTranslations)) {
