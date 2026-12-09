@@ -44,4 +44,4 @@
 
 > The Catz desktop cat sits beside a lit evergreen. A gingerbread cat peeks out of a berry-red gift box next to a candy cane. Try the Christmas workshop.
 
-两个语言版本的行动文案链接到同一个本地试玩入口。冻结候选的简中页面按钮显示「体验圣诞工坊」，英文页面显示「Try the Christmas workshop」。[本轮冻结预览](http://127.0.0.1:4187/)
+两个语言版本的行动文案都指向官网首页下的相对路径 `christmas/`，可用 `christmas/?lang=zh-CN` 和 `christmas/?lang=en` 指定试玩语言。Pages 站点部署在 `/Catz/` 时，试玩地址为 `/Catz/christmas/`。工坊页的桌面版下载链接指向 `../#download`。
