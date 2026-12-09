@@ -1,9 +1,11 @@
-import { copyFile, mkdir, readFile, rm } from "node:fs/promises";
+import { copyFile, mkdir, readFile, readdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
+const layoutData = "src/keyboard-layout-data";
+const layoutNotice = "assets/licenses/xkeyboard-config.txt";
 
 const runtime = [
   "index.html", "settings.html", "tray-menu.html",
@@ -11,7 +13,10 @@ const runtime = [
   "src/cat-preview-editor.js", "src/cat-speech.js", "src/connect.js",
   "src/desk-devices.js", "src/face-markings.js", "src/i18n-data.js", "src/i18n.js",
   "src/keyboard-layout.js", "src/keyboard-layout-system.js",
-  "src/keyboard-layout-variants.js",
+  "src/keyboard-layout-catalog.js", "src/keyboard-layout-variants.js",
+  ...(await readdir(path.join(root, layoutData)))
+    .filter((file) => file.endsWith(".js"))
+    .map((file) => path.join(layoutData, file)),
   "src/language-picker.js",
   "src/native-overlay.js", "src/pet-menu.js", "src/pet-stage.js", "src/plugin-host.js",
   "src/settings-main.js", "src/settings-panel.js", "src/studio.js", "src/styles.css",
@@ -27,8 +32,9 @@ for (const entry of runtime.filter((file) => !file.startsWith("assets/"))) {
 }
 
 await rm(dist, { recursive: true, force: true });
-await Promise.all(["src", "assets"].map((dir) => mkdir(path.join(dist, dir), { recursive: true })));
+await Promise.all([layoutData, path.dirname(layoutNotice)].map((dir) => mkdir(path.join(dist, dir), { recursive: true })));
 
 await Promise.all(runtime.map((entry) => copyFile(path.join(root, entry), path.join(dist, entry))));
+await copyFile(path.join(root, "docs/third-party/xkeyboard-config-notice.txt"), path.join(dist, layoutNotice));
 
 console.log(`frontend built → ${path.relative(root, dist)}`);
