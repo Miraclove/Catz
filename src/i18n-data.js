@@ -370,6 +370,9 @@ export const SOURCE = [
   "Christmas card saved.",
   "Could not save the Christmas card.",
   "Could not open the gift.",
+  "Open the next gift",
+  "The cat is lighting the workshop…",
+  "You found a folded paper star!",
 ];
 
 export const TRANSLATIONS = {
@@ -745,6 +748,9 @@ export const TRANSLATIONS = {
     "已保存圣诞贺卡。",
     "无法保存圣诞贺卡。",
     "无法拆开礼物。",
+    "打开下一份礼物",
+    "猫咪正在点亮工坊的灯……",
+    "你找到了一颗折纸星！",
   ],
   "ja": [
     "Codex のタスク",
@@ -1118,6 +1124,9 @@ export const TRANSLATIONS = {
     "クリスマスカードを保存しました。",
     "クリスマスカードを保存できませんでした。",
     "プレゼントを開けられませんでした。",
+    "次のプレゼントを開ける",
+    "猫が工房に明かりを灯しています…",
+    "折り紙の星を見つけました！",
   ],
   "ko": [
     "Codex 작업",
@@ -1491,6 +1500,9 @@ export const TRANSLATIONS = {
     "크리스마스 카드를 저장했어요.",
     "크리스마스 카드를 저장할 수 없어요.",
     "선물을 열 수 없어요.",
+    "다음 선물 열기",
+    "고양이가 공방에 불을 켜고 있어요…",
+    "종이로 접은 별을 찾았어요!",
   ],
   "es": [
     "Tarea de Codex",
@@ -1864,6 +1876,9 @@ export const TRANSLATIONS = {
     "Se guardó la tarjeta navideña.",
     "No se pudo guardar la tarjeta navideña.",
     "No se pudo abrir el regalo.",
+    "Abrir el siguiente regalo",
+    "El gato está encendiendo las luces del taller…",
+    "¡Has encontrado una estrella de papel plegado!",
   ],
   "fr": [
     "Tâche Codex",
@@ -2237,6 +2252,9 @@ export const TRANSLATIONS = {
     "La carte de Noël a été enregistrée.",
     "Impossible d’enregistrer la carte de Noël.",
     "Impossible d’ouvrir le cadeau.",
+    "Ouvrir le cadeau suivant",
+    "Le chat allume les lumières de l’atelier…",
+    "Vous avez trouvé une étoile en papier plié !",
   ],
   "de": [
     "Codex-Aufgabe",
@@ -2610,6 +2628,9 @@ export const TRANSLATIONS = {
     "Weihnachtskarte gespeichert.",
     "Die Weihnachtskarte konnte nicht gespeichert werden.",
     "Das Geschenk konnte nicht geöffnet werden.",
+    "Das nächste Geschenk öffnen",
+    "Die Katze macht die Lichter in der Werkstatt an…",
+    "Du hast einen gefalteten Papierstern gefunden!",
   ],
   "pt-BR": [
     "Tarefa do Codex",
@@ -2983,5 +3004,8 @@ export const TRANSLATIONS = {
     "Cartão de Natal salvo.",
     "Não foi possível salvar o cartão de Natal.",
     "Não foi possível abrir o presente.",
+    "Abrir o próximo presente",
+    "O gato está acendendo as luzes da oficina…",
+    "Você encontrou uma estrela de papel dobrado!",
   ]
 };
