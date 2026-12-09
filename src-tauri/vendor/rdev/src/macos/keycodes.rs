@@ -1,6 +1,7 @@
 use crate::rdev::Key;
 use core_graphics::event::CGKeyCode;
 use std::convert::TryInto;
+use std::sync::Mutex;
 
 /// Option
 const ALT: CGKeyCode = 58;
@@ -72,6 +73,12 @@ const KEY_L: CGKeyCode = 37;
 const SEMI_COLON: CGKeyCode = 41;
 const QUOTE: CGKeyCode = 39;
 const BACK_SLASH: CGKeyCode = 42;
+const ISO_SECTION: CGKeyCode = 10;
+const JIS_YEN: CGKeyCode = 93;
+const JIS_UNDERSCORE: CGKeyCode = 94;
+const JIS_KEYPAD_COMMA: CGKeyCode = 95;
+const JIS_EISU: CGKeyCode = 102;
+const JIS_KANA: CGKeyCode = 104;
 const KEY_Z: CGKeyCode = 6;
 const KEY_X: CGKeyCode = 7;
 const KEY_C: CGKeyCode = 8;
@@ -82,6 +89,55 @@ const KEY_M: CGKeyCode = 46;
 const COMMA: CGKeyCode = 43;
 const DOT: CGKeyCode = 47;
 const SLASH: CGKeyCode = 44;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum MacKeyboardForm {
+    Ansi,
+    Iso,
+    Jis,
+}
+
+#[link(name = "Carbon", kind = "framework")]
+extern "C" {
+    fn KBGetLayoutType(keyboard_type: i16) -> u32;
+    fn LMGetKbdType() -> u8;
+}
+
+/// The keyboard type that macOS uses when translating layout data.
+pub fn macos_keyboard_type() -> u8 {
+    unsafe { LMGetKbdType() }
+}
+
+/// The physical shape reported by macOS for a keyboard type ID.
+pub fn macos_keyboard_form(keyboard_type: i16) -> Option<MacKeyboardForm> {
+    if keyboard_type <= 0 {
+        return None;
+    }
+    // Carbon documents KBGetLayoutType as non-thread-safe. Share the lock
+    // between the layout probe and Quartz event conversion.
+    static SHAPE_QUERY: Mutex<()> = Mutex::new(());
+    let _guard = SHAPE_QUERY.lock().unwrap_or_else(|error| error.into_inner());
+    match unsafe { KBGetLayoutType(keyboard_type) }.to_be_bytes() {
+        [b'A', b'N', b'S', b'I'] => Some(MacKeyboardForm::Ansi),
+        [b'I', b'S', b'O', b' '] => Some(MacKeyboardForm::Iso),
+        [b'J', b'I', b'S', b' '] => Some(MacKeyboardForm::Jis),
+        _ => None,
+    }
+}
+
+pub(super) fn iso_sensitive_code(code: CGKeyCode) -> bool {
+    matches!(code, BACK_QUOTE | ISO_SECTION)
+}
+
+/// Converts between the physical code and the native ISO layout code.
+pub fn macos_normalize_iso_keycode(code: CGKeyCode, form: Option<MacKeyboardForm>) -> CGKeyCode {
+    // Quartz exchanges these two key codes for ISO devices.
+    match (form, code) {
+        (Some(MacKeyboardForm::Iso), BACK_QUOTE) => ISO_SECTION,
+        (Some(MacKeyboardForm::Iso), ISO_SECTION) => BACK_QUOTE,
+        _ => code,
+    }
+}
 
 pub fn code_from_key(key: Key) -> Option<CGKeyCode> {
     match key {
@@ -152,6 +208,12 @@ pub fn code_from_key(key: Key) -> Option<CGKeyCode> {
         Key::SemiColon => Some(SEMI_COLON),
         Key::Quote => Some(QUOTE),
         Key::BackSlash => Some(BACK_SLASH),
+        Key::IntlBackslash => Some(ISO_SECTION),
+        Key::IntlRo => Some(JIS_UNDERSCORE),
+        Key::IntlYen => Some(JIS_YEN),
+        Key::KpComma => Some(JIS_KEYPAD_COMMA),
+        Key::Lang1 => Some(JIS_KANA),
+        Key::Lang2 => Some(JIS_EISU),
         Key::KeyZ => Some(KEY_Z),
         Key::KeyX => Some(KEY_X),
         Key::KeyC => Some(KEY_C),
@@ -237,6 +299,12 @@ pub fn key_from_code(code: CGKeyCode) -> Key {
         SEMI_COLON => Key::SemiColon,
         QUOTE => Key::Quote,
         BACK_SLASH => Key::BackSlash,
+        ISO_SECTION => Key::IntlBackslash,
+        JIS_UNDERSCORE => Key::IntlRo,
+        JIS_YEN => Key::IntlYen,
+        JIS_KEYPAD_COMMA => Key::KpComma,
+        JIS_KANA => Key::Lang1,
+        JIS_EISU => Key::Lang2,
         KEY_Z => Key::KeyZ,
         KEY_X => Key::KeyX,
         KEY_C => Key::KeyC,
@@ -255,6 +323,40 @@ pub fn key_from_code(code: CGKeyCode) -> Key {
 #[cfg(test)]
 mod test {
     use super::{code_from_key, key_from_code};
+
+    #[test]
+    fn recognizes_the_iso_section_key() {
+        assert_eq!(key_from_code(0x0a), crate::rdev::Key::IntlBackslash);
+    }
+
+    #[test]
+    fn recognizes_distinct_jis_key_positions() {
+        use crate::rdev::Key;
+
+        for (code, expected) in [
+            (0x5d, Key::IntlYen),
+            (0x5e, Key::IntlRo),
+            (0x5f, Key::KpComma),
+            (0x66, Key::Lang2),
+            (0x68, Key::Lang1),
+        ] {
+            assert_eq!(key_from_code(code), expected);
+        }
+    }
+
+    #[test]
+    fn iso_exchanges_the_two_positions_without_affecting_ansi_or_jis() {
+        use super::{macos_normalize_iso_keycode, MacKeyboardForm};
+        use crate::rdev::Key;
+
+        let iso = Some(MacKeyboardForm::Iso);
+        assert_eq!(key_from_code(macos_normalize_iso_keycode(0x0a, iso)), Key::BackQuote);
+        assert_eq!(key_from_code(macos_normalize_iso_keycode(0x32, iso)), Key::IntlBackslash);
+        for form in [Some(MacKeyboardForm::Ansi), Some(MacKeyboardForm::Jis), None] {
+            assert_eq!(key_from_code(macos_normalize_iso_keycode(0x32, form)), Key::BackQuote);
+        }
+    }
+
     #[test]
     fn test_reversible() {
         for code in 0..=65535 {

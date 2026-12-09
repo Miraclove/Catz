@@ -7,12 +7,15 @@ use core_graphics::event::{
 };
 use core_graphics::event_source::CGEventSourceStateID;
 use lazy_static::lazy_static;
-use std::convert::TryInto;
+use std::convert::{TryFrom, TryInto};
 use std::os::raw::c_void;
 use std::sync::Mutex;
 use std::time::SystemTime;
 
-use crate::macos::keycodes::{code_from_key, key_from_code};
+use crate::macos::keycodes::{
+    code_from_key, iso_sensitive_code, key_from_code, macos_keyboard_form, macos_keyboard_type,
+    macos_normalize_iso_keycode,
+};
 
 pub type CFMachPortRef = *const c_void;
 pub type CFIndex = u64;
@@ -49,7 +52,28 @@ extern "C" {
 /// Reports the current hardware state of a key supported by the macOS key map.
 pub fn is_key_down(key: Key) -> Option<bool> {
     let code = code_from_key(key)?;
+    let code = if cfg!(feature = "macos-keycodes-only") && iso_sensitive_code(code) {
+        let form = macos_keyboard_form(macos_keyboard_type().into());
+        macos_normalize_iso_keycode(code, form)
+    } else {
+        code
+    };
     Some(unsafe { CGEventSourceKeyState(CGEventSourceStateID::HIDSystemState, code) })
+}
+
+fn event_key(event: &CGEvent) -> Option<Key> {
+    let code = event
+        .get_integer_value_field(EventField::KEYBOARD_EVENT_KEYCODE)
+        .try_into()
+        .ok()?;
+    let code = if cfg!(feature = "macos-keycodes-only") && iso_sensitive_code(code) {
+        let keyboard_type = event.get_integer_value_field(EventField::KEYBOARD_EVENT_KEYBOARD_TYPE);
+        let form = i16::try_from(keyboard_type).ok().and_then(macos_keyboard_form);
+        macos_normalize_iso_keycode(code, form)
+    } else {
+        code
+    };
+    Some(key_from_code(code))
 }
 
 // Device-dependent modifier bits from IOKit/hidsystem/IOLLEvent.h.
@@ -150,14 +174,8 @@ pub unsafe fn convert(
                 y: point.y,
             })
         }
-        CGEventType::KeyDown => {
-            let code = cg_event.get_integer_value_field(EventField::KEYBOARD_EVENT_KEYCODE);
-            Some(EventType::KeyPress(key_from_code(code.try_into().ok()?)))
-        }
-        CGEventType::KeyUp => {
-            let code = cg_event.get_integer_value_field(EventField::KEYBOARD_EVENT_KEYCODE);
-            Some(EventType::KeyRelease(key_from_code(code.try_into().ok()?)))
-        }
+        CGEventType::KeyDown => Some(EventType::KeyPress(event_key(cg_event)?)),
+        CGEventType::KeyUp => Some(EventType::KeyRelease(event_key(cg_event)?)),
         CGEventType::FlagsChanged => {
             let code = cg_event.get_integer_value_field(EventField::KEYBOARD_EVENT_KEYCODE);
             let key = key_from_code(code.try_into().ok()?);
@@ -215,6 +233,23 @@ mod tests {
 
             assert_eq!(event.event_type, expected);
             assert_eq!(event.name, None);
+        }
+    }
+
+    #[test]
+    fn uses_the_quartz_event_device_type_for_iso_positions() {
+        let mut keyboard = Keyboard::new().unwrap();
+        let third_party_iso_keyboard_type = 41;
+        for (native_code, key) in [(0x0a, Key::BackQuote), (0x32, Key::IntlBackslash)] {
+            let source = CGEventSource::new(CGEventSourceStateID::Private).unwrap();
+            let event = CGEvent::new_keyboard_event(source, native_code, true).unwrap();
+            event.set_integer_value_field(
+                EventField::KEYBOARD_EVENT_KEYBOARD_TYPE,
+                third_party_iso_keyboard_type,
+            );
+            let converted = unsafe { convert(CGEventType::KeyDown, &event, &mut keyboard) }.unwrap();
+            assert_eq!(converted.event_type, EventType::KeyPress(key));
+            assert_eq!(converted.name, None);
         }
     }
 

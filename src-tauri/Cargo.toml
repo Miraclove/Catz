@@ -34,6 +34,7 @@ sha2 = "0.11"
 semver = "1"
 
 [target.'cfg(windows)'.dependencies]
+rdev = { version = "0.5", features = ["windows-keycodes-only"] }
 winreg = "0.56"
 
 [dev-dependencies]
