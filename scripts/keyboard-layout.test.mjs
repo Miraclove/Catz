@@ -54,6 +54,9 @@ test("international keys occupy the physical gaps in their respective forms", ()
   assert.ok(jis.get("Convert").x < jis.get("KanaMode").x);
   assert.ok(abnt.has("IntlBackslash") && abnt.has("IntlRo"));
   assert.ok(abnt.get("ShiftRight").width < iso.get("ShiftRight").width);
+  assert.equal(abnt.get("NumpadComma")?.label, ",");
+  assert.ok(abnt.get("NumpadComma").x > abnt.get("ArrowRight").x);
+  assert.notEqual(abnt.get("NumpadComma"), abnt.get("Comma"));
   const korean = resolveKeyboardLayout("ko-kr").byCode;
   assert.ok(korean.get("Lang2").x < korean.get("Space").x);
   assert.ok(korean.get("Lang1").x > korean.get("Space").x);

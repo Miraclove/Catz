@@ -1,5 +1,5 @@
 import{
-  S as C, D as $e, I as F, l as Me, p as vt, b as Z, a as An, m as zn, B as Dn, i as invoke
+  S as C, D as $e, I as F, l as Me, p as vt, b as Z, a as An, m as zn, B as Dn, i as invoke, d as listen
 }
 from "./settings-panel.js";
 import { CatzPluginHost } from "./plugin-host.js";
@@ -11,6 +11,8 @@ import { createDeskDevices } from "./desk-devices.js";
 import { createCatSpeech } from "./cat-speech.js";
 import { createPetMenu } from "./pet-menu.js";
 import { createNativeCanvasPresenter, overlayRegion } from "./native-overlay.js";
+import { loadKeyboardLayoutVariant, resolveKeyboardLayout } from "./keyboard-layout.js";
+import { watchSystemKeyboardLayout } from "./keyboard-layout-system.js";
 const D={
   x:118, y:331, width:276, height:72
 }, Vt=8, se=11.8, zt=D.x+D.width/2, Xe=D.y+D.height, it=520, Ge=.68, Fe=340;
@@ -31,23 +33,48 @@ function Wn(t){
 function dt(t, e, n, s, o){
   return[Q(t, e, o), Q(t+n, e, o), Q(t+n, e+s, o), Q(t, e+s, o)]
 }
-const In=[[["Escape", "esc"], ..."1234567890".split("").map(t=>[`Digit${t}`, t]), ["Minus", "−"], ["Equal", "+"], ["Backspace", "⌫", 1.8]], [["Tab", "⇥", 1.35], ..."QWERTYUIOP".split("").map(t=>[`Key${t}`, t]), ["BracketLeft", "["], ["BracketRight", "]"], ["Backslash", "\\", 1.45]], [["CapsLock", "⇪", 1.7], ..."ASDFGHJKL".split("").map(t=>[`Key${t}`, t]), ["Semicolon", ";"], ["Quote", "'"], ["Enter", "↵", 2.1]], [["ShiftLeft", "⇧", 2.15], ..."ZXCVBNM".split("").map(t=>[`Key${t}`, t]), ["Comma", ","], ["Period", "."], ["Slash", "/"], ["ShiftRight", "⇧", 2.65]], [["ControlLeft", "ctrl", 1.35], ["AltLeft", "⌥", 1.2], ["MetaLeft", "⌘", 1.35], ["Space", "", 5.5], ["MetaRight", "⌘", 1.3], ["AltRight", "⌥", 1.2], ["ControlRight", "ctrl"], ["ArrowLeft", "←"], ["ArrowDown", "↓"], ["ArrowRight", "→"]]], Ue=In.flatMap((t, e)=>{
-  const n=t.reduce((i, r)=>i+(r[2]??1), 0), s=(D.width-12)/n;
-  let o=0;
-  return t.flatMap(([i, r, a=1])=>{
-    const l=a*s-2, h={
-      code:i, label:r, x:D.x+D.width-6-o*s-l, y:D.y+D.height-6-e*12-10, width:l, height:10, side:o+a/2<n/2?"right":"left"
-    };
-    return o+=a, i==="ArrowDown"?[{
-      ...h, height:4.5
-    }, {
-      ...h, code:"ArrowUp", label:"↑", y:h.y+5.5, height:4.5
-    }]:[h]
-  })
-}), Yn=new Map(Ue.map(t=>[t.code, t]));
-function Ke(t){
-  return Yn.get(t)
+
+const defaultKeyboardLayout = resolveKeyboardLayout("auto", null);
+const sceneKeyboards = new WeakMap();
+const keyboardWidth = D.width - 12;
+const keyboardHeight = D.height - 12;
+
+function sceneKeyPosition(key) {
+  // The shared diagram faces the typist. Rotate it to face the cat on the desk.
+  const stageX = (x) => D.x + 6 + (1 - x) * keyboardWidth;
+  const stageY = (y) => D.y + 6 + (1 - y) * keyboardHeight;
+  const x = stageX(key.x + key.width), y = stageY(key.y + key.height);
+  const width = key.width * keyboardWidth, height = key.height * keyboardHeight;
+  const outline = key.outline?.map(([px, py]) => ({ x: stageX(px), y: stageY(py) }));
+  // Start the stepped outline at its back-left corner, with the full-width
+  // front edge last. The legend and paw land on the continuous shaft.
+  if (outline) outline.push(...outline.splice(0, 2));
+  const center = { x: outline ? (outline[0].x + outline[1].x) / 2 : x + width / 2, y: y + height / 2 };
+  return { ...key, x, y, width, height, outline, center };
 }
+
+function sceneKeyboard(layout) {
+  let keyboard = sceneKeyboards.get(layout);
+  if (keyboard) return keyboard;
+  const keys = layout.keys.map(sceneKeyPosition).sort((a, b) => a.y - b.y);
+  const targets = new Map(keys.map(({ code, center }) => [
+    code, { ...Q(center.x, center.y, se), side: center.x < zt ? "left" : "right" },
+  ]));
+  const aliases = new Map();
+  if (layout.byCode.has("IntlYen")) {
+    // macOS uses Lang2/Lang1 for the Eisu and Kana positions on its JIS bottom row.
+    for (const [a, b] of [["Lang2", "NonConvert"], ["Lang1", "KanaMode"]]) {
+      if (targets.has(a) && !targets.has(b)) aliases.set(b, a);
+      if (targets.has(b) && !targets.has(a)) aliases.set(a, b);
+    }
+  }
+  keyboard = { keys, targets, aliases, caps: keys.map((key) => ({
+    key, up: Ce(key, false), down: Ce(key, true),
+  })) };
+  sceneKeyboards.set(layout, keyboard);
+  return keyboard;
+}
+
 const inputBubbleMessages = new Map([
   ["MouseLeft", "Left click"],
   ["MouseRight", "Right click"],
@@ -56,15 +83,16 @@ const inputBubbleMessages = new Map([
   ["WheelDown", "↓ Scroll"],
   ["Space", "Space"],
 ]);
-function inputBubbleLabel(code){
+function inputBubbleLabel(code, layout){
   const message = inputBubbleMessages.get(code);
-  return message ? translate(message) : Ke(code)?.label ?? code.replace(/^(Key|Digit)/, "").replace(/Left|Right/g, "");
+  if (message) return translate(message);
+  const key = layout.byCode.get(code);
+  // Empty legends in a system map are real gaps in the base layer.
+  if (key) return key.label || code;
+  return code.replace(/^(Key|Digit)/, "").replace(/Left|Right/g, "");
 }
-function _t(t){
-  const e=Ke(t);
-  return e?{
-    ...Q(e.x+e.width/2, e.y+e.height/2, se), side:e.side
-  }:void 0
+function isPointerInput(code) {
+  return code.startsWith("Mouse") || code.startsWith("Wheel");
 }
 function _e(t, e){
   const n=Math.cos(t), s=Math.sin(t), o=Math.cos(e), i=Math.sin(e), r=Math.hypot(n, .76*s), a=(h, u, d)=>[h*n+d*s, u*o+(d*n-h*s)*i], l=(h, u, d)=>[h*r+d*s, u*o+(d*n-h*s)*i];
@@ -274,13 +302,16 @@ class Je{
       x:0, y:0
     }, keyboardReady:0, gaze:{
       x:0, y:0
-    }, turn:0, breath:0, closed:0, petting:0, tail:0, tailTip:0, earLeft:0, earRight:0, time:0, active:!1, sleeping:!1, privacy:!1, paused:!1, anonymousTyping:!1, pressed:new Set, buttons:new Set, flashes:new Map, bubbles:[]
+    }, turn:0, breath:0, closed:0, petting:0, tail:0, tailTip:0, earLeft:0, earRight:0, time:0, active:!1, sleeping:!1, privacy:!1, paused:!1, anonymousTyping:!1, pressed:new Set, buttons:new Set, flashes:new Map, bubbles:[],
+    keyboardLayout:defaultKeyboardLayout,
   };
   frame=null;
   settings;
   seenPulse=0;
   scrollBubble=null;
   latestPress=new Map;
+  layoutChangedAt=-Infinity;
+  layoutHeldKeys=new Set();
   lastAction=Date.now();
   previousCursor=null;
   mouseSample=null;
@@ -308,6 +339,19 @@ class Je{
       ...e
     }, e.paused||e.privacyMode?this.resetInput(!0):e.showKeyBubbles||(this.pose.bubbles=[], this.scrollBubble=null)
   }
+  setKeyboardLayout(layout, now=Date.now()){
+    if (layout === this.pose.keyboardLayout) return;
+    this.pose.keyboardLayout = layout;
+    this.layoutChangedAt = now;
+    this.layoutHeldKeys = new Set(this.frame?.keys);
+    this.pose.pressed.clear();
+    this.latestPress.clear();
+    for (const code of this.pose.flashes.keys()) {
+      if (!isPointerInput(code)) this.pose.flashes.delete(code);
+    }
+    this.pose.bubbles = this.pose.bubbles.filter(({ code }) => isPointerInput(code));
+    this.readyUntil = this.keyDirection = this.pose.keyboardReady = 0;
+  }
   receive(e, n=Date.now()){
     if(e.seq<=this.lastSeq)return;
     this.lastSeq=e.seq, this.frame=e, this.sampleMouse(e, n);
@@ -316,13 +360,30 @@ class Je{
       this.resetInput(!0);
       return
     }
-    this.pose.pressed=new Set(e.keys), this.pose.buttons=new Set(e.buttons);
+    this.pose.buttons=new Set(e.buttons);
+    const { aliases, targets } = sceneKeyboard(this.pose.keyboardLayout);
+    for (const code of this.layoutHeldKeys) {
+      if (!e.keys.includes(code)) this.layoutHeldKeys.delete(code);
+    }
     const o=e.pulses.at(-1);
     this.scrollBubble&&!(o&&o.id>this.seenPulse&&o.code.startsWith("Wheel"))&&Math.hypot(e.cursor.x-this.scrollBubble.cursor.x, e.cursor.y-this.scrollBubble.cursor.y)>6&&(this.scrollBubble=null);
     for(const i of e.pulses){
       if(i.id<=this.seenPulse)continue;
-      this.seenPulse=i.id, this.latestPress.set(i.code, i.atMs), this.pose.flashes.set(i.code, i.atMs), this.lastAction=n;
-      const r=i.code.startsWith("Wheel");
+      this.seenPulse = i.id;
+      const pointer = isPointerInput(i.code);
+      if (!pointer) {
+        // Input frames can straddle the layout update. A fresh pulse also covers
+        // a release and re-press that both landed between two sampled frames.
+        if (i.atMs < this.layoutChangedAt) {
+          if (e.keys.includes(i.code)) this.layoutHeldKeys.add(i.code);
+          continue;
+        }
+        this.layoutHeldKeys.delete(i.code);
+      }
+      const code = aliases.get(i.code) ?? i.code;
+      if (!pointer) this.latestPress.set(code, i.atMs);
+      this.pose.flashes.set(code, i.atMs), this.lastAction=n;
+      const r=code.startsWith("Wheel");
       if(r||(this.scrollBubble=null), this.settings.showKeyBubbles&&n-i.atMs<1e3){
         if(r){
           if(this.scrollBubble&&i.atMs-this.scrollBubble.atMs<Oe){
@@ -334,16 +395,21 @@ class Je{
           }
           
         }
-        const l=i.code.startsWith("Mouse")||r?this.pose.mouse:_t(i.code)??{
+        const l=pointer?this.pose.mouse:targets.get(code)??{
           x:248, y:D.y
         };
         this.pose.bubbles.push({
-          ...i, x:l.x, y:Math.min(l.y-35, D.y-26)
+          ...i, code, x:l.x, y:Math.min(l.y-35, D.y-26)
         }), this.pose.bubbles=this.pose.bubbles.slice(-7)
       }
       
     }
-    (e.keys.length||e.buttons.length)&&(this.lastAction=n)
+    const pressed = new Set();
+    for (const code of e.keys) {
+      if (!this.layoutHeldKeys.has(code)) pressed.add(aliases.get(code) ?? code);
+    }
+    this.pose.pressed = pressed;
+    (pressed.size||e.buttons.length)&&(this.lastAction=n)
   }
   sampleMouse(e, n){
     const{
@@ -395,8 +461,9 @@ class Je{
     const d={
       left:null, right:null
     };
+    const { targets } = sceneKeyboard(s.keyboardLayout);
     for(const S of s.pressed){
-      const k=_t(S);
+      const k=targets.get(S);
       if(!k)continue;
       const E=this.latestPress.get(S)??0;
       (!d[k.side]||E>=d[k.side].at)&&(d[k.side]={
@@ -411,7 +478,7 @@ class Je{
         n-k>500&&s.flashes.delete(S);
         continue
       }
-      const E=_t(S);
+      const E=targets.get(S);
       E&&!c[E.side]&&k>=(d[E.side]?.at??0)&&(d[E.side]={
         x:E.x, y:E.y-2, at:k
       })
@@ -504,37 +571,60 @@ function Nn(t, e, n, s, o, i, r){
   }
   
 }
-function Ce(t, e){
-  const n=se-(e?1.9:0), s=1.15, o=Math.min(1.05, t.height*.12), i=dt(t.x, t.y, t.width, t.height, Vt), r=dt(t.x+s, t.y+o, t.width-2*s, t.height-2*o, n), a=t.x+t.width/2, l=t.y+t.height/2, h=Q(a, l, n), u=Q(a+1, l, n), d=Q(a, l+1, n);
-  return{
-    skirt:at([r[0], r[1], i[1], i[2], i[3], i[0]], .75), front:at([r[3], r[2], i[2], i[3]], .55), top:at(r, .85), center:h, xx:h.x-u.x, xy:h.y-u.y, yx:h.x-d.x, yy:h.y-d.y
-  }
-  
+function insetKeyOutline(outline, insetX, insetY) {
+  return outline.map((point, index) => {
+    const before = outline.at(index - 1), after = outline[(index + 1) % outline.length];
+    return {
+      x: point.x - insetX * (Math.sign(point.y - before.y) + Math.sign(after.y - point.y)),
+      y: point.y + insetY * (Math.sign(point.x - before.x) + Math.sign(after.x - point.x)),
+    };
+  });
 }
-function Vn(){
-  const t=D;
-  return{
-    board:Nn(t.x, t.y, t.width, t.height, 0, Vt, 3.1), plate:at(dt(t.x+5, t.y+5, t.width-10, t.height-10, Vt), 2), caps:[...Ue].sort((e, n)=>e.y-n.y).map(e=>({
-      key:e, up:Ce(e, !1), down:Ce(e, !0)
-    }))
-  }
-  
+
+function Ce(key, pressed){
+  const { x, y, width, height, outline } = key;
+  const z = se - (pressed ? 1.9 : 0);
+  const insetX = 1.15, insetY = Math.min(1.05, height * .12);
+  const lower = outline ? outline.map((point) => Q(point.x, point.y, Vt)) : dt(x, y, width, height, Vt);
+  const top = outline
+    ? insetKeyOutline(outline, insetX, insetY).map((point) => Q(point.x, point.y, z))
+    : dt(x + insetX, y + insetY, width - 2 * insetX, height - 2 * insetY, z);
+  const skirt = outline
+    ? [...top.slice(0, 4), ...lower.slice(3), lower[0]]
+    : [top[0], top[1], ...lower.slice(1), lower[0]];
+  const center = Q(key.center.x, key.center.y, z);
+  const right = Q(key.center.x + 1, key.center.y, z);
+  const front = Q(key.center.x, key.center.y + 1, z);
+  return {
+    skirt:at(skirt, .75), front:at([top.at(-1), top.at(-2), lower.at(-2), lower.at(-1)], .55),
+    top:at(top, .85), center, xx:center.x-right.x, xy:center.y-right.y, yx:center.x-front.x, yy:center.y-front.y,
+  };
 }
-let Jn;
-function Qn(t, e, n, s){
-  const{
-    board:o, plate:i, caps:r
+
+let deskBoard, deskPlate;
+
+function Qn(context, pose, settings, now){
+  deskBoard ??= Nn(D.x, D.y, D.width, D.height, 0, Vt, 3.1);
+  deskPlate ??= at(dt(D.x + 5, D.y + 5, D.width - 10, D.height - 10, Vt), 2);
+  et(context, deskBoard.edge, "#232226"), et(context, deskBoard.top, "#39373b"), et(context, deskPlate, "#aba69d");
+  for (const { key, up, down } of sceneKeyboard(pose.keyboardLayout ?? defaultKeyboardLayout).caps) {
+    const active = !pose.privacy && !pose.paused && (pose.pressed.has(key.code) || now - (pose.flashes.get(key.code) ?? 0) < 135);
+    const cap = active ? down : up;
+    const accent = key.code === "Escape" || key.code === "Enter";
+    et(context, cap.skirt, active ? "#b6c36b" : accent ? "#d8a358" : "#d3cdbf");
+    et(context, cap.front, active ? "#98a454" : accent ? "#b88948" : "#b7b0a4");
+    et(context, cap.top, active ? "#d8ea82" : accent ? "#f6bf60" : "#faf8f1");
+    if (settings.showKeyLabels && key.label) {
+      context.save();
+      context.transform(cap.xx, cap.xy, cap.yx, cap.yy, cap.center.x, cap.center.y);
+      context.fillStyle = "#5c5752";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.font = (key.height < 6 ? "4px" : "6px") + " -apple-system, sans-serif";
+      context.fillText(key.label, 0, 0, key.width - (key.outline ? 6 : 3));
+      context.restore();
+    }
   }
-  =Jn??=Vn();
-  et(t, o.edge, "#232226"), et(t, o.top, "#39373b"), et(t, i, "#aba69d");
-  for(const{
-    key:a, up:l, down:h
-  }
-  of r){
-    const u=!e.privacy&&!e.paused&&(e.pressed.has(a.code)||s-(e.flashes.get(a.code)??0)<135), d=u?h:l, c=a.code==="Escape"||a.code==="Enter";
-    et(t, d.skirt, u?"#b6c36b":c?"#d8a358":"#d3cdbf"), et(t, d.front, u?"#98a454":c?"#b88948":"#b7b0a4"), et(t, d.top, u?"#d8ea82":c?"#f6bf60":"#faf8f1"), n.showKeyLabels&&(t.save(), t.transform(d.xx, d.xy, d.yx, d.yy, d.center.x, d.center.y), t.fillStyle="#5c5752", t.textAlign="center", t.textBaseline="middle", t.font=(a.height<6?"4px":"6px")+" -apple-system, sans-serif", t.fillText(a.label, 0, 0), t.restore())
-  }
-  
 }
 function Zn(t, e, n){
   const s=Wn({
@@ -1624,7 +1714,7 @@ const stepAfterPaws = 1.72;
 const peekPullBackTime = .34;
 const peekSeatTime = 1.15;
 const peekReturnTime = 1.42;
-let deskDevices;
+const deskDevices = new WeakMap();
 
 function motionDuration({ motion, edge, visible }) {
   if (motion === "peek" && edge && visible) return Infinity;
@@ -1790,7 +1880,7 @@ function paintWalk(ctx, coat, t, start, end, route, crouch = 0) {
   }, { profile: 1 - .4 * lookBack, tailMotion: crouch ? stand : 1, edgeMotion: crouch > 0 });
 }
 
-function farewell(ctx, coat, t, route, live) {
+function farewell(ctx, coat, t, route, live, settings, layout) {
   const start = .69;
   if (t < start) {
     const attention = range(t, .12, .58);
@@ -1802,13 +1892,13 @@ function farewell(ctx, coat, t, route, live) {
       trunk: { x: 2 * press, y: 6 * press },
       earRight: 8 * beat(t, .07, .19, .27, .48),
     });
-    const swinging = blendSeatedPose(live, pose, range(t, 0, .19));
-    paintSeated(ctx, coat, t, swinging, { devices: () => deskProps(ctx, swinging) });
+    const swinging = { ...blendSeatedPose(live, pose, range(t, 0, .19)), keyboardLayout: layout };
+    paintSeated(ctx, coat, t, swinging, { devices: () => deskProps(ctx, swinging, settings) });
   } else {
     paintWalk(ctx, coat, t, start, 1.98, route);
     ctx.save();
     ctx.globalAlpha *= 1 - range(t, 1.88, 2.10);
-    deskProps(ctx);
+    deskProps(ctx, { ...wt, keyboardLayout: layout }, settings);
     ctx.restore();
   }
 }
@@ -1838,21 +1928,36 @@ function paintApproach(ctx, coat, t, route) {
   }, { tailMotion: stand });
 }
 
-function getDeskDevices() {
-  return deskDevices ??= createDeskDevices({
-    board: D, keys: Ue, boardHeight: Vt, keyHeight: se, project: Q,
+function getDeskDevices(layout) {
+  let devices = deskDevices.get(layout);
+  if (devices) return devices;
+  const keys = sceneKeyboard(layout).keys.flatMap((key) => {
+    if (!key.outline) return [key];
+    // The carry animation uses the existing rectangular mesh. Two adjoining
+    // sections preserve the visible cutout of the tall Enter on that mesh.
+    const step = key.outline[2];
+    const backHeight = step.y - key.y;
+    return [
+      { ...key, width: step.x - key.x, height: backHeight },
+      { ...key, y: step.y, height: key.height - backHeight },
+    ];
+  });
+  devices = createDeskDevices({
+    board: D, keys, boardHeight: Vt, keyHeight: se, project: Q,
     camera: [zt, it + Xe, (it + Xe - D.y) * Ge], mouseRest: Wn({ x: Qt.x, y: Qt.y + 7 }),
     drawGroundShadow,
   });
+  deskDevices.set(layout, devices);
+  return devices;
 }
 
-function arrival(ctx, coat, t, route) {
+function arrival(ctx, coat, t, route, layout) {
   if (t < approachTime) {
     paintApproach(ctx, coat, t, route);
     return;
   }
 
-  const devices = getDeskDevices();
+  const devices = getDeskDevices(layout);
   const keyboardDepth = M(359, 330, range(t, 2.10, 2.35));
   const mouseDepth = M(359, 320, range(t, 2.70, 3.05));
   const keyboard = devices.keyboard(t, keyboardDepth);
@@ -2047,7 +2152,7 @@ function paintEdgeMotion(ctx, coat, settings, playback, currentPose, time) {
   else ctx.rect(x, -1000, 2000, 2400);
   ctx.clip();
 
-  const desk = { ...wt, mouse: live.mouse };
+  const desk = { ...wt, mouse: live.mouse, keyboardLayout: currentPose.keyboardLayout };
   const releasing = seconds < peekLeaveTime;
   if (releasing || returnSeconds >= peekSeatTime) {
     const seated = releasing
@@ -2070,9 +2175,10 @@ function paintEdgeMotion(ctx, coat, settings, playback, currentPose, time) {
 
 function paintPresence(ctx, coat, settings, playback, currentPose, time) {
   const { motion, edge, seconds, live } = playback;
-  if (motion === "arrival") arrival(ctx, coat, seconds, motionRoute(settings, edge, "left"));
+  const layout = currentPose.keyboardLayout;
+  if (motion === "arrival") arrival(ctx, coat, seconds, motionRoute(settings, edge, "left"), layout);
   else if (motion === "peek" && edge) paintEdgeMotion(ctx, coat, settings, playback, currentPose, time);
-  else farewell(ctx, coat, seconds, motionRoute(settings, edge, edge?.side ?? "right"), live);
+  else farewell(ctx, coat, seconds, motionRoute(settings, edge, edge?.side ?? "right"), live, settings, layout);
 }
 
 function paletteFromProfile(cat){
@@ -2266,7 +2372,7 @@ class Ts{
     e.bubbles.forEach(o=>{
       const i=Math.max(0, (n-o.atMs)/1e3), r=Math.min(1, i*10)*Math.min(1, (Ne(o.code)/1e3-i)*3);
       if(r<=0)return;
-      const a=inputBubbleLabel(o.code);
+      const a=inputBubbleLabel(o.code, e.keyboardLayout);
       s.save(), s.globalAlpha=r, s.font="600 14px -apple-system, sans-serif";
       const l=Math.max(28, s.measureText(a).width+18), h=o.x+Math.sin(o.id*2.4)*i*9, u=o.y-i*65;
       this.roundRect(h-l/2, u+3, l, 25, 8, "#595459"), this.roundRect(h-l/2, u, l, 25, 8, "#fffdf6", "#b0aaab"), s.fillStyle="#302d32", s.textAlign="center", s.textBaseline="middle", s.fillText(a, h, u+12), s.restore()
@@ -2362,6 +2468,11 @@ export function mountDesktopPet(fn){
     getSettings:()=>R
   });
   const H=new Je(R), ft=new os, le=new An, pn=new Ss;
+  let systemKeyboardLayout = null;
+  let keyboardSelection = 0;
+  function syncKeyboardLayout() {
+    H.setKeyboardLayout(resolveKeyboardLayout(R.keyboardLayout, systemKeyboardLayout));
+  }
   let J=null, De=0, yt=null, rt, j, We, Ie="", Ht=performance.now(), St=Ht, Ye="", gn=[], Bt=null, Nt=!1, bn=[];
   const tt=t=>Math.round(t/3)*3;
   function xn(t){
@@ -2520,9 +2631,17 @@ export function mountDesktopPet(fn){
     if (previousBreed !== menuBreed()) petMenu?.sync();
   }
   function It(t){
+    const keyboardChanged = !keyboardSelection || t.keyboardLayout !== R.keyboardLayout;
     zc(t), setLanguage(t.language||"en"), le.configure(R, t), R={
       ...t
     }, H.configure(R);
+    if (keyboardChanged) {
+      const selection = ++keyboardSelection;
+      syncKeyboardLayout();
+      void loadKeyboardLayoutVariant(R.keyboardLayout).then((loaded) => {
+        if (loaded && selection === keyboardSelection && !mn) syncKeyboardLayout();
+      });
+    }
     const e=performance.now();
     ft.select(R.breed, e, R.handoverAnimation&&pt&&!presencePlayback&&(F||!document.hidden)&&!R.reducedMotion&&!R.paused), he(e), de(), rt?.setSettings(t), document.body.classList.toggle("is-private", R.privacyMode), document.body.classList.toggle("is-paused", R.paused), X("#recover-interaction").hidden=!R.clickThrough;
     if (ft.playing) catSpeech.suspend();
@@ -2870,7 +2989,12 @@ export function mountDesktopPet(fn){
     }
     requestAnimationFrame(ne)
   }
+  const stopKeyboardLayout = watchSystemKeyboardLayout((snapshot) => {
+    systemKeyboardLayout = snapshot;
+    syncKeyboardLayout();
+  }, F ? { invoke, listen } : undefined);
   window.addEventListener("beforeunload", ()=>{
+    stopKeyboardLayout();
     updateChecks?.dispose();
     mn=!0, le.dispose(), pn.dispose(), Z.dispose()
   });

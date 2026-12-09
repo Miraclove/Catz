@@ -6,7 +6,7 @@ const lower = letterCodes("ZXCVBNM");
 const printableCodes = new Set([
   ...digits, ...upper, ...home, ...lower, "Backquote", "Minus", "Equal", "BracketLeft",
   "BracketRight", "Backslash", "Semicolon", "Quote", "Comma", "Period", "Slash",
-  "IntlBackslash", "IntlYen", "IntlRo",
+  "IntlBackslash", "IntlYen", "IntlRo", "NumpadComma",
 ]);
 
 // Display legends for the Catz compact typing block. Manual layouts describe
@@ -19,7 +19,7 @@ const defaultLabels = {
   ControlLeft: "ctrl", ControlRight: "ctrl", AltLeft: "⌥", AltRight: "⌥", MetaLeft: "⌘",
   MetaRight: "⌘", Space: "", ArrowLeft: "←", ArrowRight: "→", ArrowDown: "↓", ArrowUp: "↑",
   IntlBackslash: "<", IntlYen: "¥", IntlRo: "\\", NonConvert: "無変換", Convert: "変換",
-  KanaMode: "かな", Lang1: "Lang1", Lang2: "Lang2",
+  KanaMode: "かな", Lang1: "Lang1", Lang2: "Lang2", NumpadComma: ",",
 };
 
 function rowLegends(codes, legends) {
@@ -133,6 +133,7 @@ function makePhysicalKeys(form, bottomStyle) {
       ["Space", languageKeys ? 3.1 : japanese ? 2.3 : 5.5],
       ...(languageKeys ? [["Lang1", 1.2]] : japanese ? [["Convert", 1.2], "KanaMode"] : []),
       ["MetaRight", 1.3], ["AltRight", 1.2], "ControlRight", "ArrowLeft", "ArrowUp", "ArrowRight",
+      ...(form === "abnt2" ? [[null, .35], "NumpadComma"] : []),
     ],
   ];
 
@@ -145,6 +146,7 @@ function makePhysicalKeys(form, bottomStyle) {
       const code = typeof entry === "string" ? entry : entry[0];
       const x = column / units;
       column += widths[index];
+      if (!code) return [];
       const y = rowIndex * rowPitch;
       const width = widths[index] / units - keyGap;
       const key = { code, x, y, width, height: keyHeight };
@@ -220,7 +222,8 @@ export function loadKeyboardLayoutVariant(id) {
 
 function compatibleForm(labels) {
   if (labels.has("IntlYen") || labels.has("Convert") || labels.has("NonConvert") || labels.has("KanaMode")) return "jis";
-  if (labels.has("IntlRo")) return labels.has("IntlBackslash") ? "abnt2" : "jis";
+  if (labels.has("NumpadComma") || (labels.has("IntlRo") && labels.has("IntlBackslash"))) return "abnt2";
+  if (labels.has("IntlRo")) return "jis";
   return labels.has("IntlBackslash") ? "iso" : "ansi";
 }
 
