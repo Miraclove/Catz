@@ -1,9 +1,12 @@
 {
-  "candidate": "7a56eea5f78ac4d6f26a3db5088c9f0ea279a5bf",
+  "candidate": "9e838766a16b6bb078afcf6c8a82b3ad9b7ed836",
+  "activityPath": "/Catz/christmas/",
+  "run": "run_d330ef797892",
+  "evidenceDirectory": "marketing/delivery/9e838766a16b/evidence",
   "closed-window.webp": {
     "capture": "zh-stage-window.png",
-    "captureSha256": "682000fc28fc57ff6de9a479bc6de0214d5aeabe0065978f2a9f01f9254200d4",
-    "sha256": "def013b4f46e0ff9cdf863ca1a48f336b7821b738dcca89345ce19fadc0a8483",
+    "captureSha256": "d4617620db3380f3f247d28be97890d875e5de78bc9c91b18a127a4e75487d6c",
+    "sha256": "a28f35fbb11bf90cc15464018291f3d8b17dc6aae43337f2af51f485b9c1c162",
     "capturePixels": [
       740,
       632
@@ -11,24 +14,62 @@
   },
   "saved-card-zh.webp": {
     "capture": "zh-saved-card.png",
-    "captureSha256": "26339dfb9b6422261b6786562e8fb49d9349b84c90584a0212e8d099781beadd",
-    "sha256": "65934b8fd8d72ee33b40ed74199327a6ca253d7ff5546a911902540e90703a5a",
+    "captureSha256": "faf720569b2aa47c02afa3b7d23dd79e37a331035ef6157f5802dc8ebad6c96a",
+    "sha256": "951651fdeb9864585a19b94db528206b872c61f5e533c306055370ed2e6224ce",
     "cardPixels": [
       1200,
       800
     ],
-    "previewSha256": "26339dfb9b6422261b6786562e8fb49d9349b84c90584a0212e8d099781beadd",
+    "previewSha256": "faf720569b2aa47c02afa3b7d23dd79e37a331035ef6157f5802dc8ebad6c96a",
     "previewAndDownloadPixelMatch": true
   },
   "saved-card-en.webp": {
     "capture": "en-saved-card.png",
-    "captureSha256": "da45d94a533670b3844c35f2f9b6996b016f60d3bf76491079a4fb99a892b157",
-    "sha256": "f44db5aef5a048b75d772c404446c5c279f245a4ed14eae23b39673ab43764ff",
+    "captureSha256": "f4b95b4e736cfe26e725257192539a5fef49d24299b4aae597d79a5601b1c346",
+    "sha256": "3b64e12e2099689676fa02b7c58c6ce4ff1dbe7e2df7d667fa41908b74a5aee1",
     "cardPixels": [
       1200,
       800
     ],
-    "previewSha256": "da45d94a533670b3844c35f2f9b6996b016f60d3bf76491079a4fb99a892b157",
+    "previewSha256": "f4b95b4e736cfe26e725257192539a5fef49d24299b4aae597d79a5601b1c346",
     "previewAndDownloadPixelMatch": true
+  },
+  "posterExports": {
+    "exports/catz-invitation-1200x630-zh.webp": {
+      "exportPixels": [
+        1200,
+        630
+      ],
+      "png": "catz-invitation-1200x630-zh.png",
+      "pngSha256": "f7a1c99f211f86e0cbe31048b73c4a7d8522db3f410967de033eead6a231d7aa",
+      "sha256": "5d1ded6cffc72618adc3cb6c418c49ff5a429a955e8f57cba1018334ccb70f36"
+    },
+    "exports/catz-invitation-1200x630-en.webp": {
+      "exportPixels": [
+        1200,
+        630
+      ],
+      "png": "catz-invitation-1200x630-en.png",
+      "pngSha256": "cf724b40ae466f5ac5f5b62649ce5116247934b910f546458f2493e70f311b97",
+      "sha256": "c35d24f65eef793ad71a3c0304a0114b9fd6d358a21b81ed00d717a2646572ec"
+    },
+    "exports/catz-invitation-1080x1920-zh.webp": {
+      "exportPixels": [
+        1080,
+        1920
+      ],
+      "png": "catz-invitation-1080x1920-zh.png",
+      "pngSha256": "555537126c6204050a52ffaf970ed142d4c6abe56bd80d7ae44853228f45e9fc",
+      "sha256": "f2b23a3865f8da763fc2cd51526b415a3737bf3e915cd980c2895618ebabfcf0"
+    },
+    "exports/catz-invitation-1080x1920-en.webp": {
+      "exportPixels": [
+        1080,
+        1920
+      ],
+      "png": "catz-invitation-1080x1920-en.png",
+      "pngSha256": "dc41fec5550354173ea2c636ccd65c00c3d6d7ae4c4d4002cca95eaac91de3ad",
+      "sha256": "d6c737393495590ff65039680688cccb863b02b62222d5cef2a60d50553e662d"
+    }
   }
 }
