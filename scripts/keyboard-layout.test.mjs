@@ -203,10 +203,17 @@ test("registered XKB variants load one shared local shard on demand", async (t) 
     export const keyboardLayoutCatalog = [
       { value: "xkb:pt", label: "Portuguese", form: "iso", shard: "a", mapId: "map-a" },
       { value: "xkb:fr:afnor", label: "French (AFNOR)", form: "iso", shard: "a", mapId: "map-b" },
+      { value: "physical:ko-390", label: "Korean 390", form: "ansi", shard: "physical", mapId: "ko-390" },
     ];
     export const keyboardLayoutShards = {
       a: () => { trace("a"); return import("./a.js"); },
       b: () => { trace("b"); throw new Error("unexpected shard"); },
+      physical: () => { trace("physical"); return import("./physical.js"); },
+    };
+  `);
+  await writeFile(fixture("physical.js"), `
+    export const keyboardLayoutMaps = {
+      "ko-390": { form: "ansi", labels: { KeyQ: "ㅅ" }, latinLabels: { KeyQ: "Q" }, shiftLabels: { KeyQ: "ㅍ" }, deadKeys: [] },
     };
   `);
   await writeFile(fixture("a.js"), `
@@ -223,7 +230,7 @@ test("registered XKB variants load one shared local shard on demand", async (t) 
   const catalogLoad = model.loadKeyboardLayoutCatalog();
   assert.equal(model.loadKeyboardLayoutCatalog(), catalogLoad);
   const catalog = await catalogLoad;
-  assert.equal(catalog.length, 2);
+  assert.equal(catalog.length, 3);
   assert.equal(await model.loadKeyboardLayoutVariant("xkb:unknown"), false);
   assert.equal(await readFile(fixture("trace"), "utf8"), "catalog\n");
 
@@ -238,4 +245,13 @@ test("registered XKB variants load one shared local shard on demand", async (t) 
   assert.equal(afnor.status, "manual");
   assert.equal(afnor.byCode.get("KeyQ").label, "a");
   assert.equal(afnor.byCode.get("Semicolon").label, "");
+
+  assert.equal(await model.loadKeyboardLayoutVariant("physical:ko-390"), true);
+  const korean = model.resolveKeyboardLayout("physical:ko-390");
+  const keyQ = korean.byCode.get("KeyQ");
+  assert.equal(keyQ.label, "ㅅ");
+  assert.equal(keyQ.latinLabel, "Q");
+  assert.equal(keyQ.shiftLabel, "ㅍ");
+  assert.equal(keyQ.x, model.resolveKeyboardLayout("us").byCode.get("KeyQ").x);
+  assert.equal(await readFile(fixture("trace"), "utf8"), "catalog\na\nphysical\n");
 });

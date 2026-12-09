@@ -195,8 +195,14 @@ function geometryFor(form, bottomStyle, environment) {
   return physicalKeys.get(name);
 }
 
-function makeModel(id, status, form, geometry, labelFor) {
-  const keys = Object.freeze(geometry.map((key) => Object.freeze({ ...key, label: labelFor(key.code) })));
+function makeModel(id, status, form, geometry, labelFor, { latinLabels, shiftLabels } = {}) {
+  const keys = Object.freeze(geometry.map((key) => {
+    const code = key.code;
+    const entry = { ...key, label: labelFor(code) };
+    if (latinLabels?.[code]) entry.latinLabel = latinLabels[code];
+    if (shiftLabels?.[code]) entry.shiftLabel = shiftLabels[code];
+    return Object.freeze(entry);
+  }));
   const byCode = new Map(keys.map((key) => [key.code, key]));
   return Object.freeze({ id, status, form, keys, byCode });
 }
@@ -219,7 +225,7 @@ function presetModel(id, status, preset, environment) {
     if (environment === "apple" && code === "AltRight" && (label === "AltGr" || label === "Alt")) label = undefined;
     return sparse ? metadataLabel(code, label, environment, form) : label ?? baseLabel(code, environment, form);
   };
-  const model = makeModel(id, status, form, geometryFor(form, bottomStyle, environment), labelFor);
+  const model = makeModel(id, status, form, geometryFor(form, bottomStyle, environment), labelFor, preset);
   models.set(environment, model);
   return model;
 }
@@ -244,13 +250,19 @@ const catalogById = new Map();
 const loadedShards = new Map();
 let shortcutLoad, catalogLoad, shardLoaders;
 
+function knownLegends(labels) {
+  return Object.fromEntries(Object.entries(labels ?? {}).filter(([code, label]) =>
+    Object.hasOwn(defaultLabels, code) && validLabel(label)));
+}
+
 function cacheManualVariant(id, variant) {
   if (!forms.has(variant?.form) || !variant.labels || typeof variant.labels !== "object") return false;
-  const labels = Object.fromEntries(Object.entries(variant.labels).filter(([code, label]) =>
-    Object.hasOwn(defaultLabels, code) && validLabel(label)));
+  const labels = knownLegends(variant.labels);
+  const latinLabels = knownLegends(variant.latinLabels), shiftLabels = knownLegends(variant.shiftLabels);
   const bottomStyle = diagramBottom(variant.form, "pc", !!(labels.Lang1 || labels.Lang2));
-  if (!geometryFor(variant.form, bottomStyle, "pc").some(({ code }) => Object.hasOwn(labels, code))) return false;
-  manualLayouts.set(id, { form: variant.form, labels, sparse: true, models: new Map() });
+  const positions = geometryFor(variant.form, bottomStyle, "pc");
+  if (!positions.some(({ code }) => labels[code] || latinLabels[code] || shiftLabels[code])) return false;
+  manualLayouts.set(id, { form: variant.form, labels, latinLabels, shiftLabels, sparse: true, models: new Map() });
   return true;
 }
 
@@ -287,7 +299,9 @@ export function loadKeyboardLayoutVariant(id) {
     }, () => false);
     return shortcutLoad;
   }
-  if (typeof id === "string" && id.length <= 96 && /^xkb:[\w-]+(?::[\w-]+)?$/.test(id)) return loadCatalogVariant(id);
+  if (typeof id === "string" && id.length <= 96 && /^(?:xkb:[\w-]+(?::[\w-]+)?|physical:[\w-]+)$/.test(id)) {
+    return loadCatalogVariant(id);
+  }
   return noVariant;
 }
 

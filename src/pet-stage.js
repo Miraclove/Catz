@@ -88,7 +88,7 @@ function inputBubbleLabel(code, layout){
   if (message) return translate(message);
   const key = layout.byCode.get(code);
   // Empty legends in a system map are real gaps in the base layer.
-  if (key) return key.label || code;
+  if (key) return key.label || key.latinLabel || code;
   return code.replace(/^(Key|Digit)/, "").replace(/Left|Right/g, "");
 }
 function isPointerInput(code) {
@@ -603,6 +603,29 @@ function Ce(key, pressed){
 
 let deskBoard, deskPlate;
 
+function drawKeyLegend(context, key, cap) {
+  const { label, latinLabel, shiftLabel } = key;
+  const maxWidth = key.width - (key.outline ? 6 : 3);
+  context.save();
+  context.transform(cap.xx, cap.xy, cap.yx, cap.yy, cap.center.x, cap.center.y);
+  context.fillStyle = "#5c5752";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  if (latinLabel || shiftLabel) {
+    context.font = "4.5px -apple-system, sans-serif";
+    const twoUpperLegends = latinLabel && shiftLabel;
+    const offset = twoUpperLegends ? maxWidth / 4 : 0;
+    const upperWidth = twoUpperLegends ? maxWidth / 2 : maxWidth;
+    if (latinLabel) context.fillText(latinLabel, -offset, label ? -2.15 : 0, upperWidth);
+    if (shiftLabel) context.fillText(shiftLabel, offset, label ? -2.15 : 0, upperWidth);
+    if (label) context.fillText(label, 0, 2.15, maxWidth);
+  } else {
+    context.font = (key.height < 6 ? "4px" : "6px") + " -apple-system, sans-serif";
+    context.fillText(label, 0, 0, maxWidth);
+  }
+  context.restore();
+}
+
 function Qn(context, pose, settings, now){
   deskBoard ??= Nn(D.x, D.y, D.width, D.height, 0, Vt, 3.1);
   deskPlate ??= at(dt(D.x + 5, D.y + 5, D.width - 10, D.height - 10, Vt), 2);
@@ -614,16 +637,7 @@ function Qn(context, pose, settings, now){
     et(context, cap.skirt, active ? "#b6c36b" : accent ? "#d8a358" : "#d3cdbf");
     et(context, cap.front, active ? "#98a454" : accent ? "#b88948" : "#b7b0a4");
     et(context, cap.top, active ? "#d8ea82" : accent ? "#f6bf60" : "#faf8f1");
-    if (settings.showKeyLabels && key.label) {
-      context.save();
-      context.transform(cap.xx, cap.xy, cap.yx, cap.yy, cap.center.x, cap.center.y);
-      context.fillStyle = "#5c5752";
-      context.textAlign = "center";
-      context.textBaseline = "middle";
-      context.font = (key.height < 6 ? "4px" : "6px") + " -apple-system, sans-serif";
-      context.fillText(key.label, 0, 0, key.width - (key.outline ? 6 : 3));
-      context.restore();
-    }
+    if (settings.showKeyLabels && (key.label || key.latinLabel || key.shiftLabel)) drawKeyLegend(context, key, cap);
   }
 }
 function Zn(t, e, n){
