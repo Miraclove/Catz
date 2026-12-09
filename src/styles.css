@@ -1235,6 +1235,98 @@ body.tray-menu-shell::before { display: none; }
   line-height: 1.5;
 }
 
+.keyboard-layout-settings > summary {
+  display: list-item;
+  padding: 14px 16px;
+  cursor: pointer;
+}
+
+.keyboard-layout-settings > summary:focus-visible {
+  outline: 2px solid var(--sage-deep);
+  outline-offset: -3px;
+  border-radius: 15px;
+}
+
+.keyboard-layout-row {
+  border-top: 1px solid rgba(92, 73, 52, 0.075);
+}
+
+.keyboard-layout-row .breed-select {
+  min-width: 0;
+  max-width: 66%;
+  text-overflow: ellipsis;
+}
+
+.keyboard-layout-detail {
+  padding: 0 16px 13px;
+}
+
+.keyboard-layout-detail .pref-note {
+  margin: 0 0 5px;
+}
+
+.keyboard-layout-preview {
+  container-type: inline-size;
+  margin-block: 10px 7px;
+  padding: clamp(5px, 1.5vw, 10px);
+  border: 1px solid #cfc5b7;
+  border-radius: 10px;
+  background: #eee8dc;
+}
+
+.keyboard-layout-keys {
+  position: relative;
+  aspect-ratio: 3.05;
+  min-height: 72px;
+}
+
+.keyboard-layout-key {
+  position: absolute;
+  display: grid;
+  place-content: center;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #fffdf8;
+  box-shadow: inset 0 -1px #cfc5b7;
+  color: #463c32;
+  font-size: 9px;
+  font-size: clamp(7px, 2.65cqi, 12px);
+  font-weight: 650;
+  line-height: 1;
+  text-align: center;
+  text-wrap: nowrap;
+}
+
+.keyboard-layout-key-multiline {
+  white-space: normal;
+  text-wrap: wrap;
+}
+
+.keyboard-layout-key.is-pressed {
+  background: var(--sage-deep);
+  color: #fffdf8;
+  box-shadow: inset 0 -1px #3c5843;
+}
+
+.keyboard-layout-key[data-code="ArrowUp"],
+.keyboard-layout-key[data-code="ArrowDown"] {
+  font-size: clamp(6px, 1.8cqi, 9px);
+}
+
+@media (max-width: 420px) {
+  .keyboard-layout-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+  }
+
+  .keyboard-layout-row .breed-select {
+    width: 100%;
+    max-width: none;
+    min-height: 40px;
+  }
+}
+
 /* switch */
 
 .switch {

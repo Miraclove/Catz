@@ -1,4 +1,7 @@
-import { setLocalizedText, t as translate } from "./i18n.js";
+import { normalizeLanguage, setLanguage, setLocalizedText, t as translate } from "./i18n.js";
+import { keyboardLayoutChoices, loadKeyboardLayoutVariant, resolveKeyboardLayout } from "./keyboard-layout.js";
+import { watchSystemKeyboardLayout } from "./keyboard-layout-system.js";
+import { installLanguagePicker } from "./language-picker.js";
 
 (function(){
   const t=document.createElement("link").relList;
@@ -111,9 +114,13 @@ const B={
 }, H={
   crisp:"Crisp Click", g502:"Logitech G502"
 }, X={
-  keyboardSound:!1, mouseSound:!1, keyboardTone:"mx-clear", mouseTone:"crisp", keyboardVolume:50, mouseVolume:50, breed:"black", handoverAnimation:!0, duelVoice:!0, scale:1, showKeyLabels:!1, showKeyBubbles:!0, privacyMode:!1, paused:!1, clickThrough:!1, alwaysOnTop:!0, reducedMotion:!1
+  keyboardSound:!1, mouseSound:!1, keyboardTone:"mx-clear", mouseTone:"crisp", keyboardVolume:50, mouseVolume:50, breed:"black", handoverAnimation:!0, duelVoice:!0, scale:1, showKeyLabels:!1, showKeyBubbles:!0, keyboardLayout:"auto", language:"en", privacyMode:!1, paused:!1, clickThrough:!1, alwaysOnTop:!0, reducedMotion:!1
 }, J="0.5.3", U="catz.preview.breed", j=["handoverAnimation", "duelVoice", "keyboardSound", "mouseSound"], f="__TAURI_INTERNALS__"in window, L=f&&navigator.platform.startsWith("Win");
 const isMac = f && navigator.platform.startsWith("Mac");
+const previewKeyboardLayoutKey = "catz.preview.keyboardLayout";
+const previewLanguageKey = "catz.preview.language";
+const keyboardLayoutIds = new Set(keyboardLayoutChoices.map(({ value }) => value));
+const normalizeKeyboardLayout = (value) => keyboardLayoutIds.has(value) ? value : "auto";
 class oe{
   cleanups=[];
   async start(t, e, o, i, onViewport){
@@ -198,11 +205,13 @@ class ne{
       id:++this.pulseId, code:t, atMs:Date.now()
     })
   }
-  async start(t, e){
-    this.onInput=t, this.onSettings=e;
+  startSettings(onSettings) {
+    this.onSettings = onSettings;
     try{
       const i=localStorage.getItem(U);
       i&&Object.hasOwn(Y, i)&&(this.settings.breed=i);
+      this.settings.keyboardLayout = normalizeKeyboardLayout(localStorage.getItem(previewKeyboardLayoutKey));
+      this.settings.language = normalizeLanguage(localStorage.getItem(previewLanguageKey));
       const a=d=>localStorage.getItem("catz.preview."+d), l=a("keyboardTone"), h=a("mouseTone");
       l&&Object.hasOwn(z, l)&&(this.settings.keyboardTone=l), h&&Object.hasOwn(H, h)&&(this.settings.mouseTone=h);
       for(const d of["keyboardVolume", "mouseVolume"]){
@@ -218,6 +227,26 @@ class ne{
     catch{
       
     }
+    const syncLayout = (event) => {
+      if (event.key !== previewKeyboardLayoutKey && event.key !== null) return;
+      let keyboardLayout;
+      try {
+        if (event.storageArea !== localStorage) return;
+        keyboardLayout = normalizeKeyboardLayout(localStorage.getItem(previewKeyboardLayoutKey));
+      } catch {
+        return;
+      }
+      if (keyboardLayout === this.settings.keyboardLayout) return;
+      this.settings = { ...this.settings, keyboardLayout };
+      this.onSettings?.(this.settings);
+    };
+    window.addEventListener("storage", syncLayout);
+    this.cleanups.push(() => window.removeEventListener("storage", syncLayout));
+    return { settings: this.settings, input: this.frame(), version: J };
+  }
+  async start(t, e){
+    this.onInput = t;
+    const state = this.startSettings(e);
     const o=(i, a)=>{
       window.addEventListener(i, a), this.cleanups.push(()=>window.removeEventListener(i, a))
     };
@@ -251,17 +280,19 @@ class ne{
       a&&this.buttons.delete(a)
     }), o("wheel", i=>{
       i.target?.closest('[role="dialog"]')||this.pulse(i.deltaY<0?"WheelUp":"WheelDown")
-    }), this.interval=setInterval(()=>this.onInput?.(this.frame()), 33), {
-      settings:this.settings, input:this.frame(), version:J
-    }
+    }), this.interval=setInterval(()=>this.onInput?.(this.frame()), 33), state
     
   }
   async updateSettings(t){
     this.settings={
       ...this.settings, ...t
     };
+    if (Object.hasOwn(t, "keyboardLayout")) this.settings.keyboardLayout = normalizeKeyboardLayout(t.keyboardLayout);
+    if (Object.hasOwn(t, "language")) this.settings.language = normalizeLanguage(t.language);
     try{
       t.breed&&localStorage.setItem(U, t.breed);
+      if (Object.hasOwn(t, "keyboardLayout")) localStorage.setItem(previewKeyboardLayoutKey, this.settings.keyboardLayout);
+      if (Object.hasOwn(t, "language")) localStorage.setItem(previewLanguageKey, this.settings.language);
       for(const e of[...j, "keyboardTone", "mouseTone", "keyboardVolume", "mouseVolume"])t[e]!==void 0&&localStorage.setItem("catz.preview."+e, String(t[e]))
     }
     catch{
@@ -492,7 +523,192 @@ function he(s){
     <div class="pref-row">
       <label class="pref-label" for="${s}-volume">${t} volume</label><div class="scale-control"><input id="${s}-volume"type="range"min="0"max="100"step="1"><output id="${s}-value"for="${s}-volume"></output>
       </div></div>
-  </div>`}function ke(s, t, { usesSystemPreferences = false } = {}) {
+  </div>` }
+
+const systemLayoutMessages = {
+  browser: "Layout reported by the browser.",
+  windows: "Layout reported by Windows.",
+  macos: "Layout reported by macOS.",
+  xkb: "Layout reported by Linux (XKB).",
+};
+
+function keyboardLayoutSettings() {
+  return `<details class="pref-group keyboard-layout-settings" id="keyboard-layout-advanced">
+    <summary class="pref-label">Advanced</summary>
+    <div class="pref-row keyboard-layout-row">
+      <label class="pref-label" for="keyboard-layout">Keyboard layout</label>
+      <select class="breed-select" id="keyboard-layout" aria-describedby="keyboard-layout-source keyboard-layout-form">
+        ${keyboardLayoutChoices.map(({ value, label }) => `<option value="${value}">${label}</option>`).join("")}
+      </select>
+    </div>
+    <div class="keyboard-layout-detail">
+      <p class="pref-note" id="keyboard-layout-source" role="status"></p>
+      <p class="pref-note" id="keyboard-layout-form"></p>
+      <div class="keyboard-layout-preview" id="keyboard-layout-preview" role="group"
+        aria-label="Keyboard layout preview" aria-describedby="keyboard-layout-hint" tabindex="0">
+        <div class="keyboard-layout-keys" aria-hidden="true" translate="no"></div>
+      </div>
+      <p class="pref-note" id="keyboard-layout-hint"></p>
+    </div>
+  </details>`;
+}
+
+function displayedKeyboardForm(model) {
+  if (model.form) return model.form;
+  // These keys identify the shape drawn by the model when its physical form is unknown.
+  if (model.byCode.has("IntlYen")) return "jis";
+  if (model.byCode.has("IntlRo")) return "abnt2";
+  return model.byCode.has("IntlBackslash") ? "iso" : "ansi";
+}
+
+const percent = (fraction) => `${fraction * 100}%`;
+
+function createLayoutKey({ code, label, x, y, width, height, outline }) {
+  const key = document.createElement("span");
+  key.className = "keyboard-layout-key";
+  key.dataset.code = code;
+  key.textContent = label ?? "";
+  Object.assign(key.style, { left: percent(x), top: percent(y), width: percent(width), height: percent(height) });
+  if (outline) {
+    const points = outline.map(([px, py]) => `${percent((px - x) / width)} ${percent((py - y) / height)}`);
+    key.style.clipPath = `polygon(${points.join(", ")})`;
+  }
+  if (label?.includes(" ")) key.classList.add("keyboard-layout-key-multiline");
+  return key;
+}
+
+function mountKeyboardLayout(query, save) {
+  const advanced = query("#keyboard-layout-advanced");
+  const select = query("#keyboard-layout");
+  const source = query("#keyboard-layout-source");
+  const form = query("#keyboard-layout-form");
+  const preview = query("#keyboard-layout-preview");
+  const keys = query(".keyboard-layout-keys");
+  const hint = query("#keyboard-layout-hint");
+  const pressed = new Set();
+  const caps = new Map();
+  let snapshot;
+  let preference;
+  let revision = 0;
+  let model;
+  let sourceMessage;
+  let blocked;
+
+  function releaseKeys() {
+    for (const key of pressed) key.classList.remove("is-pressed");
+    pressed.clear();
+  }
+
+  function render(next, message) {
+    if (sourceMessage !== message) {
+      sourceMessage = message;
+      setLocalizedText(source, message);
+    }
+    if (next === model) return;
+    model = next;
+    releaseKeys();
+    caps.clear();
+    preview.hidden = hint.hidden = !next;
+    form.hidden = !next;
+    if (!next) {
+      keys.replaceChildren();
+      return;
+    }
+    const formMessage = next.form
+      ? "Showing the {form} keyboard shape."
+      : "Physical keyboard shape unknown. Showing a {form} preview.";
+    setLocalizedText(form, formMessage, { form: displayedKeyboardForm(next).toUpperCase() });
+    for (const geometry of next.keys) caps.set(geometry.code, createLayoutKey(geometry));
+    keys.replaceChildren(...caps.values());
+  }
+
+  function renderCurrent() {
+    const next = resolveKeyboardLayout(preference, snapshot);
+    const message = next.status === "manual" ? "Using the selected layout."
+      : next.status === "system" ? systemLayoutMessages[snapshot.source]
+      : "System layout unavailable. Showing US QWERTY. Choose a layout to override.";
+    render(next, message);
+  }
+
+  function setPreference(value) {
+    const next = normalizeKeyboardLayout(value);
+    if (preference === next) return;
+    preference = select.value = next;
+    const requested = ++revision;
+    releaseKeys();
+    if (next === "auto" || resolveKeyboardLayout(next, null).status === "manual") {
+      renderCurrent();
+      return;
+    }
+    render(null, "Loading keyboard layout…");
+    async function loadVariant() {
+      try {
+        await loadKeyboardLayoutVariant(next);
+        if (requested !== revision) return;
+        if (resolveKeyboardLayout(next, null).status === "manual") {
+          renderCurrent();
+          return;
+        }
+      } catch {
+        // Leave the selection visible so the user can switch to another layout.
+      }
+      if (requested === revision) render(resolveKeyboardLayout("auto", null), "Keyboard layout could not load. Showing US QWERTY.");
+    }
+    void loadVariant();
+  }
+
+  function setBlocked(next) {
+    if (blocked === next) return;
+    blocked = next;
+    if (blocked) releaseKeys();
+    setLocalizedText(hint, blocked ? "Keyboard practice is paused." : "Focus the preview and press a key to see its position.");
+  }
+
+  preview.addEventListener("keydown", (event) => {
+    const { code } = event;
+    if (blocked || event.isComposing || code === "Tab" || code === "Escape") return;
+    const key = caps.get(code);
+    if (!key) return;
+    pressed.add(key);
+    key.classList.add("is-pressed");
+    if (!event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
+      && (code === "Space" || code.startsWith("Arrow"))) event.preventDefault();
+  });
+  preview.addEventListener("keyup", ({ code }) => {
+    const key = caps.get(code);
+    key?.classList.remove("is-pressed");
+    pressed.delete(key);
+  });
+  preview.addEventListener("blur", releaseKeys);
+  window.addEventListener("blur", releaseKeys);
+  advanced.addEventListener("toggle", () => { if (!advanced.open) releaseKeys(); });
+  select.addEventListener("keydown", (event) => { if (event.code === "Escape") event.stopPropagation(); });
+  select.addEventListener("change", () => {
+    setPreference(select.value);
+    save(select.value);
+  });
+
+  setPreference("auto");
+  setBlocked(false);
+  const stopWatching = watchSystemKeyboardLayout((next) => {
+    snapshot = next;
+    if (preference === "auto") {
+      releaseKeys();
+      renderCurrent();
+    }
+  }, f ? { invoke: b, listen: E } : undefined);
+  return {
+    setPreference,
+    setBlocked,
+    dispose() {
+      revision++;
+      stopWatching();
+      window.removeEventListener("blur", releaseKeys);
+    },
+  };
+}
+
+function ke(s, t, { usesSystemPreferences = false } = {}) {
   const monitoringPrompt = usesSystemPreferences
     ? "If macOS shows a permission prompt, choose Open System Preferences."
     : "If macOS shows a permission prompt, choose Open System Settings.";
@@ -565,6 +781,7 @@ function he(s){
             </div>
             <h3>Keyboard feedback</h3>
             <div class="pref-group">${y("showKeyBubbles")}${y("showKeyLabels")}</div>
+            ${keyboardLayoutSettings()}
             <h3>Keyboard &amp; mouse sounds</h3>
             ${I.map(he).join("")}
           </section>
@@ -621,6 +838,37 @@ function he(s){
     </section>`;
   const d=e("#settings"), u=e("#scale"), g=e("#breed"), Q=[...d.querySelectorAll("[data-setting]")];
   const updateInputMonitoring = isMac ? mountInputMonitoring(e, usesSystemPreferences) : null;
+  const keyboardLayout = mountKeyboardLayout(e, saveKeyboardLayout);
+  const syncBrowserLanguage = f ? null : installLanguagePicker(e(".panel-sidebar"), {
+    language: o.language,
+    macOS: false,
+    save: (language) => w.updateSettings({ language }),
+    onError: (message) => k(message),
+  });
+  let settingsRevision = 0;
+  let pendingKeyboardLayout;
+  let keyboardLayoutSave = Promise.resolve();
+
+  function saveKeyboardLayout(value) {
+    const request = { value };
+    pendingKeyboardLayout = request;
+    keyboardLayoutSave = keyboardLayoutSave.then(async () => {
+      if (pendingKeyboardLayout !== request) return;
+      const previousSettingsRevision = settingsRevision;
+      try {
+        const settings = await w.updateSettings({ keyboardLayout: value });
+        if (pendingKeyboardLayout === request && previousSettingsRevision === settingsRevision) {
+          o.keyboardLayout = settings.keyboardLayout;
+        }
+      } catch {
+        if (pendingKeyboardLayout === request) k("Could not save the keyboard layout.");
+      }
+      if (pendingKeyboardLayout === request) {
+        pendingKeyboardLayout = undefined;
+        keyboardLayout.setPreference(o.keyboardLayout);
+      }
+    });
+  }
   function C(n){
     for(const{
       id:c
@@ -652,7 +900,7 @@ function he(s){
   }
   function k(n){
     const c=e("#panel-toast");
-    c.textContent=n, c.hidden=!1, clearTimeout(h), h=setTimeout(()=>{
+    setLocalizedText(c, n), c.hidden=!1, clearTimeout(h), h=setTimeout(()=>{
       c.hidden=!0
     }, 4500)
   }
@@ -663,6 +911,12 @@ function he(s){
     o={
       ...n
     };
+    keyboardLayout.setPreference(pendingKeyboardLayout?.value ?? o.keyboardLayout);
+    keyboardLayout.setBlocked(Boolean(o.paused || o.privacyMode || a?.systemPrivacy));
+    if (syncBrowserLanguage) {
+      setLanguage(o.language);
+      syncBrowserLanguage(o.language);
+    }
     const customNames = new Map((n.customCats || []).map((cat) => [cat.id, cat.name]));
     const names = new Map([...Object.entries(Y), ...customNames]);
     const options = [];
@@ -695,9 +949,10 @@ function he(s){
   }
   async function $(n){
     const c=++l;
+    const previousSettingsRevision = settingsRevision;
     try{
       const r=await w.updateSettings(n);
-      c===l&&M(r)
+      c===l&&previousSettingsRevision===settingsRevision&&M(r)
     }
     catch(r){
       v(r), M(o)
@@ -751,7 +1006,8 @@ function he(s){
     }
   }
   function ee(n){
-    a=n, R(n)
+    a=n, R(n);
+    keyboardLayout.setBlocked(Boolean(o.paused || o.privacyMode || n.systemPrivacy));
   }
   for(const n of I){
     const c=e(`#${n}-tone`), r=e(`#${n}-volume`), p=()=>{
@@ -768,11 +1024,12 @@ function he(s){
     }), e(`#${n}-preview`).addEventListener("click", p)
   }
   function W(){
+    if (!f) keyboardLayout.dispose();
     i.dispose(), t()
   }
   e("#close-settings").addEventListener("click", W), s.addEventListener("keydown", n=>{
     if(n.key==="Escape"&&(n.preventDefault(), W()), n.key==="Tab"&&!f){
-      const c=[...d.querySelectorAll("button:enabled, input:enabled, select:enabled")].filter(_=>_.getClientRects().length>0), r=c[0], p=c.at(-1);
+      const c=[...d.querySelectorAll("button:enabled, input:enabled, select:enabled, summary, [tabindex='0']")].filter(_=>_.getClientRects().length>0), r=c[0], p=c.at(-1);
       n.shiftKey&&document.activeElement===r?(n.preventDefault(), p?.focus()):!n.shiftKey&&document.activeElement===p&&(n.preventDefault(), r?.focus())
     }
     
@@ -801,7 +1058,11 @@ function he(s){
   }), e("#quit").addEventListener("click", ()=>{
     f?w.quit().catch(v):k("You can close this tab to leave the browser preview.")
   }), {
-    setSettings:M, setStatus:ee, report:v
+    setSettings(settings) {
+      settingsRevision++;
+      M(settings);
+    },
+    setStatus:ee, report:v
   }
   
 }
