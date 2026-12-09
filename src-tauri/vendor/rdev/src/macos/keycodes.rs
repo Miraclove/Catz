@@ -1,5 +1,6 @@
 use crate::rdev::Key;
 use core_graphics::event::CGKeyCode;
+use std::collections::BTreeMap;
 use std::convert::TryInto;
 use std::sync::Mutex;
 
@@ -113,16 +114,18 @@ pub fn macos_keyboard_form(keyboard_type: i16) -> Option<MacKeyboardForm> {
     if keyboard_type <= 0 {
         return None;
     }
-    // Carbon documents KBGetLayoutType as non-thread-safe. Share the lock
-    // between the layout probe and Quartz event conversion.
-    static SHAPE_QUERY: Mutex<()> = Mutex::new(());
-    let _guard = SHAPE_QUERY.lock().unwrap_or_else(|error| error.into_inner());
-    match unsafe { KBGetLayoutType(keyboard_type) }.to_be_bytes() {
-        [b'A', b'N', b'S', b'I'] => Some(MacKeyboardForm::Ansi),
-        [b'I', b'S', b'O', b' '] => Some(MacKeyboardForm::Iso),
-        [b'J', b'I', b'S', b' '] => Some(MacKeyboardForm::Jis),
-        _ => None,
-    }
+    // A keyboard type's shape is fixed. Cache unknown shapes too and
+    // serialize Carbon queries between the layout probe and event tap.
+    static FORMS: Mutex<BTreeMap<i16, Option<MacKeyboardForm>>> = Mutex::new(BTreeMap::new());
+    let mut forms = FORMS.lock().unwrap_or_else(|error| error.into_inner());
+    *forms.entry(keyboard_type).or_insert_with(|| {
+        match unsafe { KBGetLayoutType(keyboard_type) }.to_be_bytes() {
+            [b'A', b'N', b'S', b'I'] => Some(MacKeyboardForm::Ansi),
+            [b'I', b'S', b'O', b' '] => Some(MacKeyboardForm::Iso),
+            [b'J', b'I', b'S', b' '] => Some(MacKeyboardForm::Jis),
+            _ => None,
+        }
+    })
 }
 
 pub(super) fn iso_sensitive_code(code: CGKeyCode) -> bool {
