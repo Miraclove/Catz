@@ -69,7 +69,7 @@ export async function openWorkshopCardEditor({ getSettings, renderCard, native, 
         <p role="status"></p>
         <div class="christmas-card-editor__actions">
           <button type="button">Cancel</button>
-          <button type="button" style="border-color: #275043; background: #275043; color: #fff9eb">Save Christmas card</button>
+          <button type="button" class="christmas-card-editor__save">Save Christmas card</button>
         </div>
       </footer>
     </form>`;

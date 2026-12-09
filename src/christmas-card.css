@@ -142,7 +142,7 @@
   cursor: pointer;
 }
 
-.christmas-card-editor button[type="submit"] {
+.christmas-card-editor .christmas-card-editor__save {
   border-color: #275043;
   background: #275043;
   color: #fff9eb;
