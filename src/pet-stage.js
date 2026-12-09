@@ -5,7 +5,7 @@ from "./settings-panel.js";
 import { CatzPluginHost } from "./plugin-host.js";
 import { drawFaceMarkings, fillFurMarking, hasFaceMarkings } from "./face-markings.js";
 import { drawBackMarkings, flankDepth } from "./back-markings.js";
-import { christmasGiftBounds, drawChristmasGarland, drawChristmasGift, drawChristmasHat, drawChristmasTree } from "./christmas-theme.js";
+import { christmasGiftBounds, drawChristmasGarland, drawChristmasGift, drawChristmasGiftRibbon, drawChristmasHat, drawChristmasTree } from "./christmas-theme.js";
 import { saveWorkshopCard } from "./christmas-workshop-controls.js";
 import { applyTranslations, observeTranslations, setLanguage, setLocalizedAttribute, setLocalizedText, t as translate } from "./i18n.js";
 import { watchForUpdates } from "./updates.js";
@@ -1616,19 +1616,21 @@ function drawSeatedScene(context, pose, coat, input, settings, time, drawHeadwea
   if(pose)drawSeatedForeground(context,pose,coat,torso,drawHeadwear);
 }
 
-const giftAnimationMs = 850;
+const giftAnimationMs = 1680;
 
-function reactToGift(pose, elapsed) {
-  const typing = Math.max(pose.keyboardReady, Number(pose.pressed.size > 0));
-  const glance = beat(elapsed, 0, 190, 550, giftAnimationMs) * (1 - .7 * typing);
-  const paw = beat(elapsed, 115, 295, 415, 675) * (1 - typing);
+function reactToGift(pose, progress) {
+  const glance = beat(progress, 0, .16, .83, 1);
+  const reach = beat(progress, .10, .30, .37, .54);
   return {
     ...pose,
-    headYaw: M(pose.headYaw, .42, glance),
-    headPitch: M(pose.headPitch, .20, glance),
-    gaze: { x: M(pose.gaze.x, 8, glance), y: M(pose.gaze.y, 5, glance) },
+    sleeping: false,
+    closed: pose.closed * (1 - glance),
+    headYaw: M(pose.headYaw, .68, glance),
+    headPitch: M(pose.headPitch, .28, glance),
+    headLean: { x: M(pose.headLean.x, 15, glance), y: M(pose.headLean.y, 7, glance) },
+    gaze: { x: M(pose.gaze.x, 9, glance), y: M(pose.gaze.y, 5, glance) },
     earRight: pose.earRight - 5 * glance,
-    right: { ...pose.right, x: pose.right.x + 17 * paw, y: pose.right.y - 19 * paw },
+    right: vs(pose.right, { x: 366, y: 314 }, reach),
   };
 }
 
@@ -2307,7 +2309,7 @@ class Ts{
     this.ctx.setTransform(1, 0, 0, 1, 0, 0);
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
   }
-  draw(e, n, s, o=null, playback=null, giftProgress=0){
+  draw(e, n, s, o=null, playback=null, giftFrame=null){
     const i=this.ctx, r=this.canvas.width/C.width;
     const drawHeadwear = n.christmasTheme === true ? drawChristmasHat : undefined;
     i.setTransform(r, 0, 0, r, 0, 0), i.clearRect(0, 0, C.width, C.height), i.save(), i.translate(C.anchorX, C.anchorY), i.scale(n.scale*ut, n.scale*ut), i.translate(-230, -405), i.lineJoin="round", i.lineCap="round";
@@ -2316,7 +2318,11 @@ class Ts{
       i.restore();
       return;
     }
-    if(drawHeadwear)drawChristmasTree(i);
+    const giftProgress = giftFrame?.progress ?? 0;
+    if(drawHeadwear){
+      drawChristmasTree(i, giftProgress);
+      drawChristmasGiftRibbon(i, giftProgress);
+    }
     const a=o?new Path2D:null;
     if(o&&a){
       a.rect(o.leftEdge, -480, o.rightEdge-o.leftEdge, 3*C.height), i.save(), i.clip(a);
@@ -2338,7 +2344,7 @@ class Ts{
     drawSeatedScene(i, l, h, e, n, s, drawHeadwear);
     if(drawHeadwear){
       drawChristmasGarland(i, giftProgress);
-      drawChristmasGift(i, giftProgress);
+      drawChristmasGift(i, I(giftProgress, .76, 1), giftFrame?.keepsake);
     }
     !o&&n.showKeyBubbles&&!e.privacy&&!e.paused&&this.drawBubbles(e, s), !o&&e.sleeping&&this.drawSleep(n.reducedMotion?0:e.time), i.restore()
   }
@@ -2431,6 +2437,7 @@ export function mountDesktopPet(fn){
   const X=t=>document.querySelector(t), Ct=X("#pet"), yn=new Ts(Ct), stage=X(".pet-stage");
   const systemReducedMotion=matchMedia("(prefers-reduced-motion: reduce)");
   const giftButton = X("#workshop-gift");
+  const workshopSection = X(".preview-workshop");
   const tryButton = X("#preview-workshop-try");
   const openButton = X("#preview-workshop-open");
   const saveButton = X("#preview-workshop-save");
@@ -2504,12 +2511,15 @@ export function mountDesktopPet(fn){
     presentNativeCanvas();
   }
   const quietMotion = () => R.reducedMotion || R.paused || systemReducedMotion.matches;
+  const hasSeatedScene = () => pt && !presencePlayback && !J;
   function setWorkshopFeedback(message) {
     if (workshopFeedback) setLocalizedText(workshopFeedback, message);
   }
   function syncGiftTarget() {
-    giftButton.hidden = !workshop || R.clickThrough || !pt || !!presencePlayback || !!J;
-    if (giftButton.hidden || giftScale === R.scale) return;
+    const hidden = !workshop || R.clickThrough || !hasSeatedScene();
+    const changed = giftButton.hidden !== hidden;
+    giftButton.hidden = hidden;
+    if (hidden || giftScale === R.scale) return changed;
     giftScale = R.scale;
     const { x, y } = Xn(christmasGiftBounds, giftScale);
     const width = christmasGiftBounds.width * giftScale * ut;
@@ -2521,11 +2531,33 @@ export function mountDesktopPet(fn){
       width: `${100 * width / C.width}%`,
       height: `${100 * height / C.height}%`,
     });
+    return true;
   }
   function syncGiftLabels() {
-    const label = workshop?.gift === "opened" ? "Open the gift again" : "Open the gift";
-    setLocalizedAttribute(giftButton, "aria-label", label);
-    if (openButton) setLocalizedText(openButton, label);
+    const opening = workshop?.gift === "opening";
+    for (const button of [giftButton, openButton]) {
+      if (opening) button?.setAttribute("aria-disabled", "true");
+      else button?.removeAttribute("aria-disabled");
+    }
+    if (!opening) {
+      const label = workshop?.gift === "opened" ? "Open the next gift" : "Open the gift";
+      setLocalizedAttribute(giftButton, "aria-label", label);
+      if (openButton) setLocalizedText(openButton, label);
+      const settingsGiftButton = j?.querySelector("#workshop-open-gift");
+      if (settingsGiftButton) setLocalizedText(settingsGiftButton, label);
+    }
+  }
+  function syncGiftStory() {
+    if (workshopSection) {
+      if (workshop) {
+        workshopSection.dataset.giftState = workshop.gift;
+        workshopSection.dataset.keepsake = workshop.keepsake;
+      } else {
+        delete workshopSection.dataset.giftState;
+        delete workshopSection.dataset.keepsake;
+      }
+    }
+    syncGiftLabels();
   }
   function syncWorkshopControls() {
     syncGiftTarget();
@@ -2537,22 +2569,29 @@ export function mountDesktopPet(fn){
   }
   function advanceGift(now) {
     if (workshop?.gift !== "opening") return null;
-    const elapsed = Math.max(0, now - workshop.startedAt);
-    if (elapsed < giftAnimationMs && !quietMotion()) return elapsed;
+    if (!hasSeatedScene()) {
+      workshop.startedAt = null;
+      return null;
+    }
+    workshop.startedAt ??= now;
+    const progress = Math.max(0, now - workshop.startedAt) / giftAnimationMs;
+    if (progress < 1 && !quietMotion()) return progress;
     workshop.gift = "opened";
-    syncGiftLabels();
-    setWorkshopFeedback("You found a gingerbread cat!");
+    syncGiftStory();
+    setWorkshopFeedback(workshop.keepsake === "star" ? "You found a folded paper star!" : "You found a gingerbread cat!");
     return null;
   }
   function openGift() {
     if (!workshop) return false;
     if (workshop.gift === "opening") return true;
-    const now = performance.now();
+    if (workshop.gift === "opened") {
+      workshop.keepsake = workshop.keepsake === "gingerbread" ? "star" : "gingerbread";
+    }
     workshop.gift = "opening";
-    workshop.startedAt = now;
-    if (quietMotion()) advanceGift(now);
-    else setWorkshopFeedback("");
-    if (pt) Pn(now);
+    workshop.startedAt = null;
+    syncGiftStory();
+    if (!quietMotion()) setWorkshopFeedback("The cat is lighting the workshop…");
+    if (pt) Pn(performance.now());
     return true;
   }
   async function saveCard() {
@@ -2688,8 +2727,8 @@ export function mountDesktopPet(fn){
   function It(t){
     const themeChanged = (t.christmasTheme === true) !== !!workshop;
     if (themeChanged) {
-      workshop = t.christmasTheme === true ? { gift: "closed", startedAt: 0, saving: false } : null;
-      syncGiftLabels();
+      workshop = t.christmasTheme === true ? { gift: "closed", keepsake: "gingerbread", startedAt: null, saving: false } : null;
+      syncGiftStory();
       setWorkshopFeedback("");
     }
     zc(t), setLanguage(t.language||"en"), le.configure(R, t), R={
@@ -2845,6 +2884,7 @@ export function mountDesktopPet(fn){
     j||(j=document.createElement("div"), j.className="preview-settings", document.body.append(j), rt=zn(j, ()=>{
       j?.remove(), j=void 0, rt=void 0
     }, { workshopActions: { openGift, saveCard } }), rt.setSettings(R), yt&&rt.setStatus(yt), j.querySelector("#close-settings")?.focus())
+    syncGiftLabels();
   }
   function He(t){
     const active=pt&&(!presencePlayback||presencePlayback.returningToDesk);
@@ -2873,7 +2913,6 @@ export function mountDesktopPet(fn){
 
   }
   function Pn(t){
-    const giftElapsed = advanceGift(t);
     if(presencePlayback){
       const playback = presencePlayback;
       const seconds = Math.max(0, (t - playback.start) / 1e3);
@@ -2902,6 +2941,7 @@ export function mountDesktopPet(fn){
     }
     const now=Date.now(), e=H.update(Math.min((t-St)/1e3, .06), now), n=J!==null;
     he(t), (n||J)&&(e.bubbles.length=0), n&&!J&&de();
+    const giftMotion = advanceGift(t);
     const meow = catSpeech.update(t);
     const sadCall = catSpeech.callingForPermission();
     const speakingPose = meow > 0 ? {
@@ -2911,16 +2951,19 @@ export function mountDesktopPet(fn){
       earLeft: e.earLeft + (sadCall ? 9 : 2) * meow,
       closed: sadCall ? Math.max(e.closed, .34 * meow) : e.closed,
     } : e;
-    const displayPose = giftElapsed !== null && !J && !e.privacy && !sadCall
-      ? reactToGift(speakingPose, giftElapsed)
+    const displayPose = giftMotion !== null && !e.privacy && !sadCall
+      ? reactToGift(speakingPose, giftMotion)
       : speakingPose;
-    const giftProgress = workshop?.gift === "opened" ? 1 : (giftElapsed ?? 0) / giftAnimationMs;
-    syncGiftTarget();
-    yn.draw(displayPose, R, now, J, null, giftProgress), St=t, Ht=t;
+    const giftFrame = workshop && {
+      keepsake: workshop.keepsake,
+      progress: workshop.gift === "opened" ? 1 : (giftMotion ?? 0),
+    };
+    const giftTargetChanged = syncGiftTarget();
+    yn.draw(displayPose, R, now, J, null, giftFrame), St=t, Ht=t;
     presentNativeFrame();
     const speechMoved = catSpeech.follow(displayPose);
     const s=xn(e);
-    (speechMoved || (J?t-De>=33:n||s.some((o, i)=>o!==bn[i])))&&(De=t, wn(s))
+    (giftTargetChanged || speechMoved || (J?t-De>=33:n||s.some((o, i)=>o!==bn[i])))&&(De=t, wn(s))
   }
   function ne(t){
     if(mn)return;
@@ -2990,6 +3033,7 @@ export function mountDesktopPet(fn){
     if(action.motion || !action.visible) {
       petMenu?.close();
       catSpeech.suspend();
+      if (workshop?.gift === "opening") workshop.startedAt = null;
     }
     st=null;
     Cn();

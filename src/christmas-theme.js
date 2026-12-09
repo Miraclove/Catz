@@ -6,7 +6,7 @@ const gold = "#FFD381";
 const pine = "#315B49";
 const pineEdge = "#214438";
 
-export const christmasGiftBounds = { x: 392, y: 321, width: 97, height: 72 };
+export const christmasGiftBounds = { x: 389, y: 296, width: 103, height: 97 };
 
 export function drawChristmasHat(context, [x, y], profile) {
   const halfWidth = 22 - 5 * profile;
@@ -91,10 +91,11 @@ const pineBoughs = [
   new Path2D("M96 122 Q79 155 59 189 Q68 196 78 190 Q88 198 98 192 Q108 199 120 190 Q131 194 134 188 Q112 157 96 122 Z"),
 ];
 const lightCord = new Path2D("M74 179 Q99 189 121 195 M69 224 Q97 239 127 233 M60 268 Q94 287 135 278");
-const lightPoints = [[86, 185], [117, 197], [77, 230], [120, 235], [94, 281]];
+const treeLights = [[94, 281], [120, 235], [77, 230], [117, 197], [86, 185]];
 const treeStar = new Path2D("M96 103 L100 112 L110 113 L103 120 L104 130 L96 125 L87 130 L89 120 L82 113 L92 112 Z");
+const treeStarFold = new Path2D("M96 107 L96 119 L87 115");
 
-export function drawChristmasTree(context) {
+export function drawChristmasTree(context, progress = 1) {
   shade(context, 96, 318, 41, 8);
   line(context, treeToDesk, pineEdge, 3.8);
   line(context, treeToDesk, "#8B8761", 1.45);
@@ -108,25 +109,40 @@ export function drawChristmasTree(context) {
   foliage.addColorStop(1, "#294A3B");
   for (const bough of pineBoughs) paint(context, bough, foliage, pineEdge, 2.1);
   line(context, lightCord, "#B18C52", 1.7);
-  for (const [x, y] of lightPoints) {
-    drawWarmLight(context, x, y);
+  for (const [index, [x, y]] of treeLights.entries()) {
+    drawWarmLight(context, x, y, lightLevel(progress, .48 + index * .045));
   }
+  const starLight = lightLevel(progress, .705);
+  if (starLight < 1) paint(context, treeStar, "#9A8868", "#8C5D35", 1.65);
+  context.save();
+  context.globalAlpha *= starLight;
   paint(context, treeStar, gold, "#8C5D35", 1.65);
-  line(context, new Path2D("M96 107 L96 119 L87 115"), "#FFF2C8", 1.5);
+  line(context, treeStarFold, "#FFF2C8", 1.5);
+  context.restore();
 }
 
-function drawWarmLight(context, x, y, pulse = 0) {
-  const radius = 12 + 7 * pulse;
-  const glow = context.createRadialGradient(x, y, 2, x, y, radius);
-  glow.addColorStop(0, `rgba(255,195,97,${.46 + .34 * pulse})`);
-  glow.addColorStop(1, "rgba(255,195,97,0)");
-  oval(context, x, y, radius, radius, glow);
+function lightLevel(progress, start) {
+  return ease((progress - start) / .04);
+}
+
+function drawWarmLight(context, x, y, power) {
+  if (power > 0) {
+    const glow = context.createRadialGradient(x, y, 2, x, y, 12);
+    glow.addColorStop(0, `rgba(255,195,97,${.46 * power})`);
+    glow.addColorStop(1, "rgba(255,195,97,0)");
+    oval(context, x, y, 12, 12, glow);
+  }
   oval(context, x, y, 5.3, 6, "#644433");
-  oval(context, x, y, 4, 4.6, pulse > .45 ? "#FFE4AD" : gold);
+  if (power < 1) oval(context, x, y, 4, 4.6, "#857354");
+  context.save();
+  context.globalAlpha *= power;
+  oval(context, x, y, 4, 4.6, gold);
   oval(context, x - 1, y - 1.3, 1.45, 1.7, cream);
+  context.restore();
 }
 
 const deskGarland = new Path2D("M134 391 C159 398 185 388 215 390 S269 401 302 395 S353 395 375 392 Q389 390 402 382");
+const deskLights = [[376, 394], [321, 396], [267, 400], [207, 392], [153, 395]];
 const pineSprig = new Path2D("M-22 0 Q-14 -2 -23 -9 L-7 -5 L-10 -10 Q0 -8 8 -3 L6 -8 Q21 -5 24 0 Q13 6 2 7 L4 3 L-13 9 L-11 4 Z");
 const sprigStem = new Path2D("M-15 0 Q2 2 17 0");
 
@@ -141,11 +157,24 @@ export function drawChristmasGarland(context, progress) {
     line(context, sprigStem, "#819468", 1.35);
     context.restore();
   }
-  for (const [x, y] of [[153, 395], [207, 392], [267, 400], [321, 396]]) {
-    drawWarmLight(context, x, y);
+  for (const [index, [x, y]] of deskLights.entries()) {
+    drawWarmLight(context, x, y, lightLevel(progress, .29 + index * .032));
   }
-  const pulse = ease((progress - .18) / .27) * (1 - ease((progress - .51) / .37));
-  drawWarmLight(context, 376, 394, pulse);
+}
+
+const pullRibbon = new Path2D("M374 321 C387 325 389 304 405 305 Q422 305 434 313");
+
+export function drawChristmasGiftRibbon(context, progress) {
+  if (progress >= .76) return;
+  const contact = lightLevel(progress, .28) * (1 - lightLevel(progress, .38));
+  line(context, pullRibbon, "#9E573B", 6);
+  line(context, pullRibbon, "#E9B56A", 3.7);
+  if (contact > 0) {
+    context.save();
+    context.globalAlpha *= contact;
+    line(context, pullRibbon, "#FFF0BF", 3.7);
+    context.restore();
+  }
 }
 
 const candyCane = new Path2D("M0 347 C-1 330 12 328 11 345 L7 389");
@@ -170,6 +199,14 @@ const cookie = new Path2D("M-24 -4 Q-24 -12 -20 -16 L-22 -33 Q-21 -39 -16 -35 L-
 const icing = new Path2D("M-20 -4 Q-20 -10 -16 -15 L-18 -32 L-7 -22 Q0 -24 8 -22 L19 -32 L16 -15 Q20 -10 20 -4 Q20 6 9 10 L10 18 M-10 18 L-9 10 Q-20 6 -20 -4 Z");
 const cookieMouth = new Path2D("M-2 -4 L0 -2 L2 -4 M0 -2 L0 1 Q-3 4 -6 1 M0 1 Q3 4 6 1");
 const cookieWhiskers = new Path2D("M-16 -2 L-11 -1 M-16 2 L-12 2 M11 -1 L16 -2 M12 2 L16 2");
+const foldedStar = new Path2D("M0 -38 L10 -13 L33 -11 L16 6 L21 31 L0 19 L-21 31 L-17 6 L-33 -11 L-10 -13 Z");
+const starFolds = [
+  [new Path2D("M0 -38 L10 -13 L0 0 Z"), "#DCF4E7"],
+  [new Path2D("M33 -11 L16 6 L0 0 Z"), "#438C96"],
+  [new Path2D("M21 31 L0 19 L0 0 Z"), "#47788C"],
+  [new Path2D("M-21 31 L-17 6 L0 0 Z"), "#B7E0D8"],
+  [new Path2D("M-33 -11 L-10 -13 L0 0 Z"), "#468D99"],
+];
 
 function drawCandyCane(context) {
   context.save();
@@ -217,6 +254,19 @@ function drawGingerbreadCat(context, rise, progress) {
   context.restore();
 }
 
+function drawFoldedStar(context, rise) {
+  context.save();
+  context.beginPath();
+  context.rect(8, -88, 73, 102);
+  context.clip();
+  context.translate(44, 39 - 54 * rise);
+  context.rotate(.10);
+  paint(context, foldedStar, "#7BC4C4");
+  for (const [fold, color] of starFolds) paint(context, fold, color);
+  line(context, foldedStar, "#244C5F", 2.5);
+  context.restore();
+}
+
 function drawGiftLid(context, lift) {
   context.save();
   context.translate(105 + lift * 3, -6 - lift * 3);
@@ -238,7 +288,7 @@ function ease(progress) {
   return amount * amount * (3 - 2 * amount);
 }
 
-export function drawChristmasGift(context, progress) {
+export function drawChristmasGift(context, progress, keepsake = "gingerbread") {
   shade(context, 438, 392, 62, 9);
   drawCandyCane(context);
   context.save();
@@ -246,7 +296,10 @@ export function drawChristmasGift(context, progress) {
   paint(context, boxOpening, "#B24B4C", outline);
   paint(context, boxInside, "#542831");
   const rise = ease((progress - .17) / .65);
-  if (rise > 0) drawGingerbreadCat(context, rise, progress);
+  if (rise > 0) {
+    if (keepsake === "star") drawFoldedStar(context, rise);
+    else drawGingerbreadCat(context, rise, progress);
+  }
   paint(context, boxSide, "#9F293F", outline);
   const paper = context.createLinearGradient(3, 6, 63, 70);
   paper.addColorStop(0, "#DC5559");
