@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN" data-format="portrait">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catz · A little Christmas letter</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --night: #172f2d;
+    --snow: #e0ebe6;
+    --paper: #fff3db;
+    --gold: #f9cb78;
+    --display: Georgia, "Liberation Serif", serif;
+    --body: system-ui, sans-serif;
+    --width: 1080px;
+    --height: 1920px;
+  }
+  :lang(zh-CN) {
+    --display: "Songti SC", "Noto Serif CJK SC", SimSun, "WenQuanYi Zen Hei", serif;
+    --body: "PingFang SC", "Microsoft YaHei", "WenQuanYi Zen Hei", system-ui, sans-serif;
+  }
+  [data-format="landscape"] { --width: 1200px; --height: 630px; }
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #102321;
+    color: var(--paper);
+    font-family: var(--body);
+  }
+  .preview { position: relative; margin-inline: auto; }
+  .poster {
+    position: relative;
+    width: var(--width);
+    height: var(--height);
+    overflow: hidden;
+    background: var(--night);
+    transform-origin: top left;
+  }
+  .letter { position: absolute; inset: 85px 79px auto; }
+  .brand { margin: 0 0 38px; color: var(--gold); font: 700 36px/1 Georgia, "Liberation Serif", serif; }
+  h1 { margin: 0; font: 700 100px/1.03 var(--display); letter-spacing: -0.035em; }
+  :lang(zh-CN) h1 { font-size: 107px; letter-spacing: -0.065em; }
+  .intro { margin: 31px 0 0; max-width: 28ch; font-size: 37px; line-height: 1.35; }
+  .art {
+    position: absolute;
+    inset: 626px 78px 258px;
+    margin: 0;
+    border-radius: 20px;
+    background: var(--snow);
+    box-shadow: inset 0 0 0 2px #fff8;
+  }
+  .scene {
+    position: absolute;
+    top: 20px;
+    left: 50%;
+    width: 76%;
+    height: auto;
+    transform: translateX(-50%);
+    border-radius: 12px;
+  }
+  .card {
+    position: absolute;
+    bottom: 31px;
+    left: 50%;
+    width: 77%;
+    transform: translateX(-50%);
+    border: 1px solid #5d4b322b;
+    box-shadow: 0 13px 33px #26395735;
+  }
+  .action {
+    position: absolute;
+    bottom: 116px;
+    left: 78px;
+    border-radius: 8px;
+    padding: 20px 28px;
+    background: var(--gold);
+    color: var(--night);
+    font-size: 32px;
+    font-weight: 750;
+    line-height: 1.15;
+    text-decoration: none;
+  }
+  .action:focus-visible { outline: 4px solid var(--paper); outline-offset: 5px; }
+  :lang(zh-CN) .art { top: 580px; }
+  [lang="en"] .letter { top: 79px; }
+  [lang="en"] .brand { margin-bottom: 28px; }
+  [lang="en"] .intro { max-width: 34ch; }
+  [data-format="landscape"] .letter { inset: 49px auto auto 53px; width: 444px; }
+  [data-format="landscape"] .brand { margin-bottom: 31px; font-size: 30px; }
+  [data-format="landscape"] h1 { font-size: 63px; }
+  [data-format="landscape"]:lang(zh-CN) h1 { font-size: 76px; }
+  [data-format="landscape"] .intro { margin-top: 24px; max-width: 27ch; font-size: 29px; }
+  [data-format="landscape"]:lang(zh-CN) .intro { max-width: none; }
+  [data-format="landscape"] .art { inset: 36px 36px 36px 510px; border-radius: 13px; }
+  [data-format="landscape"] .scene { width: 72%; top: 16px; left: 18px; transform: none; }
+  [data-format="landscape"] .card { width: 44%; bottom: 17px; right: 17px; left: auto; transform: none; }
+  [data-format="landscape"] .action { bottom: 50px; left: 53px; padding: 14px 18px; font-size: 29px; }
+  [lang="zh-CN"] [lang="en"], [lang="en"] [lang="zh-CN"] { display: none; }
+</style>
+<div class="preview">
+  <article class="poster">
+    <header class="letter">
+      <p class="brand">Catz</p>
+      <h1><span lang="zh-CN">你的猫留了<br>一封圣诞信</span><span lang="en">A little<br>Christmas letter<br>from your cat</span></h1>
+      <p class="intro" lang="zh-CN">点开猫留给你的礼物。<br>替它写张贺卡，送给想念的人。</p>
+      <p class="intro" lang="en">Open the gift. Write a Christmas card with your cat.</p>
+    </header>
+    <figure class="art">
+      <img class="scene" src="closed-window.webp" alt="雪夜邮局窗前的布偶猫、松树和还没拆开的红礼盒">
+      <img class="card" src="saved-card-zh.webp" alt="由 Catz 保存的样卡，布偶猫给小满送上圣诞祝福">
+    </figure>
+    <a class="action" href="christmas/"><span lang="zh-CN">打开圣诞工坊</span><span lang="en">Open the workshop</span></a>
+  </article>
+</div>
+<script>
+  const params = new URLSearchParams(location.search);
+  const root = document.documentElement;
+  root.dataset.format = params.get("format") === "landscape" ? "landscape" : "portrait";
+  root.lang = params.get("lang") === "en" ? "en" : "zh-CN";
+  const activity = params.get("activity");
+  if (activity && URL.canParse(activity)) {
+    const workshop = new URL(activity);
+    if (["http:", "https:"].includes(workshop.protocol)) {
+      workshop.searchParams.set("lang", root.lang === "en" ? "en-US" : "zh-CN");
+      document.querySelector(".action").href = workshop.href;
+    }
+  }
+
+  if (root.lang === "en") {
+    const scene = document.querySelector(".scene");
+    const card = document.querySelector(".card");
+    scene.alt = "The workshop’s ragdoll cat beside a pine tree and a closed red gift box in a snowy post office window";
+    card.src = "saved-card-en.webp";
+    card.alt = "A card saved from Catz with the ragdoll and a Christmas wish for Mina";
+  }
+
+  const preview = document.querySelector(".preview");
+  const poster = document.querySelector(".poster");
+  function fitPoster() {
+    const scale = params.has("export") ? 1 : Math.min(1, innerWidth / poster.offsetWidth);
+    preview.style.width = poster.offsetWidth * scale + "px";
+    preview.style.height = poster.offsetHeight * scale + "px";
+    poster.style.transform = `scale(${scale})`;
+  }
+  addEventListener("resize", fitPoster);
+  fitPoster();
+</script>

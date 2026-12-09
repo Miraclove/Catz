@@ -1,0 +1,34 @@
+{
+  "candidate": "7a56eea5f78ac4d6f26a3db5088c9f0ea279a5bf",
+  "closed-window.webp": {
+    "capture": "zh-stage-window.png",
+    "captureSha256": "682000fc28fc57ff6de9a479bc6de0214d5aeabe0065978f2a9f01f9254200d4",
+    "sha256": "def013b4f46e0ff9cdf863ca1a48f336b7821b738dcca89345ce19fadc0a8483",
+    "capturePixels": [
+      740,
+      632
+    ]
+  },
+  "saved-card-zh.webp": {
+    "capture": "zh-saved-card.png",
+    "captureSha256": "26339dfb9b6422261b6786562e8fb49d9349b84c90584a0212e8d099781beadd",
+    "sha256": "65934b8fd8d72ee33b40ed74199327a6ca253d7ff5546a911902540e90703a5a",
+    "cardPixels": [
+      1200,
+      800
+    ],
+    "previewSha256": "26339dfb9b6422261b6786562e8fb49d9349b84c90584a0212e8d099781beadd",
+    "previewAndDownloadPixelMatch": true
+  },
+  "saved-card-en.webp": {
+    "capture": "en-saved-card.png",
+    "captureSha256": "da45d94a533670b3844c35f2f9b6996b016f60d3bf76491079a4fb99a892b157",
+    "sha256": "f44db5aef5a048b75d772c404446c5c279f245a4ed14eae23b39673ab43764ff",
+    "cardPixels": [
+      1200,
+      800
+    ],
+    "previewSha256": "da45d94a533670b3844c35f2f9b6996b016f60d3bf76491079a4fb99a892b157",
+    "previewAndDownloadPixelMatch": true
+  }
+}
