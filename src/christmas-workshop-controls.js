@@ -69,7 +69,7 @@ export async function openWorkshopCardEditor({ getSettings, renderCard, native, 
         <p role="status"></p>
         <div class="christmas-card-editor__actions">
           <button type="button">Cancel</button>
-          <button type="submit">Save Christmas card</button>
+          <button type="button" style="border-color: #275043; background: #275043; color: #fff9eb">Save Christmas card</button>
         </div>
       </footer>
     </form>`;
@@ -145,14 +145,7 @@ export async function openWorkshopCardEditor({ getSettings, renderCard, native, 
     save.setAttribute("aria-disabled", String(pending));
   }
 
-  form.addEventListener("compositionstart", (event) => { composingField = event.target; });
-  form.addEventListener("input", () => repaint());
-  form.addEventListener("compositionend", () => {
-    composingField = undefined;
-    repaint();
-  });
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
+  async function saveCard() {
     if (saving) return;
     if (!isAvailable()) {
       close(false);
@@ -173,8 +166,20 @@ export async function openWorkshopCardEditor({ getSettings, renderCard, native, 
         save.focus({ preventScroll: true });
       }
     }
+  }
+
+  form.addEventListener("compositionstart", (event) => { composingField = event.target; });
+  form.addEventListener("input", () => repaint());
+  form.addEventListener("compositionend", () => {
+    composingField = undefined;
+    repaint();
+  });
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    saveCard();
   });
 
+  save.addEventListener("click", saveCard);
   cancel.addEventListener("click", () => { if (!saving) close(false); });
   dialog.addEventListener("cancel", (event) => {
     event.preventDefault();
