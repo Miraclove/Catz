@@ -100,6 +100,36 @@ test("unknown forms use compatible positions disclosed by their metadata", () =>
   assert.ok(mac.byCode.get("Lang1").x > mac.byCode.get("Space").x);
 });
 
+test("PC and Apple modifier rows reflect the environment independently of form", () => {
+  const pc = resolveKeyboardLayout("auto", {
+    source: "xkb", form: "iso", labels: { KeyQ: "q", AltRight: "AltGr" },
+  }).byCode;
+  const apple = resolveKeyboardLayout("auto", {
+    source: "macos", form: "iso", labels: { KeyQ: "q" },
+  }).byCode;
+  for (const [keys, order] of [
+    [pc, ["ControlLeft", "MetaLeft", "AltLeft", "Space", "AltRight", "MetaRight", "ControlRight"]],
+    [apple, ["ControlLeft", "AltLeft", "MetaLeft", "Space", "MetaRight", "AltRight", "ControlRight"]],
+  ]) {
+    assert.deepEqual(order.map((code) => keys.get(code)).sort((a, b) => a.x - b.x).map(({ code }) => code), order);
+    assert.ok(keys.get("Enter").outline, "the two platforms still use the same ISO shape");
+  }
+  assert.equal(pc.get("MetaLeft").label, "Meta");
+  assert.equal(pc.get("AltLeft").label, "Alt");
+  assert.equal(pc.get("AltRight").label, "AltGr");
+  assert.equal(apple.get("MetaLeft").label, "⌘");
+  assert.equal(apple.get("AltRight").label, "⌥");
+});
+
+test("fallback and manual modifier legends use a known platform without a system map", () => {
+  assert.equal(resolveKeyboardLayout("auto", null, "Windows").byCode.get("AltRight").label, "Alt");
+  assert.equal(resolveKeyboardLayout("uk", null, "Windows").byCode.get("AltRight").label, "AltGr");
+  assert.equal(resolveKeyboardLayout("uk", null, "MacIntel").byCode.get("AltRight").label, "⌥");
+  const jis = resolveKeyboardLayout("ja-jis", null, "MacIntel").byCode;
+  assert.equal(jis.get("Lang1")?.label, "かな");
+  assert.equal(jis.get("Lang2")?.label, "英数");
+});
+
 test("the automatic model falls back when no usable metadata is available", () => {
   for (const snapshot of [
     null, { source: "browser", labels: {} }, { source: "browser", labels: { KeyQ: "\n" } },

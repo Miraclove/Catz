@@ -112,13 +112,35 @@ const keyGap = 2 / 264;
 const forms = new Set(["ansi", "iso", "jis", "abnt2"]);
 const sources = new Set(["browser", "windows", "macos", "xkb"]);
 const physicalKeys = new Map();
+const sourceEnvironments = { windows: "pc", macos: "apple", xkb: "pc" };
+const pcModifierLabels = { MetaLeft: "Meta", MetaRight: "Meta", AltLeft: "Alt", AltRight: "Alt" };
 
-function makePhysicalKeys(form, bottomStyle) {
+function keyboardEnvironment(source, platform) {
+  if (platform == null && Object.hasOwn(sourceEnvironments, source)) return sourceEnvironments[source];
+  const name = platform ?? (globalThis.navigator?.userAgentData?.platform || globalThis.navigator?.platform || "");
+  if (/^(apple|mac|ios|iphone|ipad)/i.test(name)) return "apple";
+  if (/^(pc|win|linux|x11|xkb|chrome ?os|cros)/i.test(name)) return "pc";
+  return "unknown";
+}
+
+function baseLabel(code, environment, form) {
+  if (environment !== "apple") return pcModifierLabels[code] ?? defaultLabels[code];
+  if (form === "jis") {
+    if (code === "Lang1") return "かな";
+    if (code === "Lang2") return "英数";
+  }
+  return defaultLabels[code];
+}
+
+function makePhysicalKeys(form, bottomStyle, environment) {
   const tallEnter = form !== "ansi";
   const hasIsoKey = form === "iso" || form === "abnt2";
   const hasRo = form === "jis" || form === "abnt2";
   const japanese = form === "jis";
   const languageKeys = bottomStyle === "language";
+  const pc = environment === "pc";
+  const leftModifiers = pc ? [["MetaLeft", 1.35], ["AltLeft", 1.2]] : [["AltLeft", 1.2], ["MetaLeft", 1.35]];
+  const rightModifiers = pc ? [["AltRight", 1.2], ["MetaRight", 1.3]] : [["MetaRight", 1.3], ["AltRight", 1.2]];
   const rows = [
     ["Escape", "Backquote", ...digits, "Minus", "Equal", ...(japanese ? ["IntlYen", "Backspace"] : [["Backspace", 1.8]])],
     [["Tab", 1.5], ...upper, "BracketLeft", "BracketRight", [tallEnter ? "Enter" : "Backslash", 1.5]],
@@ -128,11 +150,11 @@ function makePhysicalKeys(form, bottomStyle) {
       ...lower, "Comma", "Period", "Slash", ...(hasRo ? ["IntlRo"] : []), ["ShiftRight", hasRo ? 1.75 : 2.75],
     ],
     [
-      ["ControlLeft", 1.35], ["AltLeft", 1.2], ["MetaLeft", 1.35],
+      ["ControlLeft", 1.35], ...leftModifiers,
       ...(languageKeys ? [["Lang2", 1.2]] : japanese ? [["NonConvert", 1.2]] : []),
       ["Space", languageKeys ? 3.1 : japanese ? 2.3 : 5.5],
       ...(languageKeys ? [["Lang1", 1.2]] : japanese ? [["Convert", 1.2], "KanaMode"] : []),
-      ["MetaRight", 1.3], ["AltRight", 1.2], "ControlRight", "ArrowLeft", "ArrowUp", "ArrowRight",
+      ...rightModifiers, "ControlRight", "ArrowLeft", "ArrowUp", "ArrowRight",
       ...(form === "abnt2" ? [[null, .35], "NumpadComma"] : []),
     ],
   ];
@@ -167,9 +189,9 @@ function makePhysicalKeys(form, bottomStyle) {
   });
 }
 
-function geometryFor(form, bottomStyle) {
-  const name = form + bottomStyle;
-  if (!physicalKeys.has(name)) physicalKeys.set(name, makePhysicalKeys(form, bottomStyle));
+function geometryFor(form, bottomStyle, environment) {
+  const name = [form, bottomStyle, environment].join(":");
+  if (!physicalKeys.has(name)) physicalKeys.set(name, makePhysicalKeys(form, bottomStyle, environment));
   return physicalKeys.get(name);
 }
 
@@ -179,11 +201,28 @@ function makeModel(id, status, form, geometry, labelFor) {
   return Object.freeze({ id, status, form, keys, byCode });
 }
 
-const ansi = geometryFor("ansi", "");
-const fallback = makeModel("us", "fallback", "ansi", ansi, (code) => defaultLabels[code]);
-const manualLayouts = new Map(layouts.map(([id, , form, labels = {}, bottomStyle = ""]) => [
-  id, makeModel(id, "manual", form, geometryFor(form, bottomStyle), (code) => labels[code] ?? defaultLabels[code]),
+const fallback = { form: "ansi", labels: {}, models: new Map() };
+const manualLayouts = new Map(layouts.map(([id, , form, labels = {}, bottomStyle]) => [
+  id, { form, labels, bottomStyle, models: new Map() },
 ]));
+
+function diagramBottom(form, environment, hasLanguageKey) {
+  return hasLanguageKey || (form === "jis" && environment === "apple") ? "language" : "";
+}
+
+function presetModel(id, status, preset, environment) {
+  const { form, labels, sparse, models } = preset;
+  if (models.has(environment)) return models.get(environment);
+  const bottomStyle = preset.bottomStyle ?? diagramBottom(form, environment, !!(labels.Lang1 || labels.Lang2));
+  const labelFor = (code) => {
+    let label = labels[code];
+    if (environment === "apple" && code === "AltRight" && (label === "AltGr" || label === "Alt")) label = undefined;
+    return sparse ? metadataLabel(code, label, environment, form) : label ?? baseLabel(code, environment, form);
+  };
+  const model = makeModel(id, status, form, geometryFor(form, bottomStyle, environment), labelFor);
+  models.set(environment, model);
+  return model;
+}
 
 const spacingMarks = new Map([
   ["\u0300", "`"], ["\u0301", "´"], ["\u0302", "^"], ["\u0303", "~"], ["\u0304", "¯"],
@@ -195,9 +234,9 @@ function validLabel(value) {
   return typeof value === "string" && value.length <= 24 && value.trim() && !forbiddenLabelCharacters.test(value);
 }
 
-function metadataLabel(code, label) {
+function metadataLabel(code, label, environment, form) {
   if (label && /^\p{M}+$/u.test(label)) return spacingMarks.get(label) ?? ("◌" + label);
-  return label ?? (printableCodes.has(code) ? "" : defaultLabels[code]);
+  return label ?? (printableCodes.has(code) ? "" : baseLabel(code, environment, form));
 }
 
 const noVariant = Promise.resolve(false);
@@ -206,18 +245,18 @@ const loadedShards = new Map();
 let shortcutLoad, catalogLoad, shardLoaders;
 
 function cacheManualVariant(id, variant) {
-  if (!forms.has(variant?.form) || !variant.labels) return false;
-  const geometry = geometryFor(variant.form, "");
-  const readLabel = (code) => Object.hasOwn(variant.labels, code) && validLabel(variant.labels[code])
-    ? variant.labels[code] : undefined;
-  if (!geometry.some(({ code }) => readLabel(code))) return false;
-  manualLayouts.set(id, makeModel(id, "manual", variant.form, geometry,
-    (code) => metadataLabel(code, readLabel(code))));
+  if (!forms.has(variant?.form) || !variant.labels || typeof variant.labels !== "object") return false;
+  const labels = Object.fromEntries(Object.entries(variant.labels).filter(([code, label]) =>
+    Object.hasOwn(defaultLabels, code) && validLabel(label)));
+  const bottomStyle = diagramBottom(variant.form, "pc", !!(labels.Lang1 || labels.Lang2));
+  if (!geometryFor(variant.form, bottomStyle, "pc").some(({ code }) => Object.hasOwn(labels, code))) return false;
+  manualLayouts.set(id, { form: variant.form, labels, sparse: true, models: new Map() });
   return true;
 }
 
 export function loadKeyboardLayoutCatalog() {
   catalogLoad ??= import("./keyboard-layout-catalog.js").then((module) => {
+    if (!Array.isArray(module.keyboardLayoutCatalog)) return [];
     shardLoaders = module.keyboardLayoutShards;
     for (const entry of module.keyboardLayoutCatalog) catalogById.set(entry.value, entry);
     return module.keyboardLayoutCatalog;
@@ -261,26 +300,30 @@ function compatibleForm(labels) {
 
 let lastSystemSignature, lastSystemModel;
 
-export function resolveKeyboardLayout(preference, snapshot) {
+export function resolveKeyboardLayout(preference, snapshot, platform) {
+  const environment = keyboardEnvironment(snapshot?.source, platform);
   const manual = manualLayouts.get(preference);
-  if (manual) return manual;
-  if (!sources.has(snapshot?.source) || !snapshot.labels || typeof snapshot.labels !== "object") return fallback;
+  if (manual) return presetModel(preference, "manual", manual, environment);
+  if (!sources.has(snapshot?.source) || !snapshot.labels || typeof snapshot.labels !== "object") {
+    return presetModel("us", "fallback", fallback, environment);
+  }
 
   const labels = new Map(Object.entries(snapshot.labels).filter(([code, label]) => (
     Object.hasOwn(defaultLabels, code) && validLabel(label)
   )));
   const form = forms.has(snapshot.form) ? snapshot.form : null;
   const drawForm = form ?? compatibleForm(labels);
-  const bottomStyle = labels.has("Lang1") || labels.has("Lang2") ? "language" : "";
-  const geometry = geometryFor(drawForm, bottomStyle);
+  const bottomStyle = diagramBottom(drawForm, environment, labels.has("Lang1") || labels.has("Lang2"));
+  const geometry = geometryFor(drawForm, bottomStyle, environment);
   const visibleLabels = geometry.filter(({ code }) => labels.has(code));
-  if (visibleLabels.length === 0) return fallback;
+  if (visibleLabels.length === 0) return presetModel("us", "fallback", fallback, environment);
   const dead = new Set(Array.isArray(snapshot.deadKeys) ? snapshot.deadKeys : []);
-  const signature = JSON.stringify([snapshot.source, form, drawForm, bottomStyle,
+  const signature = JSON.stringify([snapshot.source, form, drawForm, bottomStyle, environment,
     visibleLabels.map(({ code }) => [code, labels.get(code), dead.has(code)]),
   ]);
   if (signature === lastSystemSignature) return lastSystemModel;
   lastSystemSignature = signature;
-  lastSystemModel = makeModel(snapshot.source, "system", form, geometry, (code) => metadataLabel(code, labels.get(code)));
+  lastSystemModel = makeModel(snapshot.source, "system", form, geometry,
+    (code) => metadataLabel(code, labels.get(code), environment, drawForm));
   return lastSystemModel;
 }
