@@ -6,7 +6,7 @@ import {
 import { installStudio } from "./studio.js";
 import { installAutostartSettings } from "./autostart.js";
 import { applyTranslations, observeTranslations, setLanguage } from "./i18n.js";
-import { renderChristmasWorkshopCard } from "./pet-stage.js";
+import { createChristmasWorkshopPreview, renderChristmasWorkshopCard } from "./pet-stage.js";
 import { installUpdateSettings } from "./updates.js";
 
 const app = document.querySelector("#app");
@@ -32,6 +32,7 @@ try {
     workshopActions: {
       openGift: () => invoke("unwrap_christmas_gift"),
       renderCard: renderChristmasWorkshopCard,
+      createPreview: createChristmasWorkshopPreview,
     },
   });
   setLanguage(state.settings.language || "en");

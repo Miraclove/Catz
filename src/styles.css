@@ -1295,6 +1295,26 @@ body.tray-menu-shell::before { display: none; }
   border-top: 1px solid rgba(92, 73, 52, 0.075);
 }
 
+.workshop-setting-preview {
+  padding: 0 14px 10px;
+}
+
+#workshop-preview {
+  display: block;
+  width: min(100%, 320px);
+  height: auto;
+  margin-inline: auto;
+  border: 1px solid rgba(84, 111, 82, 0.19);
+  border-radius: 12px;
+  background:
+    radial-gradient(75% 84% at 53% 23%, #fffaf0, transparent),
+    linear-gradient(158deg, #e1e9da, #ede0c7);
+}
+
+#christmas-workshop-actions {
+  border-top: 1px solid rgba(92, 73, 52, 0.075);
+}
+
 .software-update-row {
   flex-wrap: wrap;
   row-gap: 10px;

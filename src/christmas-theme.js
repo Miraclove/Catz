@@ -7,6 +7,37 @@ const pine = "#315B49";
 const pineEdge = "#214438";
 
 export const christmasGiftBounds = { x: 389, y: 296, width: 103, height: 97 };
+export const workshopCordEnd = { x: 374, y: 320 };
+
+export function createWorkshopMotion() {
+  let target;
+  let progress = 0;
+  let origin = 0;
+  let startedAt = 0;
+
+  function sample(now) {
+    if (target === undefined || progress === target) return progress;
+    const elapsed = now - startedAt;
+    progress = target === 1
+      ? Math.min(1, Math.max(progress, origin + elapsed / 1280))
+      : Math.max(0, Math.min(progress, origin - elapsed / 560));
+    return progress;
+  }
+
+  return {
+    get running() { return target !== undefined && progress !== target; },
+    sample,
+    set(enabled, now, instant) {
+      const next = enabled ? 1 : 0;
+      if (target === undefined || instant) progress = next;
+      else if (target !== next) {
+        origin = progress;
+        startedAt = now;
+      }
+      target = next;
+    },
+  };
+}
 
 export function drawChristmasHat(context, [x, y], profile) {
   const halfWidth = 22 - 5 * profile;
@@ -95,7 +126,7 @@ const treeLights = [[94, 281], [120, 235], [77, 230], [117, 197], [86, 185]];
 const treeStar = new Path2D("M96 103 L100 112 L110 113 L103 120 L104 130 L96 125 L87 130 L89 120 L82 113 L92 112 Z");
 const treeStarFold = new Path2D("M96 107 L96 119 L87 115");
 
-export function drawChristmasTree(context, progress = 1) {
+export function drawChristmasTree(context, progress = 1, gift = 0) {
   shade(context, 96, 318, 41, 8);
   line(context, treeToDesk, pineEdge, 3.8);
   line(context, treeToDesk, "#8B8761", 1.45);
@@ -110,7 +141,7 @@ export function drawChristmasTree(context, progress = 1) {
   for (const bough of pineBoughs) paint(context, bough, foliage, pineEdge, 2.1);
   line(context, lightCord, "#B18C52", 1.7);
   for (const [index, [x, y]] of treeLights.entries()) {
-    drawWarmLight(context, x, y, lightLevel(progress, .48 + index * .045));
+    drawWarmLight(context, x, y, lightLevel(progress, .48 + index * .045), giftGlow(gift, .48 + index * .045));
   }
   const starLight = lightLevel(progress, .705);
   if (starLight < 1) paint(context, treeStar, "#9A8868", "#8C5D35", 1.65);
@@ -119,19 +150,27 @@ export function drawChristmasTree(context, progress = 1) {
   paint(context, treeStar, gold, "#8C5D35", 1.65);
   line(context, treeStarFold, "#FFF2C8", 1.5);
   context.restore();
+  if (starLight > 0) drawGlow(context, 96, 117, 25, starLight * (.36 + .24 * giftGlow(gift, .705)));
 }
 
 function lightLevel(progress, start) {
   return ease((progress - start) / .04);
 }
 
-function drawWarmLight(context, x, y, power) {
-  if (power > 0) {
-    const glow = context.createRadialGradient(x, y, 2, x, y, 12);
-    glow.addColorStop(0, `rgba(255,195,97,${.46 * power})`);
-    glow.addColorStop(1, "rgba(255,195,97,0)");
-    oval(context, x, y, 12, 12, glow);
-  }
+function giftGlow(progress, start) {
+  return lightLevel(progress, start) * (1 - lightLevel(progress, start + .08));
+}
+
+function drawGlow(context, x, y, radius, strength) {
+  if (strength <= 0) return;
+  const glow = context.createRadialGradient(x, y, 2, x, y, radius);
+  glow.addColorStop(0, `rgba(255,195,97,${strength})`);
+  glow.addColorStop(1, "rgba(255,195,97,0)");
+  oval(context, x, y, radius, radius, glow);
+}
+
+function drawWarmLight(context, x, y, power, replay) {
+  drawGlow(context, x, y, 14 + 7 * replay, power * (.46 + .21 * replay));
   oval(context, x, y, 5.3, 6, "#644433");
   if (power < 1) oval(context, x, y, 4, 4.6, "#857354");
   context.save();
@@ -146,7 +185,7 @@ const deskLights = [[376, 394], [321, 396], [267, 400], [207, 392], [153, 395]];
 const pineSprig = new Path2D("M-22 0 Q-14 -2 -23 -9 L-7 -5 L-10 -10 Q0 -8 8 -3 L6 -8 Q21 -5 24 0 Q13 6 2 7 L4 3 L-13 9 L-11 4 Z");
 const sprigStem = new Path2D("M-15 0 Q2 2 17 0");
 
-export function drawChristmasGarland(context, progress) {
+export function drawChristmasGarland(context, progress, gift = 0) {
   line(context, deskGarland, pineEdge, 4.6);
   line(context, deskGarland, "#AA8956", 1.5);
   for (const [x, y, lean] of [[164, 392, -.10], [239, 394, .10], [332, 393, -.12]]) {
@@ -158,23 +197,21 @@ export function drawChristmasGarland(context, progress) {
     context.restore();
   }
   for (const [index, [x, y]] of deskLights.entries()) {
-    drawWarmLight(context, x, y, lightLevel(progress, .29 + index * .032));
+    drawWarmLight(context, x, y, lightLevel(progress, .34 + index * .031), giftGlow(gift, .29 + index * .032));
   }
 }
 
-const pullRibbon = new Path2D("M374 321 C387 325 389 304 405 305 Q422 305 434 313");
+const pullCord = new Path2D("M376 394 C401 378 397 361 381 348 Q369 337 374 320");
 
-export function drawChristmasGiftRibbon(context, progress) {
-  if (progress >= .76) return;
-  const contact = lightLevel(progress, .28) * (1 - lightLevel(progress, .38));
-  line(context, pullRibbon, "#9E573B", 6);
-  line(context, pullRibbon, "#E9B56A", 3.7);
-  if (contact > 0) {
-    context.save();
-    context.globalAlpha *= contact;
-    line(context, pullRibbon, "#FFF0BF", 3.7);
-    context.restore();
-  }
+function drawWorkshopCord(context, progress, gift) {
+  const { x, y } = workshopCordEnd;
+  const contact = Math.max(giftGlow(progress, .31), giftGlow(gift, .28));
+  line(context, pullCord, "#69583F", 3.5);
+  line(context, pullCord, "#C69F62", 1.65);
+  drawGlow(context, x, y, 15, .6 * contact);
+  oval(context, x, y, 4.1, 5, "#79553B");
+  oval(context, x, y, 2.7, 3.7, "#C69F62");
+  withOpacity(context, contact, () => oval(context, x, y, 2.7, 3.7, gold));
 }
 
 const candyCane = new Path2D("M0 347 C-1 330 12 328 11 345 L7 389");
@@ -310,4 +347,45 @@ export function drawChristmasGift(context, progress, keepsake = "gingerbread") {
   drawPawTag(context);
   drawGiftLid(context, ease(progress / .65));
   context.restore();
+}
+
+function withOpacity(context, opacity, draw) {
+  if (opacity <= 0) return;
+  if (opacity === 1) {
+    draw();
+    return;
+  }
+  context.save();
+  context.globalAlpha *= opacity;
+  draw();
+  context.restore();
+}
+
+export function workshopHeadwear(progress) {
+  const opacity = ease((progress - .16) / .36);
+  if (opacity === 1) return drawChristmasHat;
+  if (opacity > 0) return (context, ...args) => withOpacity(context, opacity, () => drawChristmasHat(context, ...args));
+}
+
+export function drawChristmasWorkshop(context, progress, gift, drawDesk) {
+  if (progress === 0) {
+    drawDesk();
+    return;
+  }
+  const props = ease((progress - .045) / .22);
+  const giftStory = gift?.progress ?? 0;
+  withOpacity(context, props, () => {
+    drawChristmasTree(context, progress, giftStory);
+    drawWorkshopCord(context, progress, giftStory);
+  });
+  drawDesk(workshopHeadwear(progress));
+  withOpacity(context, props, () => drawChristmasGarland(context, progress, giftStory));
+
+  const landing = ease((progress - .735) / .245);
+  withOpacity(context, ease((progress - .735) / .14), () => {
+    context.save();
+    context.translate(0, -37 * (1 - landing));
+    drawChristmasGift(context, Math.max(0, (giftStory - .76) / .24), gift?.keepsake);
+    context.restore();
+  });
 }

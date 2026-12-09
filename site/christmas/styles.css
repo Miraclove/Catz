@@ -121,13 +121,11 @@ html.workshop-root {
   border-color: #eddbbb;
 }
 
-.workshop-page .pet-stage.has-workshop {
+.workshop-page .pet-stage::after {
+  z-index: 0;
   background: #b5cbbf url("./winter-post-window.webp") center / cover no-repeat;
-}
-
-.workshop-page .pet-stage.has-workshop::before,
-.workshop-page .pet-stage.has-workshop::after {
-  background: none;
+  mask-image: none;
+  opacity: var(--workshop-background-opacity, 0);
 }
 
 .workshop-page #pet {

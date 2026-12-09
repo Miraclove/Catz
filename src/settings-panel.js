@@ -113,7 +113,7 @@ const B={
 }, X={
   keyboardSound:!1, mouseSound:!1, keyboardTone:"mx-clear", mouseTone:"crisp", keyboardVolume:50, mouseVolume:50, breed:"black", handoverAnimation:!0, duelVoice:!0, scale:1, showKeyLabels:!1, showKeyBubbles:!0, privacyMode:!1, paused:!1, clickThrough:!1, alwaysOnTop:!0, reducedMotion:!1,
   christmasTheme: false,
-}, J="0.5.3", U="catz.preview.breed", j=["handoverAnimation", "duelVoice", "keyboardSound", "mouseSound"], f="__TAURI_INTERNALS__"in window, L=f&&navigator.platform.startsWith("Win");
+}, J="0.5.3", U="catz.preview.breed", j=["handoverAnimation", "duelVoice", "keyboardSound", "mouseSound", "reducedMotion", "paused"], f="__TAURI_INTERNALS__"in window, L=f&&navigator.platform.startsWith("Win");
 const isMac = f && navigator.platform.startsWith("Mac");
 class oe{
   cleanups=[];
@@ -502,7 +502,7 @@ function he(s){
   const monitoringPath = usesSystemPreferences
     ? "Security &amp; Privacy → Privacy → Input Monitoring"
     : "Privacy &amp; Security → Input Monitoring";
-  const e=n=>s.querySelector(n);let o={...X};const i=new A;let a,l=0,h;s.innerHTML=`<section class="settings-panel" id="settings" role="dialog" aria-labelledby="settings-title">
+  const e=n=>s.querySelector(n);let o={...X};const i=new A;let a,h;s.innerHTML=`<section class="settings-panel" id="settings" role="dialog" aria-labelledby="settings-title">
       <header class="panel-titlebar" data-tauri-drag-region>
         <span class="panel-title" id="settings-title">Settings</span>
         <button class="icon-button" id="close-settings" type="button" aria-label="Close settings">${
@@ -525,7 +525,23 @@ function he(s){
                 <button class="secondary-button" type="button" data-open-privacy>View Input Monitoring</button>
               </div>
             </div>` : ""}
-            <h3>Appearance &amp; motion</h3><div class="pref-group"><div class="pref-row"><label class="pref-label"for="breed">Cat breed</label>
+            <h3>Appearance &amp; motion</h3>
+            <div class="pref-group">
+              ${y("christmasTheme")}
+              ${workshopActions ? `<div class="workshop-setting-preview">
+                <canvas id="workshop-preview" width="980" height="666" role="img" aria-label="Christmas workshop"></canvas>
+              </div>
+              <div class="pref-row" id="christmas-workshop-actions" hidden>
+                <div>
+                  <div class="studio-inline">
+                    <button class="primary-button" type="button" id="workshop-open-gift">Open the gift</button>
+                    <button class="secondary-button" type="button" id="workshop-save-card">Write a Christmas card</button>
+                  </div>
+                  <p id="workshop-feedback" role="status"></p>
+                </div>
+              </div>` : ""}
+            </div>
+            <div class="pref-group"><div class="pref-row"><label class="pref-label"for="breed">Cat breed</label>
                 <select id="breed" class="breed-select" style="max-inline-size: 65%">
                   ${Object.entries(Y).map(([n,c])=>`<option value="${n}">${c}</option>`).join("")}
                 </select>
@@ -537,16 +553,6 @@ function he(s){
                   <output id="scale-value" for="scale">100%</output>
                 </div>
               </div>
-              ${y("christmasTheme")}
-              ${workshopActions ? `<div class="pref-row" id="christmas-workshop-actions" hidden>
-                <div>
-                  <div class="studio-inline">
-                    <button class="primary-button" type="button" id="workshop-open-gift">Open the gift</button>
-                    <button class="secondary-button" type="button" id="workshop-save-card">Write a Christmas card</button>
-                  </div>
-                  <p id="workshop-feedback" role="status"></p>
-                </div>
-              </div>` : ""}
               ${y("reducedMotion")}
             </div>
             <div class="pref-group">
@@ -636,6 +642,11 @@ function he(s){
   const updateInputMonitoring = isMac ? mountInputMonitoring(e, usesSystemPreferences) : null;
   const workshopControls = e("#christmas-workshop-actions");
   const workshopFeedback = e("#workshop-feedback");
+  const workshopToggle = e('[data-setting="christmasTheme"]');
+  const workshopPreview = workshopActions?.createPreview?.(e("#workshop-preview"));
+  let committedSettings = o;
+  let settingsQueue = Promise.resolve();
+  const pendingMotionPreferences = new Set();
   if (workshopControls) {
     const openGift = e("#workshop-open-gift");
     const saveCard = e("#workshop-save-card");
@@ -749,24 +760,42 @@ function he(s){
       r.setAttribute("aria-checked", String(o[p]))
     }
     e('[data-setting="duelVoice"]').disabled = !o.handoverAnimation || o.reducedMotion;
+    workshopPreview?.sync(o);
     if (workshopControls) {
+      const focusedAction = workshopControls.contains(document.activeElement);
+      const hadEditor = !!document.querySelector(".christmas-card-editor[open]");
       workshopControls.hidden = o.christmasTheme !== true;
       if (workshopControls.hidden) workshopFeedback.replaceChildren();
       syncWorkshopCardEditor();
+      if (workshopControls.hidden && (focusedAction || hadEditor && document.activeElement === document.body)) {
+        workshopToggle.focus({ preventScroll: true });
+      }
     }
     const c=Math.round(o.scale*100);
     u.value=String(c), N(c), a&&R(a)
   }
-  async function $(n){
-    const c=++l;
-    try{
-      const r=await w.updateSettings(n);
-      c===l&&M(r)
+  function syncSettings(next) {
+    committedSettings = next;
+    M(Object.assign({}, next, ...pendingMotionPreferences));
+  }
+  function $(patch) {
+    const affectsMotion = ["christmasTheme", "reducedMotion", "paused"].some(key => Object.hasOwn(patch, key));
+    if (affectsMotion) {
+      pendingMotionPreferences.add(patch);
+      syncSettings(committedSettings);
     }
-    catch(r){
-      v(r), M(o)
-    }
-    
+    // Keep rapid switches in activation order across native settings broadcasts.
+    settingsQueue = settingsQueue.then(async () => {
+      let next;
+      try {
+        next = await w.updateSettings(patch);
+      } catch (error) {
+        v(error);
+      } finally {
+        pendingMotionPreferences.delete(patch);
+        syncSettings(next ?? committedSettings);
+      }
+    });
   }
   function R(state){
     const { permissions } = state;
@@ -832,6 +861,7 @@ function he(s){
     }), e(`#${n}-preview`).addEventListener("click", p)
   }
   function W(options){
+    if (!f) workshopPreview?.dispose();
     i.dispose(), t(options);
     syncWorkshopCardEditor();
   }
@@ -866,7 +896,7 @@ function he(s){
   }), e("#quit").addEventListener("click", ()=>{
     f?w.quit().catch(v):k("You can close this tab to leave the browser preview.")
   }), {
-    setSettings:M, setStatus:ee, report:v
+    setSettings:syncSettings, setStatus:ee, report:v
   }
   
 }
