@@ -8,6 +8,7 @@ mod autostart;
 mod commands;
 mod desktop;
 mod input;
+mod keyboard_layout;
 mod labels;
 mod mcp;
 #[cfg(all(target_os = "macos", feature = "mac-app-store"))]
@@ -67,6 +68,7 @@ fn main() {
             native_canvas::set_native_overlay_regions,
             commands::get_state,
             commands::get_settings_state,
+            keyboard_layout::get_keyboard_layout,
             autostart::get_autostart,
             autostart::set_autostart,
             commands::update_settings,

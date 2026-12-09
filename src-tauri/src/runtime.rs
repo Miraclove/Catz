@@ -10,6 +10,7 @@ use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 use crate::desktop::cat_screen_edge;
 use crate::input::{self, InputState, Pulse, RawInput};
+use crate::keyboard_layout::{self, Snapshot};
 use crate::platform;
 use crate::presence::{Presence, PresenceAction};
 use crate::settings::{self, Settings, WindowPos};
@@ -77,6 +78,11 @@ struct Inner {
     app: AppHandle,
     store_path: PathBuf,
     settings: Mutex<Settings>,
+    keyboard_layout: Mutex<Option<Snapshot>>,
+    #[cfg(target_os = "macos")]
+    keyboard_layout_probe: Mutex<keyboard_layout::Probe>,
+    #[cfg(target_os = "macos")]
+    keyboard_layout_refresh_pending: AtomicBool,
     window_pos: Mutex<Option<WindowPos>>,
     input: Mutex<InputState>,
     regions: Mutex<Vec<HitRegion>>,
@@ -119,6 +125,11 @@ impl Runtime {
                 app,
                 store_path,
                 settings: Mutex::new(loaded.settings),
+                keyboard_layout: Mutex::new(None),
+                #[cfg(target_os = "macos")]
+                keyboard_layout_probe: Mutex::new(keyboard_layout::Probe::new()),
+                #[cfg(target_os = "macos")]
+                keyboard_layout_refresh_pending: AtomicBool::new(false),
                 window_pos: Mutex::new(loaded.window),
                 input: Mutex::new(InputState::default()),
                 regions: Mutex::new(Vec::new()),
@@ -152,6 +163,64 @@ impl Runtime {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .clone()
+    }
+
+    pub(crate) fn keyboard_layout(&self) -> Option<Snapshot> {
+        self.inner
+            .keyboard_layout
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    fn publish_keyboard_layout(&self, snapshot: Option<Snapshot>) {
+        {
+            let mut layout = self
+                .inner
+                .keyboard_layout
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            self.clear_keyboard_input();
+            layout.clone_from(&snapshot);
+        }
+        let _ = self.inner.app.emit(keyboard_layout::EVENT, snapshot);
+        self.emit_frame();
+    }
+
+    fn clear_keyboard_input(&self) {
+        self.inner
+            .input
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear_keyboard();
+    }
+
+    #[cfg(target_os = "macos")]
+    fn refresh_keyboard_layout_on_main_thread(&self) {
+        let pending = &self.inner.keyboard_layout_refresh_pending;
+        if pending.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let runtime = self.clone();
+        // TIS reads the AppKit input context. Keep at most one refresh queued.
+        let scheduled = self.inner.app.run_on_main_thread(move || {
+            let snapshot = runtime
+                .inner
+                .keyboard_layout_probe
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .refresh(Instant::now());
+            if let Some(snapshot) = snapshot {
+                runtime.publish_keyboard_layout(snapshot);
+            }
+            runtime
+                .inner
+                .keyboard_layout_refresh_pending
+                .store(false, Ordering::Release);
+        });
+        if scheduled.is_err() {
+            pending.store(false, Ordering::Release);
+        }
     }
 
     pub fn status(&self) -> Status {
@@ -273,11 +342,25 @@ impl Runtime {
         std::thread::Builder::new()
             .name("catz-frame-ticker".into())
             .spawn(move || {
+                #[cfg(not(target_os = "macos"))]
+                let mut keyboard_layout = keyboard_layout::Probe::new();
+                #[cfg(target_os = "macos")]
+                let mut next_layout_refresh = Instant::now();
                 let mut last_emit = Instant::now() - Duration::from_secs(1);
                 #[cfg(target_os = "macos")]
                 let mut last_permission_check = Instant::now();
                 loop {
                     std::thread::sleep(Duration::from_millis(16));
+                    let now = Instant::now();
+                    #[cfg(not(target_os = "macos"))]
+                    if let Some(snapshot) = keyboard_layout.refresh(now) {
+                        runtime.publish_keyboard_layout(snapshot);
+                    }
+                    #[cfg(target_os = "macos")]
+                    if now >= next_layout_refresh {
+                        next_layout_refresh = now + keyboard_layout::REFRESH_INTERVAL;
+                        runtime.refresh_keyboard_layout_on_main_thread();
+                    }
                     // AppKit can finish tracking a window drag without a global event tap.
                     #[cfg(target_os = "macos")]
                     if runtime.is_dragging() && !platform::primary_mouse_button_pressed() {
@@ -290,7 +373,7 @@ impl Runtime {
                             runtime.emit_status();
                         }
                     }
-                    let expired = runtime.presence().expired(Instant::now());
+                    let expired = runtime.presence().expired(now);
                     if let Some(id) = expired {
                         runtime.finish_pet_motion(id);
                     }
@@ -402,25 +485,28 @@ impl Runtime {
     }
 
     pub fn update_settings(&self, patch: &Value) -> Result<Settings, String> {
-        let old = self.settings();
-        let next = old.merged_with(patch)?;
-        if next == old {
-            return Ok(next);
-        }
-        {
+        let (next, layout_changed) = {
             let mut settings = self
                 .inner
                 .settings
                 .lock()
                 .unwrap_or_else(|e| e.into_inner());
+            let next = settings.merged_with(patch)?;
+            if next == *settings {
+                return Ok(next);
+            }
+            let layout_changed = next.keyboard_layout != settings.keyboard_layout;
             *settings = next.clone();
-        }
+            (next, layout_changed)
+        };
         if next.paused || next.privacy_mode {
             self.inner
                 .input
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .clear();
+        } else if layout_changed {
+            self.clear_keyboard_input();
         }
         self.apply_window_settings(&next);
         self.save_now();
@@ -661,14 +747,15 @@ impl Runtime {
     }
 
     pub fn flush_settings(&self) -> Result<(), String> {
-        let settings = self.settings();
-        let position = self.saved_window_position();
-        settings::save(&self.inner.store_path, &settings, position)?;
-        *self
+        let mut last_save = self
             .inner
             .last_save
             .lock()
-            .unwrap_or_else(|e| e.into_inner()) = Instant::now();
+            .unwrap_or_else(|e| e.into_inner());
+        let settings = self.settings();
+        let position = self.saved_window_position();
+        settings::save(&self.inner.store_path, &settings, position)?;
+        *last_save = Instant::now();
         Ok(())
     }
 
