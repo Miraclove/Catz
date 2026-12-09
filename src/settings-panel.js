@@ -529,7 +529,7 @@ function he(s){
             <div class="pref-group">
               ${y("christmasTheme")}
               ${workshopActions ? `<div class="workshop-setting-preview">
-                <canvas id="workshop-preview" width="980" height="666" role="img" aria-label="Christmas workshop"></canvas>
+                <canvas id="workshop-preview" width="980" height="728" role="img" aria-label="Christmas workshop"></canvas>
               </div>
               <div class="pref-row" id="christmas-workshop-actions" hidden>
                 <div>

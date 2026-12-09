@@ -2309,8 +2309,9 @@ export function createChristmasWorkshopPreview(canvas) {
       paintedAppearance = appearance;
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.clearRect(0, 0, canvas.width, canvas.height);
-      context.setTransform(canvas.width / 490, 0, 0, canvas.height / 333, 0, 0);
-      context.translate(-29, -77);
+      const scale = canvas.width / 490;
+      context.setTransform(scale, 0, 0, scale, 0, 0);
+      context.translate(-29, -46);
       context.lineJoin = context.lineCap = "round";
       const pose = reactToWorkshop(wt, progress);
       drawChristmasWorkshop(context, progress, null, (headwear) => {
