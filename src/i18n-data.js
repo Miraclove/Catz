@@ -360,6 +360,7 @@ export const SOURCE = [
   "Turn on Catz",
   "Quit & Reopen",
   "Catz processes keyboard and mouse activity in memory on this device.",
+  "Santa hat",
 ];
 
 export const TRANSLATIONS = {
@@ -725,6 +726,7 @@ export const TRANSLATIONS = {
     "开启 Catz",
     "退出并重新打开",
     "Catz 仅在本设备的内存中处理键盘和鼠标活动。",
+    "圣诞帽",
   ],
   "ja": [
     "Codex のタスク",
@@ -1088,6 +1090,7 @@ export const TRANSLATIONS = {
     "Catz をオンにする",
     "終了して開き直す",
     "Catz はキーボードとマウスの操作をこのデバイスのメモリ内で処理します。",
+    "サンタ帽",
   ],
   "ko": [
     "Codex 작업",
@@ -1451,6 +1454,7 @@ export const TRANSLATIONS = {
     "Catz 켜기",
     "종료 후 다시 열기",
     "Catz는 키보드와 마우스 동작을 이 기기의 메모리에서 처리합니다.",
+    "산타 모자",
   ],
   "es": [
     "Tarea de Codex",
@@ -1814,6 +1818,7 @@ export const TRANSLATIONS = {
     "Activa Catz",
     "Sal y vuelve a abrir",
     "Catz procesa en memoria la actividad del teclado y el ratón en este dispositivo.",
+    "Gorro de Papá Noel",
   ],
   "fr": [
     "Tâche Codex",
@@ -2177,6 +2182,7 @@ export const TRANSLATIONS = {
     "Activez Catz",
     "Quittez et rouvrez",
     "Catz traite l’activité du clavier et de la souris en mémoire sur cet appareil.",
+    "Bonnet de Noël",
   ],
   "de": [
     "Codex-Aufgabe",
@@ -2540,6 +2546,7 @@ export const TRANSLATIONS = {
     "Catz aktivieren",
     "Beenden und erneut öffnen",
     "Catz verarbeitet Tastatur- und Mausaktivität im Arbeitsspeicher dieses Geräts.",
+    "Weihnachtsmütze",
   ],
   "pt-BR": [
     "Tarefa do Codex",
@@ -2903,5 +2910,6 @@ export const TRANSLATIONS = {
     "Ative o Catz",
     "Encerre e reabra",
     "O Catz processa a atividade do teclado e do mouse na memória deste dispositivo.",
+    "Gorro de Papai Noel",
   ]
 };

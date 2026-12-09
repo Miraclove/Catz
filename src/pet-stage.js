@@ -5,6 +5,7 @@ from "./settings-panel.js";
 import { CatzPluginHost } from "./plugin-host.js";
 import { drawFaceMarkings, fillFurMarking, hasFaceMarkings } from "./face-markings.js";
 import { drawBackMarkings, flankDepth } from "./back-markings.js";
+import { drawChristmasHat } from "./christmas-theme.js";
 import { applyTranslations, observeTranslations, setLanguage, setLocalizedAttribute, setLocalizedText, t as translate } from "./i18n.js";
 import { watchForUpdates } from "./updates.js";
 import { createDeskDevices } from "./desk-devices.js";
@@ -877,7 +878,7 @@ function drawEarCoat(context, silhouette, ears, coat, pose, profile, morph){
     context.restore();
   }
 }
-function nn(t, e, n, s=0, o=0, i, mirror=false){
+function nn(t, e, n, { tension:s=0, profile:o=0, torso:i, mirror=false, drawHeadwear } = {}){
   t.save();
   const markedFace=hasFaceMarkings(n), softFur=markedFace||Array.isArray(n.faceMarkings);
   const r=kt(e);
@@ -887,6 +888,7 @@ function nn(t, e, n, s=0, o=0, i, mirror=false){
   }
   =_e(e.headYaw, e.headPitch), c=(v, L, B)=>o===0?v:[v[0]+(L-v[0])*o, v[1]+(B-v[1])*o], f=Jt(a, -1, e.earLeft), p=Jt(a, 1, e.earRight);
   o>0&&(f.temple=c(f.temple, -46, 9), f.outer=c(f.outer, -35, -7), f.outerBase=c(f.outerBase, -37, -17), f.outerTip=c(f.outerTip, -40, -51), f.tip=c(f.tip, -34, -55), f.innerTip=c(f.innerTip, -29, -59), f.innerBase=c(f.innerBase, -10, -43), f.inner=c(f.inner, 1, -32), p.inner=c(p.inner, -7, -42), p.innerBase=c(p.innerBase, -4, -52), p.innerTip=c(p.innerTip, 1, -66), p.tip=c(p.tip, 9, -62), p.outerTip=c(p.outerTip, 15, -60), p.outerBase=c(p.outerBase, 27, -42), p.outer=c(p.outer, 30, -32), p.temple=c(p.temple, 44, -22));
+  const crown = c(h, -2, -38);
   const g=new Path2D, x=c(l(-49, 42, 5), -34, 47);
   g.moveTo(...x);
   if(softFur){
@@ -897,14 +899,14 @@ function nn(t, e, n, s=0, o=0, i, mirror=false){
   const face=softFur ? new Path2D(g) : g;
   if(softFur){
     face.quadraticCurveTo(...c(f.point(33, -27), -17, -26), ...f.inner);
-    face.quadraticCurveTo(...c(h, -2, -38), ...p.inner);
+    face.quadraticCurveTo(...crown, ...p.inner);
     face.quadraticCurveTo(...c(p.point(33, -27), 15, -33), ...p.outer);
   }
   t.strokeStyle=softFur ? _(n.edge, n.fur, .4) : n.edge;
   const y=new Path2D;
-  y.moveTo(...f.outer), bt(y, f, !0), y.quadraticCurveTo(...c(h, -2, -38), ...p.inner), bt(y, p, !1);
+  y.moveTo(...f.outer), bt(y, f, !0), y.quadraticCurveTo(...crown, ...p.inner), bt(y, p, !1);
   const b=c(l(49, 40, 5), 39, 24), m=c(l(61, 23, 0), 46, -4);
-  bt(g, f, !0), g.quadraticCurveTo(...c(h, -2, -38), ...p.inner), bt(g, p, !1);
+  bt(g, f, !0), g.quadraticCurveTo(...crown, ...p.inner), bt(g, p, !1);
   for(const contour of softFur ? [y, g, face] : [y, g]){
     if(softFur){
       contour.bezierCurveTo(...p.temple, ...m, ...c(l(56, 30, 1), 41, 15));
@@ -1023,6 +1025,19 @@ function nn(t, e, n, s=0, o=0, i, mirror=false){
   }
   t.lineWidth=1.35;
   for(const[v, L]of[[E, 1-o*o], [k, 1]])L!==0&&(t.save(), t.globalAlpha*=L, t.strokeStyle=n.tabby?"#f2e4cd":"#676269", t.stroke(v), t.clip(g), t.strokeStyle=n.whisker, t.stroke(v), t.restore());
+  if (drawHeadwear) {
+    const anchor = W(W(f.inner, crown, .5), W(crown, p.inner, .5), .5);
+    // Keep the ears in front of the hat, including where they overlap in profile.
+    for (const ear of [f, p]) {
+      const outsideEar = new Path2D();
+      outsideEar.rect(-350, -350, 700, 700);
+      outsideEar.moveTo(...ear.outer);
+      bt(outsideEar, ear, true);
+      outsideEar.closePath();
+      t.clip(outsideEar, "evenodd");
+    }
+    drawHeadwear(t, anchor, o);
+  }
   t.restore()
 }
 function W(t, e, n){
@@ -1452,7 +1467,7 @@ function gs(t, e, n, s){
   }
   return t.save(), s.tabby?dn(t, a, T):T<1&&(t.clip(a), t.globalAlpha*=T*T*(3-2*T)), xt(t, e, n, s, !0), t.restore(), xt(t, e, n, s, !1), a
 }
-function bs(t, e, s=Dt[e.breed]){
+function bs(t, e, s=Dt[e.breed], drawHeadwear){
   const n=ln(e,s), o=e.heading<0?-1:1;
   t.save(), t.translate(e.x, e.y), t.scale(o, 1), ps(t, e, s, n);
   const i=n.landingArms?gs(t, e, n, s):xs(t, e, n, s), r=i&&{
@@ -1465,7 +1480,7 @@ function bs(t, e, s=Dt[e.breed]){
       x:Math.abs(e.look)*10, y:e.pitch*10
     }
     
-  }, s, e.tension, n.profile, r, mirror), t.restore()
+  }, s, { tension: e.tension, profile: n.profile, torso: r, mirror, drawHeadwear }), t.restore()
 }
 function xs(t, e, n, s){
   const o=nt(e, n, !0, !0), i=ht(e, n, !0);
@@ -1582,14 +1597,14 @@ function Ms(t, e){
   }
   
 }
-function drawSeatedForeground(context, pose, coat, torso){
+function drawSeatedForeground(context, pose, coat, torso, drawHeadwear){
   for(const side of ["left", "right"]){
     const {start, control, paw, grip}=Ms(pose, side);
     ns(context, start, control, paw, grip, coat, 0, side==="right", torso);
   }
-  nn(context, pose, coat);
+  nn(context, pose, coat, { drawHeadwear });
 }
-function drawSeatedScene(context, pose, coat, input, settings, time){
+function drawSeatedScene(context, pose, coat, input, settings, time, drawHeadwear){
   let torso;
   if(pose){
     ts(context, pose, coat);
@@ -1597,7 +1612,7 @@ function drawSeatedScene(context, pose, coat, input, settings, time){
   }
   Qn(context, input, settings, time);
   Zn(context, input, time);
-  if(pose)drawSeatedForeground(context,pose,coat,torso);
+  if(pose)drawSeatedForeground(context,pose,coat,torso,drawHeadwear);
 }
 
 function drawGroundShadow(context, x, y, width, height, opacity){
@@ -1717,7 +1732,7 @@ function paintSeated(ctx, coat, t, pose, options = {}) {
   const torso = en(ctx, pose, coat);
   if (options.devices) options.devices();
   frontPaws(ctx, pose, coat, torso, options.elbows);
-  nn(ctx, pose, coat);
+  nn(ctx, pose, coat, { drawHeadwear: options.drawHeadwear });
 }
 
 function walkDistance(t, start, end, distance) {
@@ -1735,7 +1750,7 @@ function footfall(distance, offset, amount, cycle = 128) {
   return { x: M(-reach, reach, q(swing)) * amount, y: -18 * Math.sin(Math.PI * swing) ** 1.25 * amount };
 }
 
-function paintWalkingRig(ctx, coat, t, pose, distance, face, { profile = 1, tailMotion = 1, head, tail, reach, edgeMotion = false } = {}) {
+function paintWalkingRig(ctx, coat, t, pose, distance, face, { profile = 1, tailMotion = 1, head, tail, reach, edgeMotion = false, drawHeadwear } = {}) {
   const { stand, stride, direction, opacity } = pose;
   if (opacity <= 0) return;
   const rig = ln(pose, coat);
@@ -1765,11 +1780,11 @@ function paintWalkingRig(ctx, coat, t, pose, distance, face, { profile = 1, tail
   ctx.translate(M(head?.x ?? rig.headX, rig.headX, turn), M(head?.y ?? rig.headY, rig.headY, turn));
   ctx.rotate(M(head?.roll ?? rig.nod, rig.nod, turn));
   ctx.translate(-catX, -126);
-  nn(ctx, restingPose(t, face), coat, 0, rig.profile * profile * turn, torso, direction < 0);
+  nn(ctx, restingPose(t, face), coat, { profile: rig.profile * profile * turn, torso, mirror: direction < 0, drawHeadwear });
   ctx.restore();
 }
 
-function paintWalk(ctx, coat, t, start, end, route, crouch = 0) {
+function paintWalk(ctx, coat, t, start, end, route, { crouch = 0, drawHeadwear } = {}) {
   const distance = walkDistance(t, start + .06, end, route.distance);
   const stand = range(t, start, start + .30);
   const heading = range(t, start + .075, start + .42);
@@ -1787,10 +1802,10 @@ function paintWalk(ctx, coat, t, start, end, route, crouch = 0) {
     gaze: { x: 4 * (crouch ? heading : 1) - 7 * lookBack, y: crouch ? -heading : -1 },
     closed: beat(t, start + .2, start + .27, start + .29, start + .37),
     breath: crouch ? 0 : .7 * Math.sin(t * 5), earRight: 4 * (crouch ? stand : 1) * Math.sin(t * 8),
-  }, { profile: 1 - .4 * lookBack, tailMotion: crouch ? stand : 1, edgeMotion: crouch > 0 });
+  }, { profile: 1 - .4 * lookBack, tailMotion: crouch ? stand : 1, edgeMotion: crouch > 0, drawHeadwear });
 }
 
-function farewell(ctx, coat, t, route, live) {
+function farewell(ctx, coat, t, route, live, drawHeadwear) {
   const start = .69;
   if (t < start) {
     const attention = range(t, .12, .58);
@@ -1803,9 +1818,9 @@ function farewell(ctx, coat, t, route, live) {
       earRight: 8 * beat(t, .07, .19, .27, .48),
     });
     const swinging = blendSeatedPose(live, pose, range(t, 0, .19));
-    paintSeated(ctx, coat, t, swinging, { devices: () => deskProps(ctx, swinging) });
+    paintSeated(ctx, coat, t, swinging, { devices: () => deskProps(ctx, swinging), drawHeadwear });
   } else {
-    paintWalk(ctx, coat, t, start, 1.98, route);
+    paintWalk(ctx, coat, t, start, 1.98, route, { drawHeadwear });
     ctx.save();
     ctx.globalAlpha *= 1 - range(t, 1.88, 2.10);
     deskProps(ctx);
@@ -1819,7 +1834,7 @@ function placePaw(home, contact, grip, lift) {
   return paw;
 }
 
-function paintApproach(ctx, coat, t, route) {
+function paintApproach(ctx, coat, t, route, drawHeadwear) {
   const remaining = walkDistance(1.28 - t, 0, 1.22, route.distance);
   const distance = route.distance - remaining;
   const stand = 1 - range(t, 1.03, approachTime);
@@ -1835,7 +1850,7 @@ function paintApproach(ctx, coat, t, route) {
   paintWalkingRig(ctx, coat, t, pose, distance, {
     headYaw: pose.look, headPitch: pose.pitch, gaze: { x: 4.2 * heading, y: -heading },
     closed: beat(t, 1.13, 1.19, 1.21, 1.29), earRight: 3.2 * heading * Math.sin(t * 8),
-  }, { tailMotion: stand });
+  }, { tailMotion: stand, drawHeadwear });
 }
 
 function getDeskDevices() {
@@ -1846,9 +1861,9 @@ function getDeskDevices() {
   });
 }
 
-function arrival(ctx, coat, t, route) {
+function arrival(ctx, coat, t, route, drawHeadwear) {
   if (t < approachTime) {
-    paintApproach(ctx, coat, t, route);
+    paintApproach(ctx, coat, t, route, drawHeadwear);
     return;
   }
 
@@ -1882,6 +1897,7 @@ function arrival(ctx, coat, t, route) {
   devices.shadow(ctx, keyboard, range(t, 1.77, 2.24));
   devices.shadow(ctx, mouse, range(t, 2.71, 3.04));
   paintSeated(ctx, coat, t, pose, {
+    drawHeadwear,
     elbows: {
       left: { x: 12 * leanToMouse, y: 13 * mouseGripAmount },
       right: { x: 9 * leanToKeyboard, y: 21 * keyboardGripAmount },
@@ -1972,7 +1988,7 @@ function peekAt({ kind, duration }, t, remaining) {
 }
 
 const peekingTailPoints = [[70, 303], [50, 309], [28, 309], [11, 291], [-2, 260], [-31, 253], [-48, 264]];
-function paintPeekingCat(ctx, coat, edge, outward, { seconds, scout: gesture, reach, lookTarget, returnSeconds }) {
+function paintPeekingCat(ctx, coat, edge, outward, { seconds, scout: gesture, reach, lookTarget, returnSeconds }, drawHeadwear) {
   const t = reach ? (reach.cancelAt ?? seconds) - reach.start : 0;
   const remaining = reach?.cancelAt == null ? 1 : 1 - range(seconds, reach.cancelAt, reach.cancelAt + peekPullBackTime);
   const waiting = seconds - gesture.start;
@@ -2034,10 +2050,11 @@ function paintPeekingCat(ctx, coat, edge, outward, { seconds, scout: gesture, re
     tailMotion: stand,
     reach: paw ? { amount: paw, target: { x: (reach.target.x - x) * -outward, y: reach.target.y - floor - lift } } : null,
     edgeMotion: true,
+    drawHeadwear,
   });
 }
 
-function paintEdgeMotion(ctx, coat, settings, playback, currentPose, time) {
+function paintEdgeMotion(ctx, coat, settings, playback, currentPose, time, drawHeadwear) {
   const { seconds, edge, live, returnSeconds } = playback;
   const outward = edge.side === "right" ? 1 : -1;
   const x = edgeModelX(edge, settings.scale);
@@ -2055,24 +2072,24 @@ function paintEdgeMotion(ctx, coat, settings, playback, currentPose, time) {
       : blendSeatedPose(desk, currentPose, range(returnSeconds, peekSeatTime, peekReturnTime));
     drawGroundShadow(ctx, 229, floor, 75, 6, .23);
     drawDeskShadows(ctx, seated);
-    drawSeatedScene(ctx, seated, coat, seated, settings, time);
+    drawSeatedScene(ctx, seated, coat, seated, settings, time, drawHeadwear);
   } else {
     if (seconds < peekWalkTime) {
       const route = motionRoute(settings, edge, edge.side);
-      paintWalk(ctx, coat, seconds, peekLeaveTime, peekWalkTime, route, .32);
+      paintWalk(ctx, coat, seconds, peekLeaveTime, peekWalkTime, route, { crouch: .32, drawHeadwear });
     } else {
-      paintPeekingCat(ctx, coat, x, outward, playback);
+      paintPeekingCat(ctx, coat, x, outward, playback, drawHeadwear);
     }
     deskProps(ctx, desk, settings, time);
   }
   ctx.restore();
 }
 
-function paintPresence(ctx, coat, settings, playback, currentPose, time) {
+function paintPresence(ctx, coat, settings, playback, currentPose, time, drawHeadwear) {
   const { motion, edge, seconds, live } = playback;
-  if (motion === "arrival") arrival(ctx, coat, seconds, motionRoute(settings, edge, "left"));
-  else if (motion === "peek" && edge) paintEdgeMotion(ctx, coat, settings, playback, currentPose, time);
-  else farewell(ctx, coat, seconds, motionRoute(settings, edge, edge?.side ?? "right"), live);
+  if (motion === "arrival") arrival(ctx, coat, seconds, motionRoute(settings, edge, "left"), drawHeadwear);
+  else if (motion === "peek" && edge) paintEdgeMotion(ctx, coat, settings, playback, currentPose, time, drawHeadwear);
+  else farewell(ctx, coat, seconds, motionRoute(settings, edge, edge?.side ?? "right"), live, drawHeadwear);
 }
 
 function paletteFromProfile(cat){
@@ -2230,9 +2247,10 @@ class Ts{
   }
   draw(e, n, s, o=null, playback=null){
     const i=this.ctx, r=this.canvas.width/C.width;
+    const drawHeadwear = n.christmasTheme === true ? drawChristmasHat : undefined;
     i.setTransform(r, 0, 0, r, 0, 0), i.clearRect(0, 0, C.width, C.height), i.save(), i.translate(C.anchorX, C.anchorY), i.scale(n.scale*ut, n.scale*ut), i.translate(-230, -405), i.lineJoin="round", i.lineCap="round";
     if(playback){
-      paintPresence(i, Dt[n.breed], n, playback, e, s);
+      paintPresence(i, Dt[n.breed], n, playback, e, s, drawHeadwear);
       i.restore();
       return;
     }
@@ -2251,10 +2269,10 @@ class Ts{
       =o;
       i.save(), i.clip(a);
       const c=u&&u.y>d.y?[d, u]:[u, d];
-      for(const f of c)f&&(f.stand>0?bs(i, f):(l=an(f, e), h=Dt[f.breed]));
+      for(const f of c)f&&(f.stand>0?bs(i, f, Dt[f.breed], drawHeadwear):(l=an(f, e), h=Dt[f.breed]));
       i.restore()
     }
-    drawSeatedScene(i, l, h, e, n, s);
+    drawSeatedScene(i, l, h, e, n, s, drawHeadwear);
     !o&&n.showKeyBubbles&&!e.privacy&&!e.paused&&this.drawBubbles(e, s), !o&&e.sleeping&&this.drawSleep(n.reducedMotion?0:e.time), i.restore()
   }
   roundRect(e, n, s, o, i, r, a){

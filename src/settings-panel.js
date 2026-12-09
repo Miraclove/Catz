@@ -111,7 +111,8 @@ const B={
 }, H={
   crisp:"Crisp Click", g502:"Logitech G502"
 }, X={
-  keyboardSound:!1, mouseSound:!1, keyboardTone:"mx-clear", mouseTone:"crisp", keyboardVolume:50, mouseVolume:50, breed:"black", handoverAnimation:!0, duelVoice:!0, scale:1, showKeyLabels:!1, showKeyBubbles:!0, privacyMode:!1, paused:!1, clickThrough:!1, alwaysOnTop:!0, reducedMotion:!1
+  keyboardSound:!1, mouseSound:!1, keyboardTone:"mx-clear", mouseTone:"crisp", keyboardVolume:50, mouseVolume:50, breed:"black", handoverAnimation:!0, duelVoice:!0, scale:1, showKeyLabels:!1, showKeyBubbles:!0, privacyMode:!1, paused:!1, clickThrough:!1, alwaysOnTop:!0, reducedMotion:!1,
+  christmasTheme: false,
 }, J="0.5.3", U="catz.preview.breed", j=["handoverAnimation", "duelVoice", "keyboardSound", "mouseSound"], f="__TAURI_INTERNALS__"in window, L=f&&navigator.platform.startsWith("Win");
 const isMac = f && navigator.platform.startsWith("Mac");
 class oe{
@@ -204,6 +205,7 @@ class ne{
       const i=localStorage.getItem(U);
       i&&Object.hasOwn(Y, i)&&(this.settings.breed=i);
       const a=d=>localStorage.getItem("catz.preview."+d), l=a("keyboardTone"), h=a("mouseTone");
+      this.settings.christmasTheme = a("christmasTheme") === "true";
       l&&Object.hasOwn(z, l)&&(this.settings.keyboardTone=l), h&&Object.hasOwn(H, h)&&(this.settings.mouseTone=h);
       for(const d of["keyboardVolume", "mouseVolume"]){
         const u=a(d), g=Number(u);
@@ -262,7 +264,7 @@ class ne{
     };
     try{
       t.breed&&localStorage.setItem(U, t.breed);
-      for(const e of[...j, "keyboardTone", "mouseTone", "keyboardVolume", "mouseVolume"])t[e]!==void 0&&localStorage.setItem("catz.preview."+e, String(t[e]))
+      for(const e of[...j, "keyboardTone", "mouseTone", "keyboardVolume", "mouseVolume", "christmasTheme"])t[e]!==void 0&&localStorage.setItem("catz.preview."+e, String(t[e]))
     }
     catch{
       
@@ -396,6 +398,7 @@ const we='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19.5
   duelVoice:["Handover sound"],
   alwaysOnTop:["Always on top"],
   clickThrough:["Mouse passthrough", "Click the leaf on the cat to restore interaction."],
+  christmasTheme:["Santa hat"],
   reducedMotion:["Reduce motion"],
   paused:["Pause input sync"],
   showKeyBubbles:["Key bubbles"],
@@ -534,6 +537,7 @@ function he(s){
                   <output id="scale-value" for="scale">100%</output>
                 </div>
               </div>
+              ${y("christmasTheme")}
               ${y("reducedMotion")}
             </div>
             <div class="pref-group">
@@ -661,6 +665,7 @@ function he(s){
   }
   function M(n){
     o={
+      ...X,
       ...n
     };
     const customNames = new Map((n.customCats || []).map((cat) => [cat.id, cat.name]));
