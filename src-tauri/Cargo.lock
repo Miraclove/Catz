@@ -444,10 +444,16 @@ name = "catz"
 version = "0.5.3"
 dependencies = [
  "atomicwrites",
+ "block2",
  "cc",
  "dirs 6.0.0",
+ "gtk",
  "keyring",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
  "plist",
+ "png",
  "rand",
  "rdev",
  "reqwest",
@@ -460,6 +466,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tempfile",
  "tiny_http",
+ "windows",
  "winreg",
 ]
 

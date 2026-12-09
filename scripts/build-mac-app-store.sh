@@ -77,7 +77,7 @@ entitlements.write_bytes(plistlib.dumps({
     "com.apple.application-identifier": app_id,
     "com.apple.developer.team-identifier": team_id,
     "com.apple.security.app-sandbox": True,
-    "com.apple.security.files.user-selected.read-only": True,
+    "com.apple.security.files.user-selected.read-write": True,
     "com.apple.security.network.client": True,
     "com.apple.security.network.server": True,
 }))
@@ -137,6 +137,7 @@ if embedded.read_bytes() != expected_profile.read_bytes():
 if (work_dir / "signing-certificate0").read_bytes() not in profile["DeveloperCertificates"]:
     sys.exit("The app signing certificate is not in the provisioning profile.")
 if (not signed.get("com.apple.security.app-sandbox")
+    or not signed.get("com.apple.security.files.user-selected.read-write")
     or signed.get("com.apple.application-identifier") != profile["Entitlements"]["com.apple.application-identifier"]
     or signed.get("com.apple.developer.team-identifier") != profile["TeamIdentifier"][0]):
     sys.exit("The signed app does not have the expected sandbox and signing entitlements.")

@@ -5,6 +5,7 @@ mod codex_session;
 mod ai;
 mod ai_providers;
 mod autostart;
+mod christmas_workshop;
 mod commands;
 mod desktop;
 mod input;
@@ -83,6 +84,8 @@ fn main() {
             commands::quit_app,
             commands::open_settings,
             commands::close_settings,
+            christmas_workshop::unwrap_christmas_gift,
+            christmas_workshop::save_christmas_card,
             updates::check_for_updates,
             updates::download_update,
             updates::open_update_release,

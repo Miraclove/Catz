@@ -398,7 +398,7 @@ const we='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19.5
   duelVoice:["Handover sound"],
   alwaysOnTop:["Always on top"],
   clickThrough:["Mouse passthrough", "Click the leaf on the cat to restore interaction."],
-  christmasTheme:["Santa hat"],
+  christmasTheme:["Christmas workshop"],
   reducedMotion:["Reduce motion"],
   paused:["Pause input sync"],
   showKeyBubbles:["Key bubbles"],
@@ -495,7 +495,7 @@ function he(s){
     <div class="pref-row">
       <label class="pref-label" for="${s}-volume">${t} volume</label><div class="scale-control"><input id="${s}-volume"type="range"min="0"max="100"step="1"><output id="${s}-value"for="${s}-volume"></output>
       </div></div>
-  </div>`}function ke(s, t, { usesSystemPreferences = false } = {}) {
+  </div>`}function ke(s, t, { usesSystemPreferences = false, workshopActions } = {}) {
   const monitoringPrompt = usesSystemPreferences
     ? "If macOS shows a permission prompt, choose Open System Preferences."
     : "If macOS shows a permission prompt, choose Open System Settings.";
@@ -526,7 +526,7 @@ function he(s){
               </div>
             </div>` : ""}
             <h3>Appearance &amp; motion</h3><div class="pref-group"><div class="pref-row"><label class="pref-label"for="breed">Cat breed</label>
-                <select id="breed" class="breed-select">
+                <select id="breed" class="breed-select" style="max-inline-size: 65%">
                   ${Object.entries(Y).map(([n,c])=>`<option value="${n}">${c}</option>`).join("")}
                 </select>
               </div>
@@ -538,6 +538,15 @@ function he(s){
                 </div>
               </div>
               ${y("christmasTheme")}
+              ${workshopActions ? `<div class="pref-row" id="christmas-workshop-actions" hidden>
+                <div>
+                  <div class="studio-inline">
+                    <button class="primary-button" type="button" id="workshop-open-gift">Open the gift</button>
+                    <button class="secondary-button" type="button" id="workshop-save-card">Save Christmas card</button>
+                  </div>
+                  <p id="workshop-feedback" role="status"></p>
+                </div>
+              </div>` : ""}
               ${y("reducedMotion")}
             </div>
             <div class="pref-group">
@@ -625,6 +634,41 @@ function he(s){
     </section>`;
   const d=e("#settings"), u=e("#scale"), g=e("#breed"), Q=[...d.querySelectorAll("[data-setting]")];
   const updateInputMonitoring = isMac ? mountInputMonitoring(e, usesSystemPreferences) : null;
+  const workshopControls = e("#christmas-workshop-actions");
+  const workshopFeedback = e("#workshop-feedback");
+  if (workshopControls) {
+    const openGift = e("#workshop-open-gift");
+    const saveCard = e("#workshop-save-card");
+    let pending = false;
+    const available = () => !workshopControls.hidden && workshopControls.isConnected;
+
+    async function runWorkshopAction(action, onResult, failureMessage) {
+      if (pending || !available()) return;
+      pending = true;
+      openGift.setAttribute("aria-disabled", "true");
+      saveCard.setAttribute("aria-disabled", "true");
+      workshopFeedback.replaceChildren();
+      try {
+        const result = await action(o);
+        if (available()) onResult(result);
+      } catch {
+        if (available()) setLocalizedText(workshopFeedback, failureMessage);
+      } finally {
+        pending = false;
+        openGift.removeAttribute("aria-disabled");
+        saveCard.removeAttribute("aria-disabled");
+      }
+    }
+
+    const giftFailure = "Could not open the gift.";
+    openGift.addEventListener("click", () => runWorkshopAction(workshopActions.openGift, (opened) => {
+      if (opened === false) setLocalizedText(workshopFeedback, giftFailure);
+      else W({ revealPet: true });
+    }, giftFailure));
+    saveCard.addEventListener("click", () => runWorkshopAction(workshopActions.saveCard, (saved) => {
+      if (saved) setLocalizedText(workshopFeedback, "Christmas card saved.");
+    }, "Could not save the Christmas card."));
+  }
   function C(n){
     for(const{
       id:c
@@ -695,6 +739,10 @@ function he(s){
       r.setAttribute("aria-checked", String(o[p]))
     }
     e('[data-setting="duelVoice"]').disabled = !o.handoverAnimation || o.reducedMotion;
+    if (workshopControls) {
+      workshopControls.hidden = o.christmasTheme !== true;
+      if (workshopControls.hidden) workshopFeedback.replaceChildren();
+    }
     const c=Math.round(o.scale*100);
     u.value=String(c), N(c), a&&R(a)
   }
@@ -772,10 +820,10 @@ function he(s){
       })
     }), e(`#${n}-preview`).addEventListener("click", p)
   }
-  function W(){
-    i.dispose(), t()
+  function W(options){
+    i.dispose(), t(options)
   }
-  e("#close-settings").addEventListener("click", W), s.addEventListener("keydown", n=>{
+  e("#close-settings").addEventListener("click", () => W()), s.addEventListener("keydown", n=>{
     if(n.key==="Escape"&&(n.preventDefault(), W()), n.key==="Tab"&&!f){
       const c=[...d.querySelectorAll("button:enabled, input:enabled, select:enabled")].filter(_=>_.getClientRects().length>0), r=c[0], p=c.at(-1);
       n.shiftKey&&document.activeElement===r?(n.preventDefault(), p?.focus()):!n.shiftKey&&document.activeElement===p&&(n.preventDefault(), r?.focus())

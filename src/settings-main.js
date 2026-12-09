@@ -3,9 +3,11 @@ import {
   d as listen,
   i as invoke
 } from "./settings-panel.js";
+import { saveWorkshopCard } from "./christmas-workshop-controls.js";
 import { installStudio } from "./studio.js";
 import { installAutostartSettings } from "./autostart.js";
 import { applyTranslations, observeTranslations, setLanguage } from "./i18n.js";
+import { renderChristmasWorkshopCard } from "./pet-stage.js";
 import { installUpdateSettings } from "./updates.js";
 
 const app = document.querySelector("#app");
@@ -15,10 +17,10 @@ window.addEventListener("focus", () => {
   openedAt = performance.now();
 });
 
-function closeWindow() {
+function closeWindow({ revealPet = false } = {}) {
   // Showing a window under the pointer can produce a ghost click on the
   // close button. Ignore close requests for a short moment after focus.
-  if (performance.now() - openedAt < 600) return;
+  if (!revealPet && performance.now() - openedAt < 600) return;
   invoke("close_settings").catch(() => {
     window.close();
   });
@@ -26,7 +28,13 @@ function closeWindow() {
 
 try {
   const state = await invoke("get_settings_state");
-  const panel = mountSettings(app, closeWindow, { usesSystemPreferences: state.usesSystemPreferences });
+  const panel = mountSettings(app, closeWindow, {
+    usesSystemPreferences: state.usesSystemPreferences,
+    workshopActions: {
+      openGift: () => invoke("unwrap_christmas_gift"),
+      saveCard: (settings) => saveWorkshopCard(renderChristmasWorkshopCard(settings), { native: true, invoke }),
+    },
+  });
   setLanguage(state.settings.language || "en");
   panel.setSettings(state.settings);
   panel.setStatus(state.status);

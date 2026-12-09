@@ -235,6 +235,32 @@ select:focus-visible,
   touch-action: none;
 }
 
+.workshop-gift {
+  position: absolute;
+  z-index: 2;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  appearance: none;
+  background: transparent;
+  transform: translateY(-100%);
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.preview .workshop-gift {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.preview .workshop-gift:hover {
+  box-shadow: 0 0 0 2px rgba(134, 62, 69, 0.35);
+}
+
+.preview .workshop-gift:focus-visible {
+  outline-color: #863e45;
+}
+
 .preview-tag {
   position: absolute;
   z-index: 3;
@@ -277,6 +303,10 @@ select:focus-visible,
 
 .pet-controls > * {
   pointer-events: auto;
+}
+
+.preview .has-workshop .pet-controls {
+  bottom: 7px;
 }
 
 .status-pill {
@@ -366,6 +396,84 @@ select:focus-visible,
 }
 
 /* ── footer controls ──────────────────────────────────────── */
+
+.preview-workshop {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 14px;
+  margin: 0 4px 12px;
+}
+
+.preview-workshop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.preview-workshop-actions button {
+  min-height: 44px;
+  padding: 6px 13px;
+  border: 1px solid #863e45;
+  border-radius: 12px;
+  color: #fffaf1;
+  background: #863e45;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.preview-workshop-actions button:hover {
+  background: #702f3a;
+}
+
+#preview-workshop-save {
+  color: #63373b;
+  background: #fffaf1;
+  border-color: rgba(134, 62, 69, 0.35);
+}
+
+#preview-workshop-save:hover {
+  background: #f6e8dc;
+}
+
+#preview-workshop-save:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.preview-workshop-feedback {
+  margin: 0;
+  color: #63373b;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+@media (max-width: 480px) {
+  .preview .has-workshop .preview-tag {
+    display: none;
+  }
+
+  .preview-workshop {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .preview-workshop-actions:has(#preview-workshop-try[hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .preview-workshop-actions button {
+    padding-inline: 8px;
+    overflow-wrap: anywhere;
+  }
+
+  .preview-workshop:has(#preview-workshop-try[hidden]) .preview-workshop-feedback {
+    min-height: 1.3em;
+  }
+}
 
 .preview-footer {
   margin-top: 20px;
