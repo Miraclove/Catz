@@ -69,6 +69,13 @@ pub fn setup(app: &mut App, runtime: Runtime) -> Result<(), Box<dyn Error>> {
         }
     }
 
+    #[cfg(target_os = "linux")]
+    {
+        use gtk::prelude::WidgetExt;
+
+        // Tao needs the native GDK window before setting its input shape.
+        main.gtk_window()?.realize();
+    }
     let _ = main.set_ignore_cursor_events(true);
     main.show()?;
     // Some Windows/WebView2 combinations keep the webview at its default
