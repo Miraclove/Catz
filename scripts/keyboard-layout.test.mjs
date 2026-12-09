@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
+import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
+import { pathToFileURL } from "node:url";
 
 import { keyboardLayoutChoices, loadKeyboardLayoutVariant, resolveKeyboardLayout } from "../src/keyboard-layout.js";
 
@@ -154,4 +158,54 @@ test("optional layouts can be selected before loading the local variant module",
 test("core selections and unknown IDs do not need the optional module", async () => {
   assert.equal(await loadKeyboardLayoutVariant("us"), false);
   assert.equal(await loadKeyboardLayoutVariant("unrecognized"), false);
+});
+
+test("registered XKB variants load one shared local shard on demand", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "catz-layout-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const fixture = (file) => join(directory, file);
+  await copyFile(new URL("../src/keyboard-layout.js", import.meta.url), fixture("model.mjs"));
+  await writeFile(fixture("package.json"), '{"type":"module"}');
+  await writeFile(fixture("keyboard-layout-catalog.js"), `
+    import { appendFileSync } from "node:fs";
+    const trace = (entry) => appendFileSync(new URL("trace", import.meta.url), entry + "\\n");
+    trace("catalog");
+    export const keyboardLayoutCatalog = [
+      { value: "xkb:pt", label: "Portuguese", form: "iso", shard: "a", mapId: "map-a" },
+      { value: "xkb:fr:afnor", label: "French (AFNOR)", form: "iso", shard: "a", mapId: "map-b" },
+    ];
+    export const keyboardLayoutShards = {
+      a: () => { trace("a"); return import("./a.js"); },
+      b: () => { trace("b"); throw new Error("unexpected shard"); },
+    };
+  `);
+  await writeFile(fixture("a.js"), `
+    export const keyboardLayoutMaps = {
+      "map-a": { form: "iso", labels: { KeyQ: "q", Semicolon: "ç" }, deadKeys: [] },
+      "map-b": { form: "iso", labels: { KeyQ: "a" }, deadKeys: [] },
+    };
+  `);
+  const model = await import(pathToFileURL(fixture("model.mjs")));
+  assert.equal(model.resolveKeyboardLayout("us").status, "manual");
+  assert.equal(model.resolveKeyboardLayout("xkb:pt").status, "fallback");
+  await assert.rejects(readFile(fixture("trace")), { code: "ENOENT" });
+
+  const catalogLoad = model.loadKeyboardLayoutCatalog();
+  assert.equal(model.loadKeyboardLayoutCatalog(), catalogLoad);
+  const catalog = await catalogLoad;
+  assert.equal(catalog.length, 2);
+  assert.equal(await model.loadKeyboardLayoutVariant("xkb:unknown"), false);
+  assert.equal(await readFile(fixture("trace"), "utf8"), "catalog\n");
+
+  assert.deepEqual(await Promise.all([
+    model.loadKeyboardLayoutVariant("xkb:pt"),
+    model.loadKeyboardLayoutVariant("xkb:fr:afnor"),
+    model.loadKeyboardLayoutVariant("xkb:pt"),
+  ]), [true, true, true]);
+  assert.equal(await readFile(fixture("trace"), "utf8"), "catalog\na\n");
+  assert.equal(model.resolveKeyboardLayout("xkb:pt").byCode.get("Semicolon").label, "ç");
+  const afnor = model.resolveKeyboardLayout("xkb:fr:afnor");
+  assert.equal(afnor.status, "manual");
+  assert.equal(afnor.byCode.get("KeyQ").label, "a");
+  assert.equal(afnor.byCode.get("Semicolon").label, "");
 });

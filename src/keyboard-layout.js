@@ -201,23 +201,55 @@ function metadataLabel(code, label) {
 }
 
 const noVariant = Promise.resolve(false);
-let variantLoad;
+const catalogById = new Map();
+const loadedShards = new Map();
+let shortcutLoad, catalogLoad, shardLoaders;
 
-// A single local import is shared by the stage and all open Settings views.
-// Callers resolve again with their current preference after this settles.
+function cacheManualVariant(id, variant) {
+  if (!forms.has(variant?.form) || !variant.labels) return false;
+  const geometry = geometryFor(variant.form, "");
+  const readLabel = (code) => Object.hasOwn(variant.labels, code) && validLabel(variant.labels[code])
+    ? variant.labels[code] : undefined;
+  if (!geometry.some(({ code }) => readLabel(code))) return false;
+  manualLayouts.set(id, makeModel(id, "manual", variant.form, geometry,
+    (code) => metadataLabel(code, readLabel(code))));
+  return true;
+}
+
+export function loadKeyboardLayoutCatalog() {
+  catalogLoad ??= import("./keyboard-layout-catalog.js").then((module) => {
+    shardLoaders = module.keyboardLayoutShards;
+    for (const entry of module.keyboardLayoutCatalog) catalogById.set(entry.value, entry);
+    return module.keyboardLayoutCatalog;
+  }, () => []);
+  return catalogLoad;
+}
+
+async function loadCatalogVariant(id) {
+  await loadKeyboardLayoutCatalog();
+  if (manualLayouts.has(id)) return true;
+  const entry = catalogById.get(id);
+  if (!entry || !Object.hasOwn(shardLoaders ?? {}, entry.shard)) return false;
+  if (!loadedShards.has(entry.shard)) {
+    loadedShards.set(entry.shard, shardLoaders[entry.shard]().then((module) => module.keyboardLayoutMaps, () => null));
+  }
+  const maps = await loadedShards.get(entry.shard);
+  if (!maps || !Object.hasOwn(maps, entry.mapId)) return false;
+  return manualLayouts.has(id) || cacheManualVariant(id, maps[entry.mapId]);
+}
+
+// The stage and Settings share each local import. Callers resolve again with
+// their current preference after the selected data is available.
 export function loadKeyboardLayoutVariant(id) {
-  if (!variantChoices.has(id)) return noVariant;
-  variantLoad ??= import("./keyboard-layout-variants.js").then(({ keyboardLayoutVariants }) => {
-    for (const value of variantChoices.keys()) {
-      const variant = keyboardLayoutVariants?.[value];
-      if (!forms.has(variant?.form) || !variant.labels) continue;
-      const model = makeModel(value, "manual", variant.form, geometryFor(variant.form, ""),
-        (code) => metadataLabel(code, variant.labels[code]));
-      manualLayouts.set(value, model);
-    }
-    return true;
-  }, () => false);
-  return variantLoad;
+  if (variantChoices.has(id)) {
+    shortcutLoad ??= import("./keyboard-layout-variants.js").then(({ keyboardLayoutVariants }) => {
+      for (const value of variantChoices.keys()) cacheManualVariant(value, keyboardLayoutVariants?.[value]);
+      return true;
+    }, () => false);
+    return shortcutLoad;
+  }
+  if (typeof id === "string" && id.length <= 96 && /^xkb:[\w-]+(?::[\w-]+)?$/.test(id)) return loadCatalogVariant(id);
+  return noVariant;
 }
 
 function compatibleForm(labels) {
