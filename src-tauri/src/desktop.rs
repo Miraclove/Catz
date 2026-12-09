@@ -69,7 +69,11 @@ pub fn setup(app: &mut App, runtime: Runtime) -> Result<(), Box<dyn Error>> {
         }
     }
 
+    // Tao needs the GDK window created by show() before applying the input shape.
+    #[cfg(target_os = "linux")]
+    main.show()?;
     let _ = main.set_ignore_cursor_events(true);
+    #[cfg(not(target_os = "linux"))]
     main.show()?;
     // Some Windows/WebView2 combinations keep the webview at its default
     // 800x600 when the window was built hidden; force a relayout.
