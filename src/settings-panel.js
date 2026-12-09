@@ -1,3 +1,5 @@
+import { builtInCatNames } from "./christmas-card.js";
+import { openWorkshopCardEditor, syncWorkshopCardEditor } from "./christmas-workshop-controls.js";
 import { setLocalizedText, t as translate } from "./i18n.js";
 
 (function(){
@@ -104,9 +106,7 @@ async function ve(s, t, e){
 }
 const B={
   width:V.windows[0].width, height:V.windows[0].height, anchorX:230, anchorY:405
-}, Y={
-  black:"Black Cat", siamese:"Siamese", huangzongzi:"Orange Tabby", ragdoll:"Ragdoll"
-}, z={
+}, Y={...builtInCatNames}, z={
   "mx-clear":"MX Clear · Tactile", "mx-blue":"MX Blue · Clicky"
 }, H={
   crisp:"Crisp Click", g502:"Logitech G502"
@@ -542,7 +542,7 @@ function he(s){
                 <div>
                   <div class="studio-inline">
                     <button class="primary-button" type="button" id="workshop-open-gift">Open the gift</button>
-                    <button class="secondary-button" type="button" id="workshop-save-card">Save Christmas card</button>
+                    <button class="secondary-button" type="button" id="workshop-save-card">Write a Christmas card</button>
                   </div>
                   <p id="workshop-feedback" role="status"></p>
                 </div>
@@ -640,7 +640,7 @@ function he(s){
     const openGift = e("#workshop-open-gift");
     const saveCard = e("#workshop-save-card");
     let pending = false;
-    const available = () => !workshopControls.hidden && workshopControls.isConnected;
+    const available = () => workshopControls.isConnected && !workshopControls.closest("[hidden]");
 
     async function runWorkshopAction(action, onResult, failureMessage) {
       if (pending || !available()) return;
@@ -649,7 +649,7 @@ function he(s){
       saveCard.setAttribute("aria-disabled", "true");
       workshopFeedback.replaceChildren();
       try {
-        const result = await action(o);
+        const result = await action();
         if (available()) onResult(result);
       } catch {
         if (available()) setLocalizedText(workshopFeedback, failureMessage);
@@ -665,7 +665,16 @@ function he(s){
       if (opened === false) setLocalizedText(workshopFeedback, giftFailure);
       else W({ revealPet: true });
     }, giftFailure));
-    saveCard.addEventListener("click", () => runWorkshopAction(workshopActions.saveCard, (saved) => {
+    saveCard.addEventListener("click", () => runWorkshopAction(() => {
+      saveCard.focus({ preventScroll: true });
+      return openWorkshopCardEditor({
+        getSettings: () => o,
+        renderCard: workshopActions.renderCard,
+        native: f,
+        invoke: b,
+        isAvailable: available,
+      });
+    }, (saved) => {
       if (saved) setLocalizedText(workshopFeedback, "Christmas card saved.");
     }, "Could not save the Christmas card."));
   }
@@ -677,7 +686,8 @@ function he(s){
       const r=c===n, p=e(`[data-page="${c}"]`);
       r?p.setAttribute("aria-current", "page"):p.removeAttribute("aria-current"), e(`#page-${c}`).hidden=!r
     }
-    e(".panel-scroll").scrollTop=0
+    e(".panel-scroll").scrollTop=0;
+    syncWorkshopCardEditor();
   }
   for(const{
     id:n
@@ -742,6 +752,7 @@ function he(s){
     if (workshopControls) {
       workshopControls.hidden = o.christmasTheme !== true;
       if (workshopControls.hidden) workshopFeedback.replaceChildren();
+      syncWorkshopCardEditor();
     }
     const c=Math.round(o.scale*100);
     u.value=String(c), N(c), a&&R(a)
@@ -821,7 +832,8 @@ function he(s){
     }), e(`#${n}-preview`).addEventListener("click", p)
   }
   function W(options){
-    i.dispose(), t(options)
+    i.dispose(), t(options);
+    syncWorkshopCardEditor();
   }
   e("#close-settings").addEventListener("click", () => W()), s.addEventListener("keydown", n=>{
     if(n.key==="Escape"&&(n.preventDefault(), W()), n.key==="Tab"&&!f){

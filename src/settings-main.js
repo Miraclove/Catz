@@ -3,7 +3,6 @@ import {
   d as listen,
   i as invoke
 } from "./settings-panel.js";
-import { saveWorkshopCard } from "./christmas-workshop-controls.js";
 import { installStudio } from "./studio.js";
 import { installAutostartSettings } from "./autostart.js";
 import { applyTranslations, observeTranslations, setLanguage } from "./i18n.js";
@@ -32,7 +31,7 @@ try {
     usesSystemPreferences: state.usesSystemPreferences,
     workshopActions: {
       openGift: () => invoke("unwrap_christmas_gift"),
-      saveCard: (settings) => saveWorkshopCard(renderChristmasWorkshopCard(settings), { native: true, invoke }),
+      renderCard: renderChristmasWorkshopCard,
     },
   });
   setLanguage(state.settings.language || "en");
