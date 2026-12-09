@@ -3,6 +3,11 @@ const digits = Array.from("1234567890", (digit) => "Digit" + digit);
 const upper = letterCodes("QWERTYUIOP");
 const home = letterCodes("ASDFGHJKL");
 const lower = letterCodes("ZXCVBNM");
+const printableCodes = new Set([
+  ...digits, ...upper, ...home, ...lower, "Backquote", "Minus", "Equal", "BracketLeft",
+  "BracketRight", "Backslash", "Semicolon", "Quote", "Comma", "Period", "Slash",
+  "IntlBackslash", "IntlYen", "IntlRo",
+]);
 
 // Display legends for the Catz compact typing block. Manual layouts describe
 // representative keycaps. A system snapshot can supply different base legends.
@@ -81,9 +86,21 @@ const layouts = [
   }],
 ];
 
+const variantChoices = new Map([
+  ["us-intl", "US International"],
+  ["fr-bepo", "French (Bépo)"],
+  ["fr-ch", "French (Switzerland)"],
+  ["fr-ca-multi", "Canadian Multilingual"],
+  ["de-neo", "German (Neo)"],
+  ["ja-kana", "Japanese (Kana)"],
+  ["colemak-dh", "Colemak-DH"],
+  ["fr-oss", "French (Alternative)"],
+]);
+
 export const keyboardLayoutChoices = Object.freeze([
   { value: "auto", label: "Automatic" },
   ...layouts.map(([value, label]) => ({ value, label })),
+  ...Array.from(variantChoices, ([value, label]) => ({ value, label })),
 ].map(Object.freeze));
 
 // The diagram follows the same five-row desk keyboard shown in the scene.
@@ -176,6 +193,31 @@ function validLabel(value) {
   return typeof value === "string" && value.length <= 24 && value.trim() && !forbiddenLabelCharacters.test(value);
 }
 
+function metadataLabel(code, label) {
+  if (label && /^\p{M}+$/u.test(label)) return spacingMarks.get(label) ?? ("◌" + label);
+  return label ?? (printableCodes.has(code) ? "" : defaultLabels[code]);
+}
+
+const noVariant = Promise.resolve(false);
+let variantLoad;
+
+// A single local import is shared by the stage and all open Settings views.
+// Callers resolve again with their current preference after this settles.
+export function loadKeyboardLayoutVariant(id) {
+  if (!variantChoices.has(id)) return noVariant;
+  variantLoad ??= import("./keyboard-layout-variants.js").then(({ keyboardLayoutVariants }) => {
+    for (const value of variantChoices.keys()) {
+      const variant = keyboardLayoutVariants?.[value];
+      if (!forms.has(variant?.form) || !variant.labels) continue;
+      const model = makeModel(value, "manual", variant.form, geometryFor(variant.form, ""),
+        (code) => metadataLabel(code, variant.labels[code]));
+      manualLayouts.set(value, model);
+    }
+    return true;
+  }, () => false);
+  return variantLoad;
+}
+
 function compatibleForm(labels) {
   if (labels.has("IntlYen") || labels.has("Convert") || labels.has("NonConvert") || labels.has("KanaMode")) return "jis";
   if (labels.has("IntlRo")) return labels.has("IntlBackslash") ? "abnt2" : "jis";
@@ -203,12 +245,7 @@ export function resolveKeyboardLayout(preference, snapshot) {
     visibleLabels.map(({ code }) => [code, labels.get(code), dead.has(code)]),
   ]);
   if (signature === lastSystemSignature) return lastSystemModel;
-  const labelFor = (code) => {
-    const label = labels.get(code);
-    if (label && /^\p{M}+$/u.test(label)) return spacingMarks.get(label) ?? ("◌" + label);
-    return label ?? defaultLabels[code];
-  };
   lastSystemSignature = signature;
-  lastSystemModel = makeModel(snapshot.source, "system", form, geometry, labelFor);
+  lastSystemModel = makeModel(snapshot.source, "system", form, geometry, (code) => metadataLabel(code, labels.get(code)));
   return lastSystemModel;
 }

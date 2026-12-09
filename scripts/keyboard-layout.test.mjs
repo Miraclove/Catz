@@ -1,11 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-const keyboard = await import("../src/keyboard-layout.js").catch((error) => {
-  if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
-  return {};
-});
-const { keyboardLayoutChoices, resolveKeyboardLayout } = keyboard;
+import { keyboardLayoutChoices, loadKeyboardLayoutVariant, resolveKeyboardLayout } from "../src/keyboard-layout.js";
 
 test("manual layouts cover the contracted physical arrangements", () => {
   const layouts = [
@@ -18,7 +14,7 @@ test("manual layouts cover the contracted physical arrangements", () => {
     ["es-es", "iso", "Semicolon", "Ñ"], ["es-419", "iso", "Backquote", "|"],
     ["pt-br-abnt2", "abnt2", "Semicolon", "Ç"],
   ];
-  assert.deepEqual(keyboardLayoutChoices?.map(({ value }) => value), ["auto", ...layouts.map(([id]) => id)]);
+  assert.deepEqual(keyboardLayoutChoices.slice(0, 16).map(({ value }) => value), ["auto", ...layouts.map(([id]) => id)]);
   for (const [id, form, code, label] of layouts) {
     const model = resolveKeyboardLayout(id, { source: "xkb", form: "ansi", labels: { KeyA: "b" } });
     assert.equal(model.status, "manual", id);
@@ -35,8 +31,7 @@ test("manual layouts cover the contracted physical arrangements", () => {
 });
 
 test("international keys occupy the physical gaps in their respective forms", () => {
-  const ansi = resolveKeyboardLayout?.("us")?.byCode;
-  assert.ok(ansi, "ANSI geometry exists");
+  const ansi = resolveKeyboardLayout("us").byCode;
   const iso = resolveKeyboardLayout("uk").byCode;
   const jis = resolveKeyboardLayout("ja-jis").byCode;
   const abnt = resolveKeyboardLayout("pt-br-abnt2").byCode;
@@ -73,18 +68,18 @@ test("public operating-system legends are rendered at the reported physical code
     ["macos", "jis", "IntlRo", "ロ"],
   ];
   for (const [source, form, code, label] of fixtures) {
-    const model = resolveKeyboardLayout?.("auto", { source, form, labels: { [code]: label } });
-    assert.equal(model?.status, "system", source);
+    const model = resolveKeyboardLayout("auto", { source, form, labels: { [code]: label } });
+    assert.equal(model.status, "system", source);
     assert.equal(model.form, form, source);
     assert.equal(model.byCode.get(code).label, label, source);
   }
 });
 
 test("unknown forms use compatible positions disclosed by their metadata", () => {
-  const model = resolveKeyboardLayout?.("auto", {
+  const model = resolveKeyboardLayout("auto", {
     source: "browser", form: null, labels: { IntlBackslash: "\\", IntlRo: "/" },
   });
-  assert.equal(model?.form, null);
+  assert.equal(model.form, null);
   assert.equal(model.byCode.get("IntlBackslash").label, "\\");
   assert.equal(model.byCode.get("IntlRo").label, "/");
   assert.ok(model.byCode.get("Enter").outline);
@@ -104,31 +99,56 @@ test("the automatic model falls back when no usable metadata is available", () =
     { source: "unrecognized", form: "iso", labels: { KeyQ: "x" } },
     { source: "xkb", form: "ansi", labels: { UnknownCode: "x" } },
   ]) {
-    const model = resolveKeyboardLayout?.("unknown-preference", snapshot);
-    assert.equal(model?.status, "fallback");
+    const model = resolveKeyboardLayout("unknown-preference", snapshot);
+    assert.equal(model.status, "fallback");
     assert.equal(model.id, "us");
     assert.equal(model.byCode.get("KeyQ").label, "Q");
   }
 });
 
 test("dead-key legends are spacing glyphs without composing text", () => {
-  const model = resolveKeyboardLayout?.("auto", {
+  const model = resolveKeyboardLayout("auto", {
     source: "xkb", form: "iso", labels: { Quote: "\u0301", BracketLeft: "^", Equal: "\u0335", AltRight: "AltGr" },
     deadKeys: ["Quote", "BracketLeft", "Equal"],
   });
-  assert.equal(model?.byCode.get("Quote").label, "´");
+  assert.equal(model.byCode.get("Quote").label, "´");
   assert.equal(model.byCode.get("BracketLeft").label, "^");
   assert.equal(model.byCode.get("Equal").label, "◌\u0335");
   assert.equal(model.byCode.get("AltRight").label, "AltGr");
 });
 
+test("a sparse Canadian multilingual base layer leaves missing printable legends blank", () => {
+  // ca(multi-2gr), XKB group 0, level 0. These empty positions have no base symbol.
+  const model = resolveKeyboardLayout("auto", {
+    source: "xkb", form: "iso", labels: { KeyA: "æ", KeyW: "ł", KeyE: "œ", Semicolon: "´", IntlBackslash: "<" },
+    deadKeys: ["Semicolon"],
+  });
+  assert.equal(model.status, "system");
+  for (const code of ["KeyQ", "KeyF", "KeyZ", "KeyX", "Slash"]) assert.equal(model.byCode.get(code).label, "", code);
+  assert.equal(model.byCode.get("KeyA").label, "æ");
+  assert.equal(model.byCode.get("Semicolon").label, "´");
+  assert.equal(model.byCode.get("Backspace").label, "⌫");
+});
+
 test("unchanged snapshots preserve model identity through settings updates", () => {
   const before = { source: "xkb", form: "iso", labels: { KeyQ: "a", Quote: "^" }, deadKeys: ["Quote"] };
   const after = { source: "xkb", form: "iso", labels: { Quote: "^", KeyQ: "a" }, deadKeys: ["Quote"] };
-  const first = resolveKeyboardLayout?.("auto", before);
-  assert.ok(first, "system model exists");
+  const first = resolveKeyboardLayout("auto", before);
   assert.equal(resolveKeyboardLayout("auto", after), first);
   const manual = resolveKeyboardLayout("dvorak", before);
   assert.equal(resolveKeyboardLayout("dvorak", null), manual);
   assert.notEqual(resolveKeyboardLayout("auto", { ...after, deadKeys: [] }), first);
+});
+
+test("optional layouts can be selected before loading the local variant module", () => {
+  assert.deepEqual(keyboardLayoutChoices.slice(16).map(({ value }) => value), [
+    "us-intl", "fr-bepo", "fr-ch", "fr-ca-multi", "de-neo", "ja-kana", "colemak-dh", "fr-oss",
+  ]);
+  const snapshot = { source: "xkb", form: "iso", labels: { KeyQ: "a" } };
+  assert.equal(resolveKeyboardLayout("fr-bepo", snapshot), resolveKeyboardLayout("auto", snapshot));
+});
+
+test("core selections and unknown IDs do not need the optional module", async () => {
+  assert.equal(await loadKeyboardLayoutVariant("us"), false);
+  assert.equal(await loadKeyboardLayoutVariant("unrecognized"), false);
 });
