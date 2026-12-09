@@ -6,7 +6,7 @@ import { CatzPluginHost } from "./plugin-host.js";
 import { drawFaceMarkings, fillFurMarking, hasFaceMarkings } from "./face-markings.js";
 import { drawBackMarkings, flankDepth } from "./back-markings.js";
 import { christmasGiftBounds, drawChristmasGarland, drawChristmasGift, drawChristmasGiftRibbon, drawChristmasHat, drawChristmasTree } from "./christmas-theme.js";
-import { saveWorkshopCard } from "./christmas-workshop-controls.js";
+import { openWorkshopCardEditor, syncWorkshopCardEditor } from "./christmas-workshop-controls.js";
 import { applyTranslations, observeTranslations, setLanguage, setLocalizedAttribute, setLocalizedText, t as translate } from "./i18n.js";
 import { watchForUpdates } from "./updates.js";
 import { createDeskDevices } from "./desk-devices.js";
@@ -2414,7 +2414,7 @@ export function mountDesktopPet(fn){
     <div class="preview-workshop-actions">
       <button type="button" id="preview-workshop-try">Try the Christmas workshop</button>
       <button type="button" id="preview-workshop-open" hidden>Open the gift</button>
-      <button type="button" id="preview-workshop-save" hidden>Save Christmas card</button>
+      <button type="button" id="preview-workshop-save" hidden>Write a Christmas card</button>
     </div>
     <p class="preview-workshop-feedback" id="preview-workshop-feedback" role="status"></p>
   </section>`}
@@ -2565,7 +2565,6 @@ export function mountDesktopPet(fn){
     stage.classList.toggle("has-workshop", !!workshop);
     tryButton.hidden = !!workshop;
     openButton.hidden = saveButton.hidden = !workshop;
-    saveButton.disabled = workshop?.saving === true;
   }
   function advanceGift(now) {
     if (workshop?.gift !== "opening") return null;
@@ -2594,17 +2593,16 @@ export function mountDesktopPet(fn){
     if (pt) Pn(performance.now());
     return true;
   }
-  async function saveCard() {
+  function openCardEditor() {
     const session = workshop;
-    if (!session || session.saving) return false;
-    session.saving = true;
-    syncWorkshopControls();
-    try {
-      return await saveWorkshopCard(renderChristmasWorkshopCard(R), { native: F, invoke });
-    } finally {
-      session.saving = false;
-      syncWorkshopControls();
-    }
+    if (!session) return false;
+    return openWorkshopCardEditor({
+      getSettings: () => R,
+      renderCard: renderChristmasWorkshopCard,
+      native: F,
+      invoke,
+      isAvailable: () => session === workshop,
+    });
   }
   const catSpeech = createCatSpeech(X("#pet-speech"), {
     stage, scene: C,
@@ -2727,7 +2725,7 @@ export function mountDesktopPet(fn){
   function It(t){
     const themeChanged = (t.christmasTheme === true) !== !!workshop;
     if (themeChanged) {
-      workshop = t.christmasTheme === true ? { gift: "closed", keepsake: "gingerbread", startedAt: null, saving: false } : null;
+      workshop = t.christmasTheme === true ? { gift: "closed", keepsake: "gingerbread", startedAt: null } : null;
       syncGiftStory();
       setWorkshopFeedback("");
     }
@@ -2740,6 +2738,7 @@ export function mountDesktopPet(fn){
     else catSpeech.layout();
     petMenu?.sync();
     syncWorkshopControls();
+    if (!rt) syncWorkshopCardEditor();
     if (pt && (themeChanged || (workshop?.gift === "opening" && quietMotion()))) Pn(e);
     Tn(), Et();
     if (!nativeCanvas) pluginHost.sync(R)
@@ -2883,7 +2882,7 @@ export function mountDesktopPet(fn){
   function Sn(){
     j||(j=document.createElement("div"), j.className="preview-settings", document.body.append(j), rt=zn(j, ()=>{
       j?.remove(), j=void 0, rt=void 0
-    }, { workshopActions: { openGift, saveCard } }), rt.setSettings(R), yt&&rt.setStatus(yt), j.querySelector("#close-settings")?.focus())
+    }, { workshopActions: { openGift, renderCard: renderChristmasWorkshopCard } }), rt.setSettings(R), yt&&rt.setStatus(yt), j.querySelector("#close-settings")?.focus())
     syncGiftLabels();
   }
   function He(t){
@@ -2993,7 +2992,7 @@ export function mountDesktopPet(fn){
   saveButton?.addEventListener("click", async () => {
     const session = workshop;
     try {
-      if (await saveCard() && session === workshop) setWorkshopFeedback("Christmas card saved.");
+      if (await openCardEditor() && session === workshop) setWorkshopFeedback("Christmas card saved.");
     } catch (error) {
       console.error("Could not save the Christmas card.", error);
       if (session === workshop) setWorkshopFeedback("Could not save the Christmas card.");

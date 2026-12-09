@@ -11,7 +11,7 @@ await rm(output, { recursive: true, force: true });
 await cp(path.join(root, "site"), output, { recursive: true });
 await mkdir(renderer, { recursive: true });
 
-for (const module of ["pet-stage.js", "pet-menu.js", "native-overlay.js", "cat-speech.js", "christmas-theme.js", "christmas-workshop-controls.js", "desk-devices.js", "face-markings.js", "back-markings.js", "settings-panel.js", "plugin-host.js", "i18n.js", "i18n-data.js", "updates.js"]) {
+for (const module of ["pet-stage.js", "pet-menu.js", "native-overlay.js", "cat-speech.js", "christmas-card.css", "christmas-card.js", "christmas-theme.js", "christmas-workshop-controls.js", "desk-devices.js", "face-markings.js", "back-markings.js", "settings-panel.js", "plugin-host.js", "i18n.js", "i18n-data.js", "updates.js"]) {
   await cp(path.join(root, "src", module), path.join(renderer, module));
 }
 
