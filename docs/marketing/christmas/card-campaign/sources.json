@@ -1,0 +1,27 @@
+{
+  "browser_source_commit": "861a3b710c7de3a5255a2604bed2fb7a8af53eec",
+  "canvas": [
+    1200,
+    800
+  ],
+  "campaign_dimensions": [
+    1080,
+    1920
+  ],
+  "editions": {
+    "zh": {
+      "original_download_sha256": "83c00b0070bfbbf96004b6a8f1613175a5b8129f114650d66d77a4e42047068a",
+      "source_image": "exported-card-zh.png",
+      "source_image_sha256": "50dc752d0c5baadd63c38fa5035ae30e9cee53d4d4433f0290d399d47780fc3f",
+      "same_rgba_as_player_download": true,
+      "selected_breed": "ragdoll"
+    },
+    "en": {
+      "original_download_sha256": "62691c7e7474d568ea24958cf04b78f171169ad384c3912337eadc0f46e4fbef",
+      "source_image": "exported-card-en.png",
+      "source_image_sha256": "b2b21c85476e7472b5b572eace9f59d6711ed52424b14467c01ff6bdaba65d15",
+      "same_rgba_as_player_download": true,
+      "selected_breed": "ragdoll"
+    }
+  }
+}

@@ -91,6 +91,13 @@ impl InputState {
         self.last_key_at = None;
     }
 
+    pub fn clear_keyboard(&mut self) {
+        self.keys.clear();
+        self.last_key_at = None;
+        self.pulses
+            .retain(|pulse| pulse.code.starts_with("Mouse") || pulse.code.starts_with("Wheel"));
+    }
+
     fn push_pulse(&mut self, code: String) {
         self.pulse_id = self.pulse_id.wrapping_add(1);
         self.pulses.push_back(Pulse {
@@ -320,16 +327,79 @@ fn key_code(key: Key) -> Option<&'static str> {
         Key::Kp8 => "Numpad8",
         Key::Kp9 => "Numpad9",
         Key::KpDelete => "NumpadDecimal",
-        Key::Function | Key::Unknown(_) => return None,
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
+        Key::IntlRo => "IntlRo",
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
+        Key::IntlYen => "IntlYen",
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
+        Key::KanaMode => "KanaMode",
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
+        Key::Convert => "Convert",
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
+        Key::NonConvert => "NonConvert",
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
+        Key::Lang1 => "Lang1",
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
+        Key::Lang2 => "Lang2",
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
+        Key::KpComma => "NumpadComma",
+        // rdev's Linux backend reports these evdev positions as raw X keycodes.
+        #[cfg(target_os = "linux")]
+        Key::Unknown(97) => "IntlRo",
+        #[cfg(target_os = "linux")]
+        Key::Unknown(132) => "IntlYen",
+        #[cfg(target_os = "linux")]
+        Key::Unknown(101) => "KanaMode",
+        #[cfg(target_os = "linux")]
+        Key::Unknown(100) => "Convert",
+        #[cfg(target_os = "linux")]
+        Key::Unknown(102) => "NonConvert",
+        #[cfg(target_os = "linux")]
+        Key::Unknown(130) => "Lang1",
+        #[cfg(target_os = "linux")]
+        Key::Unknown(131) => "Lang2",
+        #[cfg(target_os = "linux")]
+        Key::Unknown(129) => "NumpadComma",
+        _ => return None,
     };
     Some(code)
 }
 
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
+    fn layout_change_expires_keyboard_state_and_preserves_mouse() {
+        let mut input = InputState::default();
+        input.handle(convert(EventType::KeyPress(Key::KeyQ)).unwrap());
+        input.handle(convert(EventType::ButtonPress(rdev::Button::Left)).unwrap());
+        input.handle(RawInput::Wheel { up: false });
+        assert_eq!(input.sorted_keys(), ["KeyQ"]);
+        assert!(input.typing_active());
+
+        input.clear_keyboard();
+
+        assert!(input.sorted_keys().is_empty());
+        assert!(!input.typing_active());
+        assert_eq!(input.sorted_buttons(), ["MouseLeft"]);
+        assert_eq!(
+            input
+                .pulses()
+                .iter()
+                .map(|pulse| pulse.code.as_str())
+                .collect::<Vec<_>>(),
+            ["MouseLeft", "WheelDown"]
+        );
+        let last_id = input.pulses().last().unwrap().id;
+        input.handle(convert(EventType::KeyRelease(Key::KeyQ)).unwrap());
+        input.handle(convert(EventType::KeyPress(Key::KeyA)).unwrap());
+        assert_eq!(input.sorted_keys(), ["KeyA"]);
+        assert!(input.pulses().last().unwrap().id > last_id);
+    }
+
+    #[test]
+    #[cfg(target_os = "macos")]
     fn macos_caps_lock_toggles_tap_without_holding_the_key() {
         let mut input = InputState::default();
 
@@ -348,6 +418,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(target_os = "macos")]
     fn macos_recovers_a_missing_release_while_preserving_a_held_key() {
         let mut input = InputState::default();
         for key in [Key::RightArrow, Key::ShiftLeft] {

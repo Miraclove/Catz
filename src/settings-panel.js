@@ -1,4 +1,14 @@
-import { setLocalizedText, t as translate } from "./i18n.js";
+import { builtInCatNames } from "./christmas-card.js";
+import { openWorkshopCardEditor, syncWorkshopCardEditor } from "./christmas-workshop-controls.js";
+import { normalizeLanguage, setLanguage, setLocalizedText, t as translate } from "./i18n.js";
+import {
+  keyboardLayoutChoices,
+  loadKeyboardLayoutCatalog,
+  loadKeyboardLayoutVariant,
+  resolveKeyboardLayout,
+} from "./keyboard-layout.js";
+import { watchSystemKeyboardLayout } from "./keyboard-layout-system.js";
+import { installLanguagePicker } from "./language-picker.js";
 
 (function(){
   const t=document.createElement("link").relList;
@@ -104,16 +114,32 @@ async function ve(s, t, e){
 }
 const B={
   width:V.windows[0].width, height:V.windows[0].height, anchorX:230, anchorY:405
-}, Y={
-  black:"Black Cat", siamese:"Siamese", huangzongzi:"Orange Tabby", ragdoll:"Ragdoll"
-}, z={
+}, Y={...builtInCatNames}, z={
   "mx-clear":"MX Clear · Tactile", "mx-blue":"MX Blue · Clicky"
 }, H={
   crisp:"Crisp Click", g502:"Logitech G502"
 }, X={
-  keyboardSound:!1, mouseSound:!1, keyboardTone:"mx-clear", mouseTone:"crisp", keyboardVolume:50, mouseVolume:50, breed:"black", handoverAnimation:!0, duelVoice:!0, scale:1, showKeyLabels:!1, showKeyBubbles:!0, privacyMode:!1, paused:!1, clickThrough:!1, alwaysOnTop:!0, reducedMotion:!1
-}, J="0.5.3", U="catz.preview.breed", j=["handoverAnimation", "duelVoice", "keyboardSound", "mouseSound"], f="__TAURI_INTERNALS__"in window, L=f&&navigator.platform.startsWith("Win");
+  keyboardSound:!1, mouseSound:!1, keyboardTone:"mx-clear", mouseTone:"crisp", keyboardVolume:50, mouseVolume:50, breed:"black", handoverAnimation:!0, duelVoice:!0, scale:1, showKeyLabels:!1, showKeyBubbles:!0, keyboardLayout:"auto", language:"en", privacyMode:!1, paused:!1, clickThrough:!1, alwaysOnTop:!0, reducedMotion:!1,
+  christmasTheme: false,
+}, J="0.6.0", U="catz.preview.breed", j=["handoverAnimation", "duelVoice", "keyboardSound", "mouseSound", "reducedMotion", "paused"], f="__TAURI_INTERNALS__"in window, L=f&&navigator.platform.startsWith("Win");
 const isMac = f && navigator.platform.startsWith("Mac");
+const previewKeyboardLayoutKey = "catz.preview.keyboardLayout";
+const previewLanguageKey = "catz.preview.language";
+const keyboardLayoutIds = new Set(keyboardLayoutChoices.map(({ value }) => value));
+const printedLayoutIds = new Set(["physical:ko-390", "physical:ko-final", "physical:zh-zhuyin", "physical:zh-cangjie"]);
+
+function isCatalogLayout(value) {
+  return printedLayoutIds.has(value) || (typeof value === "string" && /^xkb:[a-z]{1,16}(?::[\w-]{1,48})?$/.test(value));
+}
+
+function normalizeKeyboardLayout(value) {
+  return keyboardLayoutIds.has(value) || isCatalogLayout(value) ? value : "auto";
+}
+
+function isCompositionKey(event) {
+  return event.isComposing || event.key === "Dead" || event.key === "Process";
+}
+
 class oe{
   cleanups=[];
   async start(t, e, o, i, onViewport){
@@ -198,12 +224,20 @@ class ne{
       id:++this.pulseId, code:t, atMs:Date.now()
     })
   }
-  async start(t, e){
-    this.onInput=t, this.onSettings=e;
+  clearInput() {
+    this.keys.clear();
+    this.buttons.clear();
+    this.pulses = [];
+  }
+  startSettings(onSettings) {
+    this.onSettings = onSettings;
     try{
       const i=localStorage.getItem(U);
       i&&Object.hasOwn(Y, i)&&(this.settings.breed=i);
+      this.settings.keyboardLayout = normalizeKeyboardLayout(localStorage.getItem(previewKeyboardLayoutKey));
+      this.settings.language = normalizeLanguage(localStorage.getItem(previewLanguageKey));
       const a=d=>localStorage.getItem("catz.preview."+d), l=a("keyboardTone"), h=a("mouseTone");
+      this.settings.christmasTheme = a("christmasTheme") === "true";
       l&&Object.hasOwn(z, l)&&(this.settings.keyboardTone=l), h&&Object.hasOwn(H, h)&&(this.settings.mouseTone=h);
       for(const d of["keyboardVolume", "mouseVolume"]){
         const u=a(d), g=Number(u);
@@ -218,6 +252,26 @@ class ne{
     catch{
       
     }
+    const syncLayout = (event) => {
+      if (event.key !== previewKeyboardLayoutKey && event.key !== null) return;
+      let keyboardLayout;
+      try {
+        if (event.storageArea !== localStorage) return;
+        keyboardLayout = normalizeKeyboardLayout(localStorage.getItem(previewKeyboardLayoutKey));
+      } catch {
+        return;
+      }
+      if (keyboardLayout === this.settings.keyboardLayout) return;
+      this.settings = { ...this.settings, keyboardLayout };
+      this.onSettings?.(this.settings);
+    };
+    window.addEventListener("storage", syncLayout);
+    this.cleanups.push(() => window.removeEventListener("storage", syncLayout));
+    return { settings: this.settings, input: this.frame(), version: J };
+  }
+  async start(t, e){
+    this.onInput = t;
+    const state = this.startSettings(e);
     const o=(i, a)=>{
       window.addEventListener(i, a), this.cleanups.push(()=>window.removeEventListener(i, a))
     };
@@ -227,14 +281,22 @@ class ne{
           this.anonymousUntil=Date.now()+400;
           return
         }
-        this.keys.has(i.code)||this.pulse(i.code), this.keys.add(i.code), ["Space", "ArrowDown", "ArrowUp"].includes(i.code)&&i.preventDefault()
+        if (isCompositionKey(i)) {
+          // Composition keys can arrive without a matching keyup.
+          this.keys.delete(i.code);
+          if (!i.repeat && i.code && i.code !== "Unidentified") this.pulse(i.code);
+          return;
+        }
+        if (!i.repeat && !this.keys.has(i.code)) {
+          this.keys.add(i.code);
+          this.pulse(i.code);
+        }
+        if (["Space", "ArrowDown", "ArrowUp"].includes(i.code)) i.preventDefault();
       }
       
     }), o("keyup", i=>{
       this.keys.delete(i.code)
-    }), o("blur", ()=>{
-      this.keys.clear(), this.buttons.clear(), this.pulses=[]
-    }), o("pointermove", i=>{
+    }), o("blur", ()=>this.clearInput()), o("pagehide", ()=>this.clearInput()), o("pointermove", i=>{
       const a=document.querySelector("canvas");
       if(!a)return;
       const l=a.getBoundingClientRect();
@@ -251,23 +313,28 @@ class ne{
       a&&this.buttons.delete(a)
     }), o("wheel", i=>{
       i.target?.closest('[role="dialog"]')||this.pulse(i.deltaY<0?"WheelUp":"WheelDown")
-    }), this.interval=setInterval(()=>this.onInput?.(this.frame()), 33), {
-      settings:this.settings, input:this.frame(), version:J
-    }
+    }), this.interval=setInterval(()=>this.onInput?.(this.frame()), 33), state
     
   }
   async updateSettings(t){
     this.settings={
       ...this.settings, ...t
     };
+    if (Object.hasOwn(t, "keyboardLayout")) this.settings.keyboardLayout = normalizeKeyboardLayout(t.keyboardLayout);
+    if (Object.hasOwn(t, "language")) this.settings.language = normalizeLanguage(t.language);
     try{
       t.breed&&localStorage.setItem(U, t.breed);
-      for(const e of[...j, "keyboardTone", "mouseTone", "keyboardVolume", "mouseVolume"])t[e]!==void 0&&localStorage.setItem("catz.preview."+e, String(t[e]))
+      if (Object.hasOwn(t, "keyboardLayout")) localStorage.setItem(previewKeyboardLayoutKey, this.settings.keyboardLayout);
+      if (Object.hasOwn(t, "language")) localStorage.setItem(previewLanguageKey, this.settings.language);
+      for(const e of[...j, "keyboardTone", "mouseTone", "keyboardVolume", "mouseVolume", "christmasTheme"])t[e]!==void 0&&localStorage.setItem("catz.preview."+e, String(t[e]))
     }
     catch{
       
     }
-    return this.anonymousUntil=0, (this.settings.paused||this.settings.privacyMode)&&(this.keys.clear(), this.buttons.clear(), this.pulses=[]), this.onSettings?.(this.settings), this.settings
+    this.anonymousUntil = 0;
+    if (this.settings.paused || this.settings.privacyMode) this.clearInput();
+    this.onSettings?.(this.settings);
+    return this.settings;
   }
   async hitRegions(){
     
@@ -318,6 +385,7 @@ class ne{
     }, e*33))
   }
   dispose(){
+    this.clearInput();
     this.cleanups.forEach(t=>t()), this.timers.forEach(clearTimeout), this.interval&&clearInterval(this.interval)
   }
   
@@ -396,6 +464,7 @@ const we='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19.5
   duelVoice:["Handover sound"],
   alwaysOnTop:["Always on top"],
   clickThrough:["Mouse passthrough", "Click the leaf on the cat to restore interaction."],
+  christmasTheme:["Christmas workshop"],
   reducedMotion:["Reduce motion"],
   paused:["Pause input sync"],
   showKeyBubbles:["Key bubbles"],
@@ -492,14 +561,319 @@ function he(s){
     <div class="pref-row">
       <label class="pref-label" for="${s}-volume">${t} volume</label><div class="scale-control"><input id="${s}-volume"type="range"min="0"max="100"step="1"><output id="${s}-value"for="${s}-volume"></output>
       </div></div>
-  </div>`}function ke(s, t, { usesSystemPreferences = false } = {}) {
+  </div>` }
+
+const systemLayoutMessages = {
+  browser: "Layout reported by the browser.",
+  windows: "Layout reported by Windows.",
+  macos: "Layout reported by macOS.",
+  xkb: "Layout reported by Linux (XKB).",
+};
+
+function keyboardLayoutSettings() {
+  return `<details class="pref-group keyboard-layout-settings" id="keyboard-layout-advanced">
+    <summary class="pref-label">Advanced</summary>
+    <div class="pref-row keyboard-layout-row">
+      <label class="pref-label" for="keyboard-layout">Keyboard layout</label>
+      <select class="breed-select" id="keyboard-layout" aria-describedby="keyboard-layout-catalog-status keyboard-layout-source keyboard-layout-form">
+        ${keyboardLayoutChoices.map(({ value, label }) => `<option value="${value}">${label}</option>`).join("")}
+      </select>
+    </div>
+    <div class="keyboard-layout-detail">
+      <p class="pref-note" id="keyboard-layout-catalog-status" role="status" hidden></p>
+      <p class="pref-note" id="keyboard-layout-source" role="status"></p>
+      <p class="pref-note" id="keyboard-layout-form"></p>
+      <div class="keyboard-layout-preview" id="keyboard-layout-preview" role="group"
+        aria-label="Keyboard layout preview" aria-describedby="keyboard-layout-hint" tabindex="0">
+        <div class="keyboard-layout-keys" aria-hidden="true" translate="no"></div>
+      </div>
+      <p class="pref-note" id="keyboard-layout-hint"></p>
+    </div>
+  </details>`;
+}
+
+function displayedKeyboardForm(model) {
+  if (model.form) return model.form;
+  // These keys identify the shape drawn by the model when its physical form is unknown.
+  if (model.byCode.has("IntlYen")) return "jis";
+  if (model.byCode.has("IntlRo")) return "abnt2";
+  return model.byCode.has("IntlBackslash") ? "iso" : "ansi";
+}
+
+const percent = (fraction) => `${fraction * 100}%`;
+
+function createLayoutKey({ code, label, latinLabel, shiftLabel, usesEastAsianFont, x, y, width, height, outline }) {
+  const key = document.createElement("span");
+  key.className = "keyboard-layout-key";
+  if (usesEastAsianFont) key.classList.add("keyboard-layout-key-east-asian");
+  key.dataset.code = code;
+  if (latinLabel || shiftLabel) {
+    key.classList.add("keyboard-layout-key-printed");
+    if (label) key.classList.add("has-primary-legend");
+    if (latinLabel && shiftLabel) key.classList.add("has-two-secondary-legends");
+    for (const [position, text] of [["primary", label], ["latin", latinLabel], ["shift", shiftLabel]]) {
+      if (!text) continue;
+      const legend = document.createElement("span");
+      legend.className = `keyboard-layout-legend-${position}`;
+      legend.textContent = text;
+      key.append(legend);
+    }
+  } else if (code === "Backquote" && (label === "半角/全角" || label === "半/全")) {
+    key.classList.add("keyboard-layout-key-jis-mode");
+    for (const part of label.split(/(\/)/)) {
+      const line = document.createElement("span");
+      line.textContent = part;
+      line.hidden = part === "/";
+      key.append(line);
+    }
+  } else {
+    key.textContent = label ?? "";
+    if (label?.includes(" ")) key.classList.add("keyboard-layout-key-multiline");
+  }
+  Object.assign(key.style, { left: percent(x), top: percent(y), width: percent(width), height: percent(height) });
+  if (outline) {
+    const points = outline.map(([px, py]) => `${percent((px - x) / width)} ${percent((py - y) / height)}`);
+    key.style.clipPath = `polygon(${points.join(", ")})`;
+  }
+  return key;
+}
+
+function mountKeyboardLayout(query, save, platform) {
+  const advanced = query("#keyboard-layout-advanced");
+  const inputPage = query("#page-input");
+  const select = query("#keyboard-layout");
+  const catalogStatus = query("#keyboard-layout-catalog-status");
+  const source = query("#keyboard-layout-source");
+  const form = query("#keyboard-layout-form");
+  const preview = query("#keyboard-layout-preview");
+  const keys = query(".keyboard-layout-keys");
+  const hint = query("#keyboard-layout-hint");
+  const pressed = new Set();
+  const pulseTimers = new Map();
+  const caps = new Map();
+  const catalogIds = new Set();
+  let catalogLoad;
+  let catalogGroup;
+  let savedCatalogOption;
+  let disposed = false;
+  let snapshot;
+  let preference;
+  let revision = 0;
+  let model;
+  let sourceMessage;
+  let blocked;
+  const resolve = (value, activeLayout) => resolveKeyboardLayout(value, activeLayout, platform);
+
+  function clearKeyPulse(key) {
+    const timer = pulseTimers.get(key);
+    if (timer === undefined) return;
+    clearTimeout(timer);
+    pulseTimers.delete(key);
+    key.classList.remove("is-pulsing");
+  }
+
+  function releaseKeys() {
+    for (const key of pressed) key.classList.remove("is-pressed");
+    pressed.clear();
+    for (const key of pulseTimers.keys()) clearKeyPulse(key);
+  }
+
+  function render(next, message) {
+    if (sourceMessage !== message) {
+      sourceMessage = message;
+      setLocalizedText(source, message);
+    }
+    if (next === model) return;
+    model = next;
+    releaseKeys();
+    caps.clear();
+    preview.hidden = hint.hidden = !next;
+    form.hidden = !next;
+    if (!next) {
+      setLocalizedText(form, "");
+      keys.replaceChildren();
+      return;
+    }
+    const formMessage = next.form
+      ? "Keyboard preview · {form}"
+      : "Physical keyboard shape unknown. The preview uses {form}.";
+    setLocalizedText(form, formMessage, { form: displayedKeyboardForm(next).toUpperCase() });
+    for (const geometry of next.keys) caps.set(geometry.code, createLayoutKey(geometry));
+    keys.replaceChildren(...caps.values());
+  }
+
+  function renderCurrent() {
+    const next = resolve(preference, snapshot);
+    const message = next.status === "manual" ? "Using the selected layout."
+      : next.status === "system" ? systemLayoutMessages[snapshot.source]
+      : "System layout unavailable. Showing US QWERTY. Choose a layout to override.";
+    render(next, message);
+  }
+
+  function syncCatalogLanguage() {
+    if (catalogGroup) catalogGroup.label = translate("System layout catalog");
+  }
+
+  function syncSelection() {
+    savedCatalogOption?.remove();
+    savedCatalogOption = undefined;
+    if (isCatalogLayout(preference) && !catalogIds.has(preference)) {
+      // The stable preference can be restored before its catalog name is available.
+      savedCatalogOption = new Option("", preference);
+      savedCatalogOption.disabled = true;
+      setLocalizedText(savedCatalogOption, "Saved system layout");
+      select.append(savedCatalogOption);
+    }
+    select.value = preference;
+  }
+
+  async function populateCatalog() {
+    catalogStatus.hidden = false;
+    setLocalizedText(catalogStatus, "Loading the system layout catalog…");
+    try {
+      const choices = await loadKeyboardLayoutCatalog();
+      if (disposed) return;
+      if (choices?.length) {
+        catalogGroup = document.createElement("optgroup");
+        syncCatalogLanguage();
+        for (const { value, label } of choices) {
+          const option = new Option(label, value);
+          option.translate = printedLayoutIds.has(value);
+          catalogGroup.append(option);
+          catalogIds.add(value);
+        }
+        select.append(catalogGroup);
+        syncSelection();
+        setLocalizedText(catalogStatus, "");
+        catalogStatus.hidden = true;
+        return;
+      }
+    } catch {
+      // The built-in shortcuts stay usable if the catalog cannot be loaded.
+    }
+    if (!disposed) setLocalizedText(catalogStatus, "Could not load the system layout catalog.");
+  }
+
+  function loadCatalog() {
+    catalogLoad ??= populateCatalog();
+    return catalogLoad;
+  }
+
+  async function loadSelectedLayout(next, requested, catalog) {
+    try {
+      if (catalog) await catalog;
+      if (requested !== revision) return;
+      if (!catalog || catalogIds.has(next)) {
+        await loadKeyboardLayoutVariant(next);
+        if (requested !== revision) return;
+        if (resolve(next, null).status === "manual") {
+          renderCurrent();
+          return;
+        }
+      }
+    } catch {
+      // Leave the selection visible so the user can switch to another layout.
+    }
+    if (requested === revision) render(resolve("auto", null), "Keyboard layout could not load. Showing US QWERTY.");
+  }
+
+  function setPreference(value) {
+    const next = normalizeKeyboardLayout(value);
+    if (preference === next) return;
+    preference = next;
+    syncSelection();
+    const requested = ++revision;
+    releaseKeys();
+    const catalog = isCatalogLayout(next) ? loadCatalog() : null;
+    if (next === "auto" || resolve(next, null).status === "manual") {
+      renderCurrent();
+      return;
+    }
+    render(null, "Loading keyboard layout…");
+    void loadSelectedLayout(next, requested, catalog);
+  }
+
+  function setBlocked(next) {
+    if (blocked === next) return;
+    blocked = next;
+    if (blocked) releaseKeys();
+    setLocalizedText(hint, blocked ? "Keyboard practice is paused." : "Focus the preview and press a key to see its position.");
+  }
+
+  preview.addEventListener("keydown", (event) => {
+    const { code } = event;
+    if (blocked || code === "Tab" || code === "Escape") return;
+    const key = caps.get(code);
+    if (!key) return;
+    if (isCompositionKey(event)) {
+      if (pressed.delete(key)) key.classList.remove("is-pressed");
+      if (!event.repeat) {
+        clearKeyPulse(key);
+        key.classList.add("is-pulsing");
+        pulseTimers.set(key, setTimeout(() => clearKeyPulse(key), 135));
+      }
+      return;
+    }
+    if (!event.repeat) {
+      clearKeyPulse(key);
+      pressed.add(key);
+      key.classList.add("is-pressed");
+    }
+    if (!event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
+      && (code === "Space" || code.startsWith("Arrow"))) event.preventDefault();
+  });
+  preview.addEventListener("keyup", ({ code }) => {
+    const key = caps.get(code);
+    if (pressed.delete(key)) key.classList.remove("is-pressed");
+  });
+  preview.addEventListener("blur", releaseKeys);
+  window.addEventListener("blur", releaseKeys);
+  window.addEventListener("pagehide", releaseKeys);
+  advanced.addEventListener("toggle", () => {
+    if (advanced.open) void loadCatalog();
+    else releaseKeys();
+  });
+  select.addEventListener("keydown", (event) => { if (event.code === "Escape") event.stopPropagation(); });
+  select.addEventListener("change", () => {
+    setPreference(select.value);
+    save(select.value);
+  });
+
+  setPreference("auto");
+  setBlocked(false);
+  const watchOptions = f ? { invoke: b, listen: E } : {
+    isForegroundActive: () => preference === "auto" && advanced.open && !inputPage.hidden,
+  };
+  const stopWatching = watchSystemKeyboardLayout((next) => {
+    snapshot = next;
+    if (preference === "auto") {
+      releaseKeys();
+      renderCurrent();
+    }
+  }, watchOptions);
+  return {
+    setPreference,
+    setBlocked,
+    syncCatalogLanguage,
+    dispose() {
+      disposed = true;
+      revision++;
+      releaseKeys();
+      stopWatching();
+      window.removeEventListener("blur", releaseKeys);
+      window.removeEventListener("pagehide", releaseKeys);
+    },
+  };
+}
+
+function ke(s, t, { usesSystemPreferences = false, desktopAvailable = true, workshopActions, platform = navigator.userAgentData?.platform || navigator.platform } = {}) {
   const monitoringPrompt = usesSystemPreferences
     ? "If macOS shows a permission prompt, choose Open System Preferences."
     : "If macOS shows a permission prompt, choose Open System Settings.";
   const monitoringPath = usesSystemPreferences
     ? "Security &amp; Privacy → Privacy → Input Monitoring"
     : "Privacy &amp; Security → Input Monitoring";
-  const e=n=>s.querySelector(n);let o={...X};const i=new A;let a,l=0,h;s.innerHTML=`<section class="settings-panel" id="settings" role="dialog" aria-labelledby="settings-title">
+  const e=n=>s.querySelector(n);let o={...X};const i=new A;let a,h;s.innerHTML=`<section class="settings-panel" id="settings" role="dialog" aria-labelledby="settings-title">
       <header class="panel-titlebar" data-tauri-drag-region>
         <span class="panel-title" id="settings-title">Settings</span>
         <button class="icon-button" id="close-settings" type="button" aria-label="Close settings">${
@@ -516,14 +890,31 @@ function he(s){
   </strong><span>${J}</span></div>
             <button class="icon-button" id="quit" type="button" aria-label="Quit ${m}" title="Quit ${m}">${F("M12 3v8m-4.5-6a8 8 0 1 0 9 0")}</button></footer>
         </aside><div class="panel-scroll"><section id="page-general"aria-labelledby="title-general"><h1 id="title-general">General</h1>
+            ${desktopAvailable ? "" : '<p class="pref-note" id="desktop-unavailable"></p>'}
             ${isMac ? `<div class="pref-group input-monitoring-overview" id="input-monitoring-overview" hidden>
               <div class="pref-row">
                 <div><span class="pref-label">Input Monitoring</span><p id="input-monitoring-overview-note"></p></div>
                 <button class="secondary-button" type="button" data-open-privacy>View Input Monitoring</button>
               </div>
             </div>` : ""}
-            <h3>Appearance &amp; motion</h3><div class="pref-group"><div class="pref-row"><label class="pref-label"for="breed">Cat breed</label>
-                <select id="breed" class="breed-select">
+            <h3>Appearance &amp; motion</h3>
+            <div class="pref-group">
+              ${y("christmasTheme")}
+              ${workshopActions ? `<div class="workshop-setting-preview">
+                <canvas id="workshop-preview" width="980" height="764" role="img" aria-label="Christmas workshop"></canvas>
+              </div>
+              <div class="pref-row" id="christmas-workshop-actions" hidden>
+                <div>
+                  <div class="studio-inline">
+                    <button class="primary-button" type="button" id="workshop-open-gift">Open the gift</button>
+                    <button class="secondary-button" type="button" id="workshop-save-card">Write a Christmas card</button>
+                  </div>
+                  <p id="workshop-feedback" role="status"></p>
+                </div>
+              </div>` : ""}
+            </div>
+            <div class="pref-group"><div class="pref-row"><label class="pref-label"for="breed">Cat breed</label>
+                <select id="breed" class="breed-select" style="max-inline-size: 65%">
                   ${Object.entries(Y).map(([n,c])=>`<option value="${n}">${c}</option>`).join("")}
                 </select>
               </div>
@@ -540,7 +931,7 @@ function he(s){
               ${y("handoverAnimation")}
               ${y("duelVoice", { nested: true })}
             </div>
-            <h3>Desktop window</h3>
+            ${desktopAvailable ? `<h3>Desktop window</h3>
             <div class="pref-group">
               ${y("alwaysOnTop")}
               ${y("clickThrough")}
@@ -548,7 +939,7 @@ function he(s){
                 <span class="pref-label">Cat position</span>
                 <button class="secondary-button" id="reset-position" type="button">Find my cat</button>
               </div>
-            </div>
+            </div>` : ""}
           </section>
           <section id="page-input" aria-labelledby="title-input" hidden>
             <h1 id="title-input">Input Sync</h1>
@@ -565,6 +956,7 @@ function he(s){
             </div>
             <h3>Keyboard feedback</h3>
             <div class="pref-group">${y("showKeyBubbles")}${y("showKeyLabels")}</div>
+            ${keyboardLayoutSettings()}
             <h3>Keyboard &amp; mouse sounds</h3>
             ${I.map(he).join("")}
           </section>
@@ -621,6 +1013,63 @@ function he(s){
     </section>`;
   const d=e("#settings"), u=e("#scale"), g=e("#breed"), Q=[...d.querySelectorAll("[data-setting]")];
   const updateInputMonitoring = isMac ? mountInputMonitoring(e, usesSystemPreferences) : null;
+  const keyboardLayout = mountKeyboardLayout(e, (value) => $({ keyboardLayout: value }, "Could not save the keyboard layout."), platform);
+  const syncBrowserLanguage = f ? null : installLanguagePicker(e(".panel-sidebar"), {
+    language: o.language,
+    macOS: false,
+    save: (language) => w.updateSettings({ language }),
+    onError: (message) => k(message),
+  });
+  let settingsRevision = 0;
+  const workshopControls = e("#christmas-workshop-actions");
+  const workshopFeedback = e("#workshop-feedback");
+  const workshopToggle = e('[data-setting="christmasTheme"]');
+  const workshopPreview = workshopActions?.createPreview?.(e("#workshop-preview"));
+  let committedSettings = o;
+  let settingsQueue = Promise.resolve();
+  const pendingSettings = new Set();
+  if (workshopControls) {
+    const openGift = e("#workshop-open-gift");
+    const saveCard = e("#workshop-save-card");
+    let pending = false;
+    const available = () => workshopControls.isConnected && !workshopControls.closest("[hidden]");
+
+    async function runWorkshopAction(action, onResult, failureMessage) {
+      if (pending || !available()) return;
+      pending = true;
+      openGift.setAttribute("aria-disabled", "true");
+      saveCard.setAttribute("aria-disabled", "true");
+      workshopFeedback.replaceChildren();
+      try {
+        const result = await action();
+        if (available()) onResult(result);
+      } catch {
+        if (available()) setLocalizedText(workshopFeedback, failureMessage);
+      } finally {
+        pending = false;
+        openGift.removeAttribute("aria-disabled");
+        saveCard.removeAttribute("aria-disabled");
+      }
+    }
+
+    const giftFailure = "Could not open the gift.";
+    openGift.addEventListener("click", () => runWorkshopAction(workshopActions.openGift, (opened) => {
+      if (opened === false) setLocalizedText(workshopFeedback, giftFailure);
+      else W({ revealPet: true });
+    }, giftFailure));
+    saveCard.addEventListener("click", () => runWorkshopAction(() => {
+      saveCard.focus({ preventScroll: true });
+      return openWorkshopCardEditor({
+        getSettings: () => o,
+        renderCard: workshopActions.renderCard,
+        native: f,
+        invoke: b,
+        isAvailable: available,
+      });
+    }, (saved) => {
+      if (saved) setLocalizedText(workshopFeedback, "Christmas card saved.");
+    }, "Could not save the Christmas card."));
+  }
   function C(n){
     for(const{
       id:c
@@ -629,7 +1078,8 @@ function he(s){
       const r=c===n, p=e(`[data-page="${c}"]`);
       r?p.setAttribute("aria-current", "page"):p.removeAttribute("aria-current"), e(`#page-${c}`).hidden=!r
     }
-    e(".panel-scroll").scrollTop=0
+    e(".panel-scroll").scrollTop=0;
+    syncWorkshopCardEditor();
   }
   for(const{
     id:n
@@ -652,7 +1102,7 @@ function he(s){
   }
   function k(n){
     const c=e("#panel-toast");
-    c.textContent=n, c.hidden=!1, clearTimeout(h), h=setTimeout(()=>{
+    setLocalizedText(c, n), c.hidden=!1, clearTimeout(h), h=setTimeout(()=>{
       c.hidden=!0
     }, 4500)
   }
@@ -661,8 +1111,16 @@ function he(s){
   }
   function M(n){
     o={
+      ...X,
       ...n
     };
+    keyboardLayout.setPreference(o.keyboardLayout);
+    keyboardLayout.setBlocked(Boolean(o.paused || o.privacyMode || a?.systemPrivacy));
+    if (syncBrowserLanguage) {
+      setLanguage(o.language);
+      syncBrowserLanguage(o.language);
+    }
+    keyboardLayout.syncCatalogLanguage();
     const customNames = new Map((n.customCats || []).map((cat) => [cat.id, cat.name]));
     const names = new Map([...Object.entries(Y), ...customNames]);
     const options = [];
@@ -690,19 +1148,44 @@ function he(s){
       r.setAttribute("aria-checked", String(o[p]))
     }
     e('[data-setting="duelVoice"]').disabled = !o.handoverAnimation || o.reducedMotion;
+    workshopPreview?.sync(o);
+    if (workshopControls) {
+      const focusedAction = workshopControls.contains(document.activeElement);
+      const hadEditor = !!document.querySelector(".christmas-card-editor[open]");
+      workshopControls.hidden = o.christmasTheme !== true;
+      if (workshopControls.hidden) workshopFeedback.replaceChildren();
+      syncWorkshopCardEditor();
+      if (workshopControls.hidden && (focusedAction || hadEditor && document.activeElement === document.body)) {
+        workshopToggle.focus({ preventScroll: true });
+      }
+    }
     const c=Math.round(o.scale*100);
     u.value=String(c), N(c), a&&R(a)
   }
-  async function $(n){
-    const c=++l;
-    try{
-      const r=await w.updateSettings(n);
-      c===l&&M(r)
+  function syncSettings(next) {
+    committedSettings = next;
+    M(Object.assign({}, next, ...pendingSettings));
+  }
+  function $(patch, errorMessage) {
+    const showImmediately = ["christmasTheme", "reducedMotion", "paused", "keyboardLayout"].some(key => Object.hasOwn(patch, key));
+    if (showImmediately) {
+      pendingSettings.add(patch);
+      syncSettings(committedSettings);
     }
-    catch(r){
-      v(r), M(o)
-    }
-    
+    // Apply settings patches in order and keep newer native broadcasts authoritative.
+    settingsQueue = settingsQueue.then(async () => {
+      const revision = settingsRevision;
+      let next;
+      try {
+        next = await w.updateSettings(patch);
+      } catch (error) {
+        if (errorMessage) k(errorMessage);
+        else v(error);
+      } finally {
+        pendingSettings.delete(patch);
+        syncSettings(next && settingsRevision === revision ? next : committedSettings);
+      }
+    });
   }
   function R(state){
     const { permissions } = state;
@@ -725,6 +1208,10 @@ function he(s){
       } else if (o.privacyMode) {
         detail = "Privacy mode is on. Typing shows only anonymous paw taps.";
       }
+    } else if (!desktopAvailable) {
+      connection = "Preview";
+      detail = message;
+      setLocalizedText(e("#desktop-unavailable"), detail);
     } else if (supported === false) {
       detail = "Global input is not supported on this system.";
     } else if (isMac) {
@@ -734,9 +1221,11 @@ function he(s){
       if (inputMonitoring) connection = "Connecting";
       detail = "Connecting to keyboard and mouse. If it stays disconnected, quit and reopen the app.";
     } else if (message?.startsWith("Input sync disconnected: ")) {
+      connection = "Input sync disconnected";
       detail = "Input sync disconnected. {error}";
       detailValues = { error: message.slice("Input sync disconnected: ".length) };
     } else {
+      if (inputMonitoring) connection = "Connecting";
       detail = message || "Waiting for Input Monitoring.";
     }
 
@@ -751,7 +1240,8 @@ function he(s){
     }
   }
   function ee(n){
-    a=n, R(n)
+    a=n, R(n);
+    keyboardLayout.setBlocked(Boolean(o.paused || o.privacyMode || n.systemPrivacy));
   }
   for(const n of I){
     const c=e(`#${n}-tone`), r=e(`#${n}-volume`), p=()=>{
@@ -767,12 +1257,17 @@ function he(s){
       })
     }), e(`#${n}-preview`).addEventListener("click", p)
   }
-  function W(){
-    i.dispose(), t()
+  function W(options){
+    if (!f) {
+      keyboardLayout.dispose();
+      workshopPreview?.dispose();
+    }
+    i.dispose(), t(options);
+    syncWorkshopCardEditor();
   }
-  e("#close-settings").addEventListener("click", W), s.addEventListener("keydown", n=>{
+  e("#close-settings").addEventListener("click", () => W()), s.addEventListener("keydown", n=>{
     if(n.key==="Escape"&&(n.preventDefault(), W()), n.key==="Tab"&&!f){
-      const c=[...d.querySelectorAll("button:enabled, input:enabled, select:enabled")].filter(_=>_.getClientRects().length>0), r=c[0], p=c.at(-1);
+      const c=[...d.querySelectorAll("button:enabled, input:enabled, select:enabled, summary, [tabindex='0']")].filter(_=>_.getClientRects().length>0), r=c[0], p=c.at(-1);
       n.shiftKey&&document.activeElement===r?(n.preventDefault(), p?.focus()):!n.shiftKey&&document.activeElement===p&&(n.preventDefault(), r?.focus())
     }
     
@@ -796,12 +1291,16 @@ function he(s){
     $({
       breed:g.value
     })
-  }), e("#reset-position").addEventListener("click", ()=>{
+  }), e("#reset-position")?.addEventListener("click", ()=>{
     w.reset().then(()=>k(f?"The cat is back in a visible desktop position.":"The desktop app can recover the window position.")).catch(v)
   }), e("#quit").addEventListener("click", ()=>{
     f?w.quit().catch(v):k("You can close this tab to leave the browser preview.")
   }), {
-    setSettings:M, setStatus:ee, report:v
+    setSettings(settings) {
+      settingsRevision++;
+      syncSettings(settings);
+    },
+    setStatus:ee, report:v
   }
   
 }

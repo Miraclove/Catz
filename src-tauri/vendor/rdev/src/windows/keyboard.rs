@@ -1,14 +1,19 @@
 use crate::rdev::{EventType, Key, KeyboardState};
-use crate::windows::common::{get_code, get_scan_code, FALSE, TRUE};
+#[cfg(not(feature = "windows-keycodes-only"))]
+use crate::windows::common::{get_code, get_scan_code};
 use crate::windows::keycodes::code_from_key;
 use std::ptr::null_mut;
-use winapi::shared::minwindef::{BYTE, HKL, LPARAM, UINT};
+use winapi::shared::minwindef::{BYTE, HKL, UINT};
+#[cfg(not(feature = "windows-keycodes-only"))]
+use winapi::shared::minwindef::{FALSE, LPARAM, TRUE};
+#[cfg(not(feature = "windows-keycodes-only"))]
 use winapi::um::processthreadsapi::GetCurrentThreadId;
-use winapi::um::winuser;
 use winapi::um::winuser::{
-    GetForegroundWindow, GetKeyState, GetKeyboardLayout, GetKeyboardState,
-    GetWindowThreadProcessId, ToUnicodeEx, VK_CAPITAL, VK_LSHIFT, VK_RSHIFT, VK_SHIFT,
+    GetForegroundWindow, GetKeyboardLayout, GetWindowThreadProcessId, ToUnicodeEx,
+    VK_CAPITAL, VK_LSHIFT, VK_RSHIFT, VK_SHIFT,
 };
+#[cfg(not(feature = "windows-keycodes-only"))]
+use winapi::um::winuser::{AttachThreadInput, GetKeyState, GetKeyboardState};
 
 const VK_SHIFT_: usize = VK_SHIFT as usize;
 const VK_CAPITAL_: usize = VK_CAPITAL as usize;
@@ -33,6 +38,7 @@ impl Keyboard {
         })
     }
 
+    #[cfg(not(feature = "windows-keycodes-only"))]
     pub(crate) unsafe fn get_name(&mut self, lpdata: LPARAM) -> Option<String> {
         // https://gist.github.com/akimsko/2011327
         // https://www.experts-exchange.com/questions/23453780/LowLevel-Keystroke-Hook-removes-Accents-on-French-Keyboard.html
@@ -43,6 +49,7 @@ impl Keyboard {
         self.get_code_name(code, scan_code)
     }
 
+    #[cfg(not(feature = "windows-keycodes-only"))]
     pub(crate) unsafe fn set_global_state(&mut self) -> Option<()> {
         let mut state = [0_u8; 256];
         let state_ptr = state.as_mut_ptr();
@@ -51,12 +58,12 @@ impl Keyboard {
         let current_window_thread_id = GetWindowThreadProcessId(GetForegroundWindow(), null_mut());
         let thread_id = GetCurrentThreadId();
         // Attach to active thread so we can get that keyboard state
-        let status = if winuser::AttachThreadInput(thread_id, current_window_thread_id, TRUE) == 1 {
+        let status = if AttachThreadInput(thread_id, current_window_thread_id, TRUE) == 1 {
             // Current state of the modifiers in keyboard
             let status = GetKeyboardState(state_ptr);
 
             // Detach
-            winuser::AttachThreadInput(thread_id, current_window_thread_id, FALSE);
+            AttachThreadInput(thread_id, current_window_thread_id, FALSE);
             status
         } else {
             // Could not attach, perhaps it is this process?

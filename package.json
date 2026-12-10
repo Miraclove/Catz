@@ -1,6 +1,6 @@
 {
   "name": "catz",
-  "version": "0.5.3",
+  "version": "0.6.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -12,6 +12,7 @@
     "dev": "node scripts/dev.mjs",
     "start": "node scripts/dev.mjs",
     "build:frontend": "node scripts/build-frontend.mjs",
+    "build:linux": "tauri build",
     "build:site": "node scripts/build-site.mjs",
     "build:mac-app-store": "bash scripts/build-mac-app-store.sh",
     "build:windows": "powershell -ExecutionPolicy Bypass -File scripts/build-windows.ps1",

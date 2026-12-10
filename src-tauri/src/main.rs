@@ -5,9 +5,11 @@ mod codex_session;
 mod ai;
 mod ai_providers;
 mod autostart;
+mod christmas_workshop;
 mod commands;
 mod desktop;
 mod input;
+mod keyboard_layout;
 mod labels;
 mod mcp;
 #[cfg(all(target_os = "macos", feature = "mac-app-store"))]
@@ -67,6 +69,7 @@ fn main() {
             native_canvas::set_native_overlay_regions,
             commands::get_state,
             commands::get_settings_state,
+            keyboard_layout::get_keyboard_layout,
             autostart::get_autostart,
             autostart::set_autostart,
             commands::update_settings,
@@ -83,6 +86,8 @@ fn main() {
             commands::quit_app,
             commands::open_settings,
             commands::close_settings,
+            christmas_workshop::unwrap_christmas_gift,
+            christmas_workshop::save_christmas_card,
             updates::check_for_updates,
             updates::download_update,
             updates::open_update_release,
@@ -122,15 +127,21 @@ fn main() {
             let startup: Result<(), Box<dyn Error>> = (|| {
                 let runtime = Runtime::new(app.handle().clone()).map_err(io::Error::other)?;
                 ai::migrate_legacy_openai_key(&runtime.settings());
-                desktop::setup(app, runtime)
+                desktop::setup(app, runtime.clone())?;
+                if runtime.desktop_available() {
+                    match notify::start(app.handle().clone()) {
+                        Ok(info) => { app.manage(info); }
+                        Err(error) => eprintln!("failed to start local notification API: {error}"),
+                    }
+                }
+                runtime.start();
+                Ok(())
             })();
             if let Err(error) = startup {
                 let message = format!("Could not start Catz: {error}");
                 eprintln!("{message}");
                 let _ = std::fs::write(std::env::temp_dir().join("catz-startup-error.log"), message);
                 app.handle().exit(1);
-            } else if let Err(error) = notify::start(app.handle().clone()) {
-                eprintln!("failed to start local notification API: {error}");
             }
             Ok(())
         })

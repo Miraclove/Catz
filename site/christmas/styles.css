@@ -1,0 +1,313 @@
+html.workshop-root {
+  min-width: 0;
+  scrollbar-gutter: stable;
+  background: #183b33;
+}
+
+.workshop-page {
+  --workshop-red: #8a3141;
+  --workshop-cream: #fff2d8;
+  padding: 12px 10px 24px;
+  justify-content: flex-start;
+  background:
+    radial-gradient(ellipse at 48% 0%, #32574a 0, transparent 68%),
+    #183b33;
+}
+
+.workshop-page::before {
+  opacity: 0.2;
+  background:
+    radial-gradient(circle, #fff2d8 0.8px, transparent 1.2px) 5px 13px / 43px 47px,
+    radial-gradient(circle, #fff2d8 0.6px, transparent 1px) 15px 24px / 67px 71px;
+  mask-image: none;
+}
+
+.workshop {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  width: min(564px, 100%);
+}
+
+.workshop #app {
+  width: 100%;
+  min-width: 0;
+}
+
+.workshop-letter {
+  position: relative;
+  padding: 12px 61px 11px 16px;
+  border: 1px solid #f9e7bf;
+  border-radius: 7px 9px 6px 8px;
+  color: #513329;
+  background:
+    radial-gradient(#6d392c15 0.55px, transparent 0.8px) 0 0 / 5px 5px,
+    linear-gradient(110deg, #fff7e4, #f4e2be);
+  box-shadow: 0 6px 18px -10px #081c16;
+  overflow-wrap: anywhere;
+}
+
+.workshop-letter h1 {
+  margin: 0;
+  color: #772b38;
+  font-family: var(--font-display);
+  font-size: clamp(23px, 5.8vw, 34px);
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1.06;
+}
+
+.workshop-letter p {
+  margin: 4px 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(14px, 3.7vw, 18px);
+  line-height: 1.25;
+}
+
+.workshop-letter .workshop-signature {
+  margin-top: 5px;
+  color: #7a4138;
+  font-family: "Segoe Print", "Bradley Hand", "Kaiti SC", KaiTi, var(--font-display);
+  font-size: clamp(12px, 3vw, 15px);
+  font-style: italic;
+}
+
+.workshop-letter:lang(zh) h1,
+.workshop-letter:lang(ja) h1,
+.workshop-letter:lang(ko) h1 {
+  font-family: "Kaiti SC", KaiTi, var(--font-display);
+  font-style: normal;
+}
+
+.workshop-stamp {
+  position: absolute;
+  top: 13px;
+  right: 14px;
+  width: 32px;
+  height: 36px;
+  border: 2px dotted #8a3141;
+  background: #dfaa91 url("../assets/black-cat.svg") center / 23px no-repeat;
+  transform: rotate(8deg);
+}
+
+.workshop-stamp::after {
+  position: absolute;
+  inset: 23px 12px auto auto;
+  width: 38px;
+  height: 15px;
+  border-block: 1px solid #9c5745a8;
+  border-radius: 50%;
+  transform: rotate(-16deg);
+  content: "";
+}
+
+.workshop-page .preview-heading,
+.workshop-page .preview-tag,
+.workshop-page #status,
+.workshop-page .preview-footer > p {
+  display: none;
+}
+
+.workshop-page .stage-shell::before {
+  inset: 5px 1px -4px;
+  border-radius: 17px;
+  background: #112b25;
+  transform: none;
+}
+
+.workshop-page .pet-stage {
+  border-radius: 14px;
+  border-color: #eddbbb;
+}
+
+.workshop-page .pet-stage::after {
+  z-index: 0;
+  background: #b5cbbf url("./winter-post-window.webp") center / cover no-repeat;
+  mask-image: none;
+  opacity: var(--workshop-background-opacity, 0);
+}
+
+.workshop-page #pet {
+  touch-action: pan-y pinch-zoom;
+}
+
+.workshop-page #recover-interaction {
+  min-height: 44px;
+}
+
+.workshop-page .preview-workshop {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  margin: 10px 0 0;
+}
+
+.workshop-page .preview-workshop-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.workshop-page .preview-workshop-actions:has(#preview-workshop-try[hidden]) {
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+}
+
+.workshop-page #preview-workshop-try,
+.workshop-page .preview-workshop:not([data-gift-state="opened"]) #preview-workshop-open {
+  grid-column: 1 / -1;
+}
+
+.workshop-page .preview-workshop:not([data-gift-state="opened"]) #preview-workshop-save {
+  display: none;
+}
+
+.workshop-page .preview-workshop-actions button {
+  padding-inline: 8px;
+  border-color: #bd7474;
+  border-radius: 8px;
+  color: #fff8e9;
+  background: var(--workshop-red);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.workshop-page .preview-workshop-actions button:hover {
+  background: #742635;
+}
+
+.workshop-page #preview-workshop-save {
+  border-color: #dac59f;
+  color: #66333a;
+  background: var(--workshop-cream);
+}
+
+.workshop-page #preview-workshop-save:hover {
+  background: #f5dcb1;
+}
+
+.workshop-page #preview-workshop-feedback {
+  min-height: 0;
+  color: var(--workshop-cream);
+}
+
+.workshop-page #preview-workshop-feedback:not(:empty) {
+  margin-top: 6px;
+}
+
+.workshop-page .preview-footer {
+  margin-top: 8px;
+}
+
+.workshop-page .demo-buttons {
+  width: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.workshop-page .demo-buttons button {
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  color: #efdfc1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.workshop-page .demo-buttons button:hover,
+.workshop-page .demo-buttons button.playing {
+  color: var(--workshop-cream);
+  background: #3d5e4f;
+}
+
+.workshop-page #preview-prefs {
+  color: #fff2d8;
+}
+
+.workshop-release {
+  border-top: 1px solid #ede0bb42;
+}
+
+.workshop-download {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-height: 44px;
+  padding-block: 8px;
+  color: var(--workshop-cream);
+  font-size: 13px;
+  font-weight: 650;
+  text-underline-offset: 0.2em;
+}
+
+.workshop-download small {
+  color: #e6ceb0;
+  font-size: 11px;
+}
+
+.workshop-download:focus-visible,
+.workshop-page .demo-buttons button:focus-visible,
+.workshop-page .preview-workshop-actions button:focus-visible {
+  outline: 2px solid var(--workshop-cream);
+  outline-offset: 2px;
+}
+
+.workshop-page #close-settings {
+  width: 44px;
+  height: 44px;
+}
+
+.workshop-page .preview-settings .language-select,
+.workshop-page .preview-settings nav button {
+  min-height: 44px;
+}
+
+.workshop-page .preview-settings .language-select {
+  font-size: 16px;
+}
+
+@media (min-width: 820px) {
+  .workshop-page {
+    padding: 32px 24px;
+    justify-content: center;
+  }
+
+  .workshop {
+    grid-template-columns: minmax(0, 310px) minmax(0, 564px);
+    column-gap: 32px;
+    width: min(906px, 100%);
+    align-items: start;
+  }
+
+  .workshop-letter {
+    margin-top: 38px;
+    padding: 75px 24px 27px;
+  }
+
+  .workshop-letter h1 {
+    font-size: 40px;
+  }
+
+  .workshop-letter p {
+    margin-top: 9px;
+  }
+
+  .workshop-letter .workshop-signature {
+    margin-top: 14px;
+  }
+
+  .workshop-stamp {
+    top: 16px;
+    right: 18px;
+    width: 40px;
+    height: 45px;
+    background-size: 29px;
+  }
+
+  .workshop-release {
+    grid-column: 2;
+  }
+}

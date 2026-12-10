@@ -42,6 +42,8 @@ pub fn get_settings_state(runtime: State<'_, Runtime>, updates: State<'_, crate:
         "version": env!("CARGO_PKG_VERSION"),
         "platform": std::env::consts::OS,
         "macAppStore": platform::MAC_APP_STORE,
+        "desktopAvailable": runtime.desktop_available(),
+        "notificationsAvailable": runtime.notifications_available(),
         "usesSystemPreferences": uses_system_preferences,
         "update": updates.offer(),
     })
@@ -210,16 +212,18 @@ pub async fn close_tray_menu(window: WebviewWindow) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn get_mcp_config() -> Value {
-    let command = std::env::current_exe()
-        .map(|path| path.display().to_string())
-        .unwrap_or_else(|_| "Catz".into());
-    json!({
-        "command": command,
-        "args": ["--mcp"],
+pub fn get_mcp_config(runtime: State<'_, Runtime>) -> Result<Value, String> {
+    runtime.require_notifications()?;
+    let launcher = platform::launcher().unwrap_or_else(|_| platform::Launcher {
+        executable: "Catz".into(),
+        arguments: &[],
+    });
+    Ok(json!({
+        "command": launcher.executable.display().to_string(),
+        "args": launcher.mcp_args().collect::<Vec<_>>(),
         "runtimeFile": notify::runtime_path().display().to_string(),
         "tools": ["catz_notify", "catz_react", "catz_status"],
-    })
+    }))
 }
 
 #[tauri::command]
@@ -300,10 +304,12 @@ pub async fn ai_list_models(
 
 #[tauri::command]
 pub async fn mcp_test_server(
+    runtime: State<'_, Runtime>,
     command: String,
     args: Vec<String>,
     env: std::collections::HashMap<String, String>,
 ) -> Result<Value, String> {
+    runtime.require_desktop()?;
     tauri::async_runtime::spawn_blocking(move || mcp::test_server(&command, &args, &env))
         .await
         .map_err(|error| error.to_string())?

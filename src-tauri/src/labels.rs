@@ -7,6 +7,7 @@ pub fn text(language: &str, key: &str) -> &'static str {
         ("zh-CN", "toggle") => "显示 / 隐藏",
         ("zh-CN", "quit") => "退出 Catz",
         ("zh-CN", "settings_window") => "Catz 设置",
+        ("zh-CN", "save_christmas_card") => "保存圣诞贺卡",
 
         ("ja", "settings") => "設定",
         ("ja", "updates") => "ソフトウェアアップデート",
@@ -15,6 +16,7 @@ pub fn text(language: &str, key: &str) -> &'static str {
         ("ja", "toggle") => "表示 / 非表示",
         ("ja", "quit") => "Catz を終了",
         ("ja", "settings_window") => "Catz 設定",
+        ("ja", "save_christmas_card") => "クリスマスカードを保存",
 
         ("ko", "settings") => "설정",
         ("ko", "updates") => "소프트웨어 업데이트",
@@ -23,6 +25,7 @@ pub fn text(language: &str, key: &str) -> &'static str {
         ("ko", "toggle") => "표시 / 숨기기",
         ("ko", "quit") => "Catz 종료",
         ("ko", "settings_window") => "Catz 설정",
+        ("ko", "save_christmas_card") => "크리스마스 카드 저장",
 
         ("es", "settings") => "Ajustes",
         ("es", "updates") => "Actualización de software",
@@ -31,6 +34,7 @@ pub fn text(language: &str, key: &str) -> &'static str {
         ("es", "toggle") => "Mostrar / Ocultar",
         ("es", "quit") => "Salir de Catz",
         ("es", "settings_window") => "Ajustes de Catz",
+        ("es", "save_christmas_card") => "Guardar tarjeta de Navidad",
 
         ("fr", "settings") => "Réglages",
         ("fr", "updates") => "Mise à jour logicielle",
@@ -39,6 +43,7 @@ pub fn text(language: &str, key: &str) -> &'static str {
         ("fr", "toggle") => "Afficher / Masquer",
         ("fr", "quit") => "Quitter Catz",
         ("fr", "settings_window") => "Réglages de Catz",
+        ("fr", "save_christmas_card") => "Enregistrer la carte de Noël",
 
         ("de", "settings") => "Einstellungen",
         ("de", "updates") => "Softwareupdate",
@@ -47,6 +52,7 @@ pub fn text(language: &str, key: &str) -> &'static str {
         ("de", "toggle") => "Anzeigen / Ausblenden",
         ("de", "quit") => "Catz beenden",
         ("de", "settings_window") => "Catz-Einstellungen",
+        ("de", "save_christmas_card") => "Weihnachtskarte speichern",
 
         ("pt-BR", "settings") => "Configurações",
         ("pt-BR", "updates") => "Atualização de software",
@@ -55,6 +61,9 @@ pub fn text(language: &str, key: &str) -> &'static str {
         ("pt-BR", "toggle") => "Mostrar / Ocultar",
         ("pt-BR", "quit") => "Sair do Catz",
         ("pt-BR", "settings_window") => "Configurações do Catz",
+        ("pt-BR", "save_christmas_card") => "Salvar cartão de Natal",
+
+        ("ru", "save_christmas_card") => "Сохранить рождественскую открытку",
 
         (_, "settings") => "Settings",
         (_, "updates") => "Software Update",
@@ -63,6 +72,7 @@ pub fn text(language: &str, key: &str) -> &'static str {
         (_, "toggle") => "Show / Hide",
         (_, "quit") => "Quit Catz",
         (_, "settings_window") => "Catz Settings",
+        (_, "save_christmas_card") => "Save Christmas card",
         _ => "",
     }
 }

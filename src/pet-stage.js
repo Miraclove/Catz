@@ -1,16 +1,20 @@
 import{
-  S as C, D as $e, I as F, l as Me, p as vt, b as Z, a as An, m as zn, B as Dn, i as invoke
+  S as C, D as $e, I as F, l as Me, p as vt, b as Z, a as An, m as zn, B as Dn, i as invoke, d as listen
 }
 from "./settings-panel.js";
 import { CatzPluginHost } from "./plugin-host.js";
 import { drawFaceMarkings, fillFurMarking, hasFaceMarkings } from "./face-markings.js";
 import { drawBackMarkings, flankDepth } from "./back-markings.js";
+import { christmasGiftBounds, createWorkshopMotion, drawChristmasGarland, drawChristmasGift, drawChristmasHat, drawChristmasTree, drawChristmasWorkshop, workshopCordEnd, workshopHeadwear } from "./christmas-theme.js";
+import { openWorkshopCardEditor, syncWorkshopCardEditor } from "./christmas-workshop-controls.js";
 import { applyTranslations, observeTranslations, setLanguage, setLocalizedAttribute, setLocalizedText, t as translate } from "./i18n.js";
 import { watchForUpdates } from "./updates.js";
 import { createDeskDevices } from "./desk-devices.js";
 import { createCatSpeech } from "./cat-speech.js";
 import { createPetMenu } from "./pet-menu.js";
 import { createNativeCanvasPresenter, overlayRegion } from "./native-overlay.js";
+import { loadKeyboardLayoutVariant, resolveKeyboardLayout } from "./keyboard-layout.js";
+import { watchSystemKeyboardLayout } from "./keyboard-layout-system.js";
 const D={
   x:118, y:331, width:276, height:72
 }, Vt=8, se=11.8, zt=D.x+D.width/2, Xe=D.y+D.height, it=520, Ge=.68, Fe=340;
@@ -31,23 +35,48 @@ function Wn(t){
 function dt(t, e, n, s, o){
   return[Q(t, e, o), Q(t+n, e, o), Q(t+n, e+s, o), Q(t, e+s, o)]
 }
-const In=[[["Escape", "esc"], ..."1234567890".split("").map(t=>[`Digit${t}`, t]), ["Minus", "−"], ["Equal", "+"], ["Backspace", "⌫", 1.8]], [["Tab", "⇥", 1.35], ..."QWERTYUIOP".split("").map(t=>[`Key${t}`, t]), ["BracketLeft", "["], ["BracketRight", "]"], ["Backslash", "\\", 1.45]], [["CapsLock", "⇪", 1.7], ..."ASDFGHJKL".split("").map(t=>[`Key${t}`, t]), ["Semicolon", ";"], ["Quote", "'"], ["Enter", "↵", 2.1]], [["ShiftLeft", "⇧", 2.15], ..."ZXCVBNM".split("").map(t=>[`Key${t}`, t]), ["Comma", ","], ["Period", "."], ["Slash", "/"], ["ShiftRight", "⇧", 2.65]], [["ControlLeft", "ctrl", 1.35], ["AltLeft", "⌥", 1.2], ["MetaLeft", "⌘", 1.35], ["Space", "", 5.5], ["MetaRight", "⌘", 1.3], ["AltRight", "⌥", 1.2], ["ControlRight", "ctrl"], ["ArrowLeft", "←"], ["ArrowDown", "↓"], ["ArrowRight", "→"]]], Ue=In.flatMap((t, e)=>{
-  const n=t.reduce((i, r)=>i+(r[2]??1), 0), s=(D.width-12)/n;
-  let o=0;
-  return t.flatMap(([i, r, a=1])=>{
-    const l=a*s-2, h={
-      code:i, label:r, x:D.x+D.width-6-o*s-l, y:D.y+D.height-6-e*12-10, width:l, height:10, side:o+a/2<n/2?"right":"left"
-    };
-    return o+=a, i==="ArrowDown"?[{
-      ...h, height:4.5
-    }, {
-      ...h, code:"ArrowUp", label:"↑", y:h.y+5.5, height:4.5
-    }]:[h]
-  })
-}), Yn=new Map(Ue.map(t=>[t.code, t]));
-function Ke(t){
-  return Yn.get(t)
+
+const defaultKeyboardLayout = resolveKeyboardLayout("auto", null);
+const sceneKeyboards = new WeakMap();
+const keyboardWidth = D.width - 12;
+const keyboardHeight = D.height - 12;
+
+function sceneKeyPosition(key) {
+  // The shared diagram faces the typist. Rotate it to face the cat on the desk.
+  const stageX = (x) => D.x + 6 + (1 - x) * keyboardWidth;
+  const stageY = (y) => D.y + 6 + (1 - y) * keyboardHeight;
+  const x = stageX(key.x + key.width), y = stageY(key.y + key.height);
+  const width = key.width * keyboardWidth, height = key.height * keyboardHeight;
+  const outline = key.outline?.map(([px, py]) => ({ x: stageX(px), y: stageY(py) }));
+  // Start the stepped outline at its back-left corner, with the full-width
+  // front edge last. The legend and paw land on the continuous shaft.
+  if (outline) outline.push(...outline.splice(0, 2));
+  const center = { x: outline ? (outline[0].x + outline[1].x) / 2 : x + width / 2, y: y + height / 2 };
+  return { ...key, x, y, width, height, outline, center };
 }
+
+function sceneKeyboard(layout) {
+  let keyboard = sceneKeyboards.get(layout);
+  if (keyboard) return keyboard;
+  const keys = layout.keys.map(sceneKeyPosition).sort((a, b) => a.y - b.y);
+  const targets = new Map(keys.map(({ code, center }) => [
+    code, { ...Q(center.x, center.y, se), side: center.x < zt ? "left" : "right" },
+  ]));
+  const aliases = new Map();
+  if (layout.byCode.has("IntlYen")) {
+    // macOS uses Lang2/Lang1 for the Eisu and Kana positions on its JIS bottom row.
+    for (const [a, b] of [["Lang2", "NonConvert"], ["Lang1", "KanaMode"]]) {
+      if (targets.has(a) && !targets.has(b)) aliases.set(b, a);
+      if (targets.has(b) && !targets.has(a)) aliases.set(a, b);
+    }
+  }
+  keyboard = { keys, targets, aliases, caps: keys.map((key) => ({
+    key, up: Ce(key, false), down: Ce(key, true),
+  })) };
+  sceneKeyboards.set(layout, keyboard);
+  return keyboard;
+}
+
 const inputBubbleMessages = new Map([
   ["MouseLeft", "Left click"],
   ["MouseRight", "Right click"],
@@ -56,15 +85,16 @@ const inputBubbleMessages = new Map([
   ["WheelDown", "↓ Scroll"],
   ["Space", "Space"],
 ]);
-function inputBubbleLabel(code){
+function inputBubbleLabel(code, layout){
   const message = inputBubbleMessages.get(code);
-  return message ? translate(message) : Ke(code)?.label ?? code.replace(/^(Key|Digit)/, "").replace(/Left|Right/g, "");
+  if (message) return translate(message);
+  const key = layout.byCode.get(code);
+  // Empty legends in a system map are real gaps in the base layer.
+  if (key) return key.label || key.latinLabel || code;
+  return code.replace(/^(Key|Digit)/, "").replace(/Left|Right/g, "");
 }
-function _t(t){
-  const e=Ke(t);
-  return e?{
-    ...Q(e.x+e.width/2, e.y+e.height/2, se), side:e.side
-  }:void 0
+function isPointerInput(code) {
+  return code.startsWith("Mouse") || code.startsWith("Wheel");
 }
 function _e(t, e){
   const n=Math.cos(t), s=Math.sin(t), o=Math.cos(e), i=Math.sin(e), r=Math.hypot(n, .76*s), a=(h, u, d)=>[h*n+d*s, u*o+(d*n-h*s)*i], l=(h, u, d)=>[h*r+d*s, u*o+(d*n-h*s)*i];
@@ -274,13 +304,16 @@ class Je{
       x:0, y:0
     }, keyboardReady:0, gaze:{
       x:0, y:0
-    }, turn:0, breath:0, closed:0, petting:0, tail:0, tailTip:0, earLeft:0, earRight:0, time:0, active:!1, sleeping:!1, privacy:!1, paused:!1, anonymousTyping:!1, pressed:new Set, buttons:new Set, flashes:new Map, bubbles:[]
+    }, turn:0, breath:0, closed:0, petting:0, tail:0, tailTip:0, earLeft:0, earRight:0, time:0, active:!1, sleeping:!1, privacy:!1, paused:!1, anonymousTyping:!1, pressed:new Set, buttons:new Set, flashes:new Map, bubbles:[],
+    keyboardLayout:defaultKeyboardLayout,
   };
   frame=null;
   settings;
   seenPulse=0;
   scrollBubble=null;
   latestPress=new Map;
+  layoutChangedAt=-Infinity;
+  layoutHeldKeys=new Set();
   lastAction=Date.now();
   previousCursor=null;
   mouseSample=null;
@@ -308,6 +341,19 @@ class Je{
       ...e
     }, e.paused||e.privacyMode?this.resetInput(!0):e.showKeyBubbles||(this.pose.bubbles=[], this.scrollBubble=null)
   }
+  setKeyboardLayout(layout, now=Date.now()){
+    if (layout === this.pose.keyboardLayout) return;
+    this.pose.keyboardLayout = layout;
+    this.layoutChangedAt = now;
+    this.layoutHeldKeys = new Set(this.frame?.keys);
+    this.pose.pressed.clear();
+    this.latestPress.clear();
+    for (const code of this.pose.flashes.keys()) {
+      if (!isPointerInput(code)) this.pose.flashes.delete(code);
+    }
+    this.pose.bubbles = this.pose.bubbles.filter(({ code }) => isPointerInput(code));
+    this.readyUntil = this.keyDirection = this.pose.keyboardReady = 0;
+  }
   receive(e, n=Date.now()){
     if(e.seq<=this.lastSeq)return;
     this.lastSeq=e.seq, this.frame=e, this.sampleMouse(e, n);
@@ -316,13 +362,30 @@ class Je{
       this.resetInput(!0);
       return
     }
-    this.pose.pressed=new Set(e.keys), this.pose.buttons=new Set(e.buttons);
+    this.pose.buttons=new Set(e.buttons);
+    const { aliases, targets } = sceneKeyboard(this.pose.keyboardLayout);
+    for (const code of this.layoutHeldKeys) {
+      if (!e.keys.includes(code)) this.layoutHeldKeys.delete(code);
+    }
     const o=e.pulses.at(-1);
     this.scrollBubble&&!(o&&o.id>this.seenPulse&&o.code.startsWith("Wheel"))&&Math.hypot(e.cursor.x-this.scrollBubble.cursor.x, e.cursor.y-this.scrollBubble.cursor.y)>6&&(this.scrollBubble=null);
     for(const i of e.pulses){
       if(i.id<=this.seenPulse)continue;
-      this.seenPulse=i.id, this.latestPress.set(i.code, i.atMs), this.pose.flashes.set(i.code, i.atMs), this.lastAction=n;
-      const r=i.code.startsWith("Wheel");
+      this.seenPulse = i.id;
+      const pointer = isPointerInput(i.code);
+      if (!pointer) {
+        // Input frames can straddle the layout update. A fresh pulse also covers
+        // a release and re-press that both landed between two sampled frames.
+        if (i.atMs < this.layoutChangedAt) {
+          if (e.keys.includes(i.code)) this.layoutHeldKeys.add(i.code);
+          continue;
+        }
+        this.layoutHeldKeys.delete(i.code);
+      }
+      const code = aliases.get(i.code) ?? i.code;
+      if (!pointer) this.latestPress.set(code, i.atMs);
+      this.pose.flashes.set(code, i.atMs), this.lastAction=n;
+      const r=code.startsWith("Wheel");
       if(r||(this.scrollBubble=null), this.settings.showKeyBubbles&&n-i.atMs<1e3){
         if(r){
           if(this.scrollBubble&&i.atMs-this.scrollBubble.atMs<Oe){
@@ -334,16 +397,21 @@ class Je{
           }
           
         }
-        const l=i.code.startsWith("Mouse")||r?this.pose.mouse:_t(i.code)??{
+        const l=pointer?this.pose.mouse:targets.get(code)??{
           x:248, y:D.y
         };
         this.pose.bubbles.push({
-          ...i, x:l.x, y:Math.min(l.y-35, D.y-26)
+          ...i, code, x:l.x, y:Math.min(l.y-35, D.y-26)
         }), this.pose.bubbles=this.pose.bubbles.slice(-7)
       }
       
     }
-    (e.keys.length||e.buttons.length)&&(this.lastAction=n)
+    const pressed = new Set();
+    for (const code of e.keys) {
+      if (!this.layoutHeldKeys.has(code)) pressed.add(aliases.get(code) ?? code);
+    }
+    this.pose.pressed = pressed;
+    (pressed.size||e.buttons.length)&&(this.lastAction=n)
   }
   sampleMouse(e, n){
     const{
@@ -395,8 +463,9 @@ class Je{
     const d={
       left:null, right:null
     };
+    const { targets } = sceneKeyboard(s.keyboardLayout);
     for(const S of s.pressed){
-      const k=_t(S);
+      const k=targets.get(S);
       if(!k)continue;
       const E=this.latestPress.get(S)??0;
       (!d[k.side]||E>=d[k.side].at)&&(d[k.side]={
@@ -411,7 +480,7 @@ class Je{
         n-k>500&&s.flashes.delete(S);
         continue
       }
-      const E=_t(S);
+      const E=targets.get(S);
       E&&!c[E.side]&&k>=(d[E.side]?.at??0)&&(d[E.side]={
         x:E.x, y:E.y-2, at:k
       })
@@ -504,37 +573,77 @@ function Nn(t, e, n, s, o, i, r){
   }
   
 }
-function Ce(t, e){
-  const n=se-(e?1.9:0), s=1.15, o=Math.min(1.05, t.height*.12), i=dt(t.x, t.y, t.width, t.height, Vt), r=dt(t.x+s, t.y+o, t.width-2*s, t.height-2*o, n), a=t.x+t.width/2, l=t.y+t.height/2, h=Q(a, l, n), u=Q(a+1, l, n), d=Q(a, l+1, n);
-  return{
-    skirt:at([r[0], r[1], i[1], i[2], i[3], i[0]], .75), front:at([r[3], r[2], i[2], i[3]], .55), top:at(r, .85), center:h, xx:h.x-u.x, xy:h.y-u.y, yx:h.x-d.x, yy:h.y-d.y
-  }
-  
+function insetKeyOutline(outline, insetX, insetY) {
+  return outline.map((point, index) => {
+    const before = outline.at(index - 1), after = outline[(index + 1) % outline.length];
+    return {
+      x: point.x - insetX * (Math.sign(point.y - before.y) + Math.sign(after.y - point.y)),
+      y: point.y + insetY * (Math.sign(point.x - before.x) + Math.sign(after.x - point.x)),
+    };
+  });
 }
-function Vn(){
-  const t=D;
-  return{
-    board:Nn(t.x, t.y, t.width, t.height, 0, Vt, 3.1), plate:at(dt(t.x+5, t.y+5, t.width-10, t.height-10, Vt), 2), caps:[...Ue].sort((e, n)=>e.y-n.y).map(e=>({
-      key:e, up:Ce(e, !1), down:Ce(e, !0)
-    }))
-  }
-  
+
+function Ce(key, pressed){
+  const { x, y, width, height, outline } = key;
+  const z = se - (pressed ? 1.9 : 0);
+  const insetX = 1.15, insetY = Math.min(1.05, height * .12);
+  const lower = outline ? outline.map((point) => Q(point.x, point.y, Vt)) : dt(x, y, width, height, Vt);
+  const top = outline
+    ? insetKeyOutline(outline, insetX, insetY).map((point) => Q(point.x, point.y, z))
+    : dt(x + insetX, y + insetY, width - 2 * insetX, height - 2 * insetY, z);
+  const skirt = outline
+    ? [...top.slice(0, 4), ...lower.slice(3), lower[0]]
+    : [top[0], top[1], ...lower.slice(1), lower[0]];
+  const center = Q(key.center.x, key.center.y, z);
+  const right = Q(key.center.x + 1, key.center.y, z);
+  const front = Q(key.center.x, key.center.y + 1, z);
+  return {
+    skirt:at(skirt, .75), front:at([top.at(-1), top.at(-2), lower.at(-2), lower.at(-1)], .55),
+    top:at(top, .85), center, xx:center.x-right.x, xy:center.y-right.y, yx:center.x-front.x, yy:center.y-front.y,
+  };
 }
-let Jn;
-function Qn(t, e, n, s){
-  const{
-    board:o, plate:i, caps:r
+
+let deskBoard, deskPlate;
+const defaultKeyboardLegendFont = "-apple-system, sans-serif";
+const eastAsianKeyboardLegendFont = '"Catz Keyboard Legends", ' + defaultKeyboardLegendFont;
+
+function drawKeyLegend(context, key, cap) {
+  const { label, latinLabel, shiftLabel } = key;
+  const legendFont = key.usesEastAsianFont ? eastAsianKeyboardLegendFont : defaultKeyboardLegendFont;
+  const maxWidth = key.width - (key.outline ? 6 : 3);
+  context.save();
+  context.transform(cap.xx, cap.xy, cap.yx, cap.yy, cap.center.x, cap.center.y);
+  context.fillStyle = "#5c5752";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  if (latinLabel || shiftLabel) {
+    context.font = "4.5px " + legendFont;
+    const twoUpperLegends = latinLabel && shiftLabel;
+    const offset = twoUpperLegends ? maxWidth / 4 : 0;
+    const upperWidth = twoUpperLegends ? maxWidth / 2 : maxWidth;
+    if (latinLabel) context.fillText(latinLabel, -offset, label ? -2.15 : 0, upperWidth);
+    if (shiftLabel) context.fillText(shiftLabel, offset, label ? -2.15 : 0, upperWidth);
+    if (label) context.fillText(label, 0, 2.15, maxWidth);
+  } else {
+    context.font = (key.height < 6 ? "4px " : "6px ") + legendFont;
+    context.fillText(label, 0, 0, maxWidth);
   }
-  =Jn??=Vn();
-  et(t, o.edge, "#232226"), et(t, o.top, "#39373b"), et(t, i, "#aba69d");
-  for(const{
-    key:a, up:l, down:h
+  context.restore();
+}
+
+function Qn(context, pose, settings, now){
+  deskBoard ??= Nn(D.x, D.y, D.width, D.height, 0, Vt, 3.1);
+  deskPlate ??= at(dt(D.x + 5, D.y + 5, D.width - 10, D.height - 10, Vt), 2);
+  et(context, deskBoard.edge, "#232226"), et(context, deskBoard.top, "#39373b"), et(context, deskPlate, "#aba69d");
+  for (const { key, up, down } of sceneKeyboard(pose.keyboardLayout ?? defaultKeyboardLayout).caps) {
+    const active = !pose.privacy && !pose.paused && (pose.pressed.has(key.code) || now - (pose.flashes.get(key.code) ?? 0) < 135);
+    const cap = active ? down : up;
+    const accent = key.code === "Escape" || key.code === "Enter";
+    et(context, cap.skirt, active ? "#b6c36b" : accent ? "#d8a358" : "#d3cdbf");
+    et(context, cap.front, active ? "#98a454" : accent ? "#b88948" : "#b7b0a4");
+    et(context, cap.top, active ? "#d8ea82" : accent ? "#f6bf60" : "#faf8f1");
+    if (settings.showKeyLabels && (key.label || key.latinLabel || key.shiftLabel)) drawKeyLegend(context, key, cap);
   }
-  of r){
-    const u=!e.privacy&&!e.paused&&(e.pressed.has(a.code)||s-(e.flashes.get(a.code)??0)<135), d=u?h:l, c=a.code==="Escape"||a.code==="Enter";
-    et(t, d.skirt, u?"#b6c36b":c?"#d8a358":"#d3cdbf"), et(t, d.front, u?"#98a454":c?"#b88948":"#b7b0a4"), et(t, d.top, u?"#d8ea82":c?"#f6bf60":"#faf8f1"), n.showKeyLabels&&(t.save(), t.transform(d.xx, d.xy, d.yx, d.yy, d.center.x, d.center.y), t.fillStyle="#5c5752", t.textAlign="center", t.textBaseline="middle", t.font=(a.height<6?"4px":"6px")+" -apple-system, sans-serif", t.fillText(a.label, 0, 0), t.restore())
-  }
-  
 }
 function Zn(t, e, n){
   const s=Wn({
@@ -877,7 +986,7 @@ function drawEarCoat(context, silhouette, ears, coat, pose, profile, morph){
     context.restore();
   }
 }
-function nn(t, e, n, s=0, o=0, i, mirror=false){
+function nn(t, e, n, { tension:s=0, profile:o=0, torso:i, mirror=false, drawHeadwear } = {}){
   t.save();
   const markedFace=hasFaceMarkings(n), softFur=markedFace||Array.isArray(n.faceMarkings);
   const r=kt(e);
@@ -887,6 +996,7 @@ function nn(t, e, n, s=0, o=0, i, mirror=false){
   }
   =_e(e.headYaw, e.headPitch), c=(v, L, B)=>o===0?v:[v[0]+(L-v[0])*o, v[1]+(B-v[1])*o], f=Jt(a, -1, e.earLeft), p=Jt(a, 1, e.earRight);
   o>0&&(f.temple=c(f.temple, -46, 9), f.outer=c(f.outer, -35, -7), f.outerBase=c(f.outerBase, -37, -17), f.outerTip=c(f.outerTip, -40, -51), f.tip=c(f.tip, -34, -55), f.innerTip=c(f.innerTip, -29, -59), f.innerBase=c(f.innerBase, -10, -43), f.inner=c(f.inner, 1, -32), p.inner=c(p.inner, -7, -42), p.innerBase=c(p.innerBase, -4, -52), p.innerTip=c(p.innerTip, 1, -66), p.tip=c(p.tip, 9, -62), p.outerTip=c(p.outerTip, 15, -60), p.outerBase=c(p.outerBase, 27, -42), p.outer=c(p.outer, 30, -32), p.temple=c(p.temple, 44, -22));
+  const crown = c(h, -2, -38);
   const g=new Path2D, x=c(l(-49, 42, 5), -34, 47);
   g.moveTo(...x);
   if(softFur){
@@ -897,14 +1007,14 @@ function nn(t, e, n, s=0, o=0, i, mirror=false){
   const face=softFur ? new Path2D(g) : g;
   if(softFur){
     face.quadraticCurveTo(...c(f.point(33, -27), -17, -26), ...f.inner);
-    face.quadraticCurveTo(...c(h, -2, -38), ...p.inner);
+    face.quadraticCurveTo(...crown, ...p.inner);
     face.quadraticCurveTo(...c(p.point(33, -27), 15, -33), ...p.outer);
   }
   t.strokeStyle=softFur ? _(n.edge, n.fur, .4) : n.edge;
   const y=new Path2D;
-  y.moveTo(...f.outer), bt(y, f, !0), y.quadraticCurveTo(...c(h, -2, -38), ...p.inner), bt(y, p, !1);
+  y.moveTo(...f.outer), bt(y, f, !0), y.quadraticCurveTo(...crown, ...p.inner), bt(y, p, !1);
   const b=c(l(49, 40, 5), 39, 24), m=c(l(61, 23, 0), 46, -4);
-  bt(g, f, !0), g.quadraticCurveTo(...c(h, -2, -38), ...p.inner), bt(g, p, !1);
+  bt(g, f, !0), g.quadraticCurveTo(...crown, ...p.inner), bt(g, p, !1);
   for(const contour of softFur ? [y, g, face] : [y, g]){
     if(softFur){
       contour.bezierCurveTo(...p.temple, ...m, ...c(l(56, 30, 1), 41, 15));
@@ -1023,6 +1133,19 @@ function nn(t, e, n, s=0, o=0, i, mirror=false){
   }
   t.lineWidth=1.35;
   for(const[v, L]of[[E, 1-o*o], [k, 1]])L!==0&&(t.save(), t.globalAlpha*=L, t.strokeStyle=n.tabby?"#f2e4cd":"#676269", t.stroke(v), t.clip(g), t.strokeStyle=n.whisker, t.stroke(v), t.restore());
+  if (drawHeadwear) {
+    const anchor = W(W(f.inner, crown, .5), W(crown, p.inner, .5), .5);
+    // Keep the ears in front of the hat, including where they overlap in profile.
+    for (const ear of [f, p]) {
+      const outsideEar = new Path2D();
+      outsideEar.rect(-350, -350, 700, 700);
+      outsideEar.moveTo(...ear.outer);
+      bt(outsideEar, ear, true);
+      outsideEar.closePath();
+      t.clip(outsideEar, "evenodd");
+    }
+    drawHeadwear(t, anchor, o);
+  }
   t.restore()
 }
 function W(t, e, n){
@@ -1452,7 +1575,7 @@ function gs(t, e, n, s){
   }
   return t.save(), s.tabby?dn(t, a, T):T<1&&(t.clip(a), t.globalAlpha*=T*T*(3-2*T)), xt(t, e, n, s, !0), t.restore(), xt(t, e, n, s, !1), a
 }
-function bs(t, e, s=Dt[e.breed]){
+function bs(t, e, s=Dt[e.breed], drawHeadwear){
   const n=ln(e,s), o=e.heading<0?-1:1;
   t.save(), t.translate(e.x, e.y), t.scale(o, 1), ps(t, e, s, n);
   const i=n.landingArms?gs(t, e, n, s):xs(t, e, n, s), r=i&&{
@@ -1465,7 +1588,7 @@ function bs(t, e, s=Dt[e.breed]){
       x:Math.abs(e.look)*10, y:e.pitch*10
     }
     
-  }, s, e.tension, n.profile, r, mirror), t.restore()
+  }, s, { tension: e.tension, profile: n.profile, torso: r, mirror, drawHeadwear }), t.restore()
 }
 function xs(t, e, n, s){
   const o=nt(e, n, !0, !0), i=ht(e, n, !0);
@@ -1582,14 +1705,14 @@ function Ms(t, e){
   }
   
 }
-function drawSeatedForeground(context, pose, coat, torso){
+function drawSeatedForeground(context, pose, coat, torso, drawHeadwear){
   for(const side of ["left", "right"]){
     const {start, control, paw, grip}=Ms(pose, side);
     ns(context, start, control, paw, grip, coat, 0, side==="right", torso);
   }
-  nn(context, pose, coat);
+  nn(context, pose, coat, { drawHeadwear });
 }
-function drawSeatedScene(context, pose, coat, input, settings, time){
+function drawSeatedScene(context, pose, coat, input, settings, time, drawHeadwear){
   let torso;
   if(pose){
     ts(context, pose, coat);
@@ -1597,7 +1720,27 @@ function drawSeatedScene(context, pose, coat, input, settings, time){
   }
   Qn(context, input, settings, time);
   Zn(context, input, time);
-  if(pose)drawSeatedForeground(context,pose,coat,torso);
+  if(pose)drawSeatedForeground(context,pose,coat,torso,drawHeadwear);
+}
+
+const giftAnimationMs = 1680;
+
+function reactToWorkshop(pose, progress, giftMotion = null) {
+  if (pose.pressed.size || pose.buttons.size || pose.keyboardReady > .1 || pose.mouseReach > .1) return pose;
+  const glance = giftMotion === null ? beat(progress, .01, .155, .46, .71) : beat(giftMotion, 0, .16, .83, 1);
+  const reach = giftMotion === null ? beat(progress, .11, .315, .37, .60) : beat(giftMotion, .10, .30, .37, .54);
+  if (glance === 0 && reach === 0) return pose;
+  return {
+    ...pose,
+    sleeping: false,
+    closed: pose.closed * (1 - glance),
+    headYaw: M(pose.headYaw, .68, glance),
+    headPitch: M(pose.headPitch, .28, glance),
+    headLean: { x: M(pose.headLean.x, 15, glance), y: M(pose.headLean.y, 7, glance) },
+    gaze: { x: M(pose.gaze.x, 9, glance), y: M(pose.gaze.y, 5, glance) },
+    earRight: pose.earRight - 5 * glance,
+    right: vs(pose.right, { x: workshopCordEnd.x - 7, y: workshopCordEnd.y - 6 }, reach),
+  };
 }
 
 function drawGroundShadow(context, x, y, width, height, opacity){
@@ -1624,7 +1767,7 @@ const stepAfterPaws = 1.72;
 const peekPullBackTime = .34;
 const peekSeatTime = 1.15;
 const peekReturnTime = 1.42;
-let deskDevices;
+const deskDevices = new WeakMap();
 
 function motionDuration({ motion, edge, visible }) {
   if (motion === "peek" && edge && visible) return Infinity;
@@ -1717,7 +1860,7 @@ function paintSeated(ctx, coat, t, pose, options = {}) {
   const torso = en(ctx, pose, coat);
   if (options.devices) options.devices();
   frontPaws(ctx, pose, coat, torso, options.elbows);
-  nn(ctx, pose, coat);
+  nn(ctx, pose, coat, { drawHeadwear: options.drawHeadwear });
 }
 
 function walkDistance(t, start, end, distance) {
@@ -1735,7 +1878,7 @@ function footfall(distance, offset, amount, cycle = 128) {
   return { x: M(-reach, reach, q(swing)) * amount, y: -18 * Math.sin(Math.PI * swing) ** 1.25 * amount };
 }
 
-function paintWalkingRig(ctx, coat, t, pose, distance, face, { profile = 1, tailMotion = 1, head, tail, reach, edgeMotion = false } = {}) {
+function paintWalkingRig(ctx, coat, t, pose, distance, face, { profile = 1, tailMotion = 1, head, tail, reach, edgeMotion = false, drawHeadwear } = {}) {
   const { stand, stride, direction, opacity } = pose;
   if (opacity <= 0) return;
   const rig = ln(pose, coat);
@@ -1765,11 +1908,11 @@ function paintWalkingRig(ctx, coat, t, pose, distance, face, { profile = 1, tail
   ctx.translate(M(head?.x ?? rig.headX, rig.headX, turn), M(head?.y ?? rig.headY, rig.headY, turn));
   ctx.rotate(M(head?.roll ?? rig.nod, rig.nod, turn));
   ctx.translate(-catX, -126);
-  nn(ctx, restingPose(t, face), coat, 0, rig.profile * profile * turn, torso, direction < 0);
+  nn(ctx, restingPose(t, face), coat, { profile: rig.profile * profile * turn, torso, mirror: direction < 0, drawHeadwear });
   ctx.restore();
 }
 
-function paintWalk(ctx, coat, t, start, end, route, crouch = 0) {
+function paintWalk(ctx, coat, t, start, end, route, { crouch = 0, drawHeadwear } = {}) {
   const distance = walkDistance(t, start + .06, end, route.distance);
   const stand = range(t, start, start + .30);
   const heading = range(t, start + .075, start + .42);
@@ -1787,10 +1930,10 @@ function paintWalk(ctx, coat, t, start, end, route, crouch = 0) {
     gaze: { x: 4 * (crouch ? heading : 1) - 7 * lookBack, y: crouch ? -heading : -1 },
     closed: beat(t, start + .2, start + .27, start + .29, start + .37),
     breath: crouch ? 0 : .7 * Math.sin(t * 5), earRight: 4 * (crouch ? stand : 1) * Math.sin(t * 8),
-  }, { profile: 1 - .4 * lookBack, tailMotion: crouch ? stand : 1, edgeMotion: crouch > 0 });
+  }, { profile: 1 - .4 * lookBack, tailMotion: crouch ? stand : 1, edgeMotion: crouch > 0, drawHeadwear });
 }
 
-function farewell(ctx, coat, t, route, live) {
+function farewell(ctx, coat, t, route, live, settings, layout, drawHeadwear) {
   const start = .69;
   if (t < start) {
     const attention = range(t, .12, .58);
@@ -1802,13 +1945,13 @@ function farewell(ctx, coat, t, route, live) {
       trunk: { x: 2 * press, y: 6 * press },
       earRight: 8 * beat(t, .07, .19, .27, .48),
     });
-    const swinging = blendSeatedPose(live, pose, range(t, 0, .19));
-    paintSeated(ctx, coat, t, swinging, { devices: () => deskProps(ctx, swinging) });
+    const swinging = { ...blendSeatedPose(live, pose, range(t, 0, .19)), keyboardLayout: layout };
+    paintSeated(ctx, coat, t, swinging, { devices: () => deskProps(ctx, swinging, settings), drawHeadwear });
   } else {
-    paintWalk(ctx, coat, t, start, 1.98, route);
+    paintWalk(ctx, coat, t, start, 1.98, route, { drawHeadwear });
     ctx.save();
     ctx.globalAlpha *= 1 - range(t, 1.88, 2.10);
-    deskProps(ctx);
+    deskProps(ctx, { ...wt, keyboardLayout: layout }, settings);
     ctx.restore();
   }
 }
@@ -1819,7 +1962,7 @@ function placePaw(home, contact, grip, lift) {
   return paw;
 }
 
-function paintApproach(ctx, coat, t, route) {
+function paintApproach(ctx, coat, t, route, drawHeadwear) {
   const remaining = walkDistance(1.28 - t, 0, 1.22, route.distance);
   const distance = route.distance - remaining;
   const stand = 1 - range(t, 1.03, approachTime);
@@ -1835,24 +1978,39 @@ function paintApproach(ctx, coat, t, route) {
   paintWalkingRig(ctx, coat, t, pose, distance, {
     headYaw: pose.look, headPitch: pose.pitch, gaze: { x: 4.2 * heading, y: -heading },
     closed: beat(t, 1.13, 1.19, 1.21, 1.29), earRight: 3.2 * heading * Math.sin(t * 8),
-  }, { tailMotion: stand });
+  }, { tailMotion: stand, drawHeadwear });
 }
 
-function getDeskDevices() {
-  return deskDevices ??= createDeskDevices({
-    board: D, keys: Ue, boardHeight: Vt, keyHeight: se, project: Q,
+function getDeskDevices(layout) {
+  let devices = deskDevices.get(layout);
+  if (devices) return devices;
+  const keys = sceneKeyboard(layout).keys.flatMap((key) => {
+    if (!key.outline) return [key];
+    // The carry animation uses the existing rectangular mesh. Two adjoining
+    // sections preserve the visible cutout of the tall Enter on that mesh.
+    const step = key.outline[2];
+    const backHeight = step.y - key.y;
+    return [
+      { ...key, width: step.x - key.x, height: backHeight },
+      { ...key, y: step.y, height: key.height - backHeight },
+    ];
+  });
+  devices = createDeskDevices({
+    board: D, keys, boardHeight: Vt, keyHeight: se, project: Q,
     camera: [zt, it + Xe, (it + Xe - D.y) * Ge], mouseRest: Wn({ x: Qt.x, y: Qt.y + 7 }),
     drawGroundShadow,
   });
+  deskDevices.set(layout, devices);
+  return devices;
 }
 
-function arrival(ctx, coat, t, route) {
+function arrival(ctx, coat, t, route, layout, drawHeadwear) {
   if (t < approachTime) {
-    paintApproach(ctx, coat, t, route);
+    paintApproach(ctx, coat, t, route, drawHeadwear);
     return;
   }
 
-  const devices = getDeskDevices();
+  const devices = getDeskDevices(layout);
   const keyboardDepth = M(359, 330, range(t, 2.10, 2.35));
   const mouseDepth = M(359, 320, range(t, 2.70, 3.05));
   const keyboard = devices.keyboard(t, keyboardDepth);
@@ -1882,6 +2040,7 @@ function arrival(ctx, coat, t, route) {
   devices.shadow(ctx, keyboard, range(t, 1.77, 2.24));
   devices.shadow(ctx, mouse, range(t, 2.71, 3.04));
   paintSeated(ctx, coat, t, pose, {
+    drawHeadwear,
     elbows: {
       left: { x: 12 * leanToMouse, y: 13 * mouseGripAmount },
       right: { x: 9 * leanToKeyboard, y: 21 * keyboardGripAmount },
@@ -1972,7 +2131,7 @@ function peekAt({ kind, duration }, t, remaining) {
 }
 
 const peekingTailPoints = [[70, 303], [50, 309], [28, 309], [11, 291], [-2, 260], [-31, 253], [-48, 264]];
-function paintPeekingCat(ctx, coat, edge, outward, { seconds, scout: gesture, reach, lookTarget, returnSeconds }) {
+function paintPeekingCat(ctx, coat, edge, outward, { seconds, scout: gesture, reach, lookTarget, returnSeconds }, drawHeadwear) {
   const t = reach ? (reach.cancelAt ?? seconds) - reach.start : 0;
   const remaining = reach?.cancelAt == null ? 1 : 1 - range(seconds, reach.cancelAt, reach.cancelAt + peekPullBackTime);
   const waiting = seconds - gesture.start;
@@ -2034,10 +2193,11 @@ function paintPeekingCat(ctx, coat, edge, outward, { seconds, scout: gesture, re
     tailMotion: stand,
     reach: paw ? { amount: paw, target: { x: (reach.target.x - x) * -outward, y: reach.target.y - floor - lift } } : null,
     edgeMotion: true,
+    drawHeadwear,
   });
 }
 
-function paintEdgeMotion(ctx, coat, settings, playback, currentPose, time) {
+function paintEdgeMotion(ctx, coat, settings, playback, currentPose, time, drawHeadwear) {
   const { seconds, edge, live, returnSeconds } = playback;
   const outward = edge.side === "right" ? 1 : -1;
   const x = edgeModelX(edge, settings.scale);
@@ -2047,7 +2207,7 @@ function paintEdgeMotion(ctx, coat, settings, playback, currentPose, time) {
   else ctx.rect(x, -1000, 2000, 2400);
   ctx.clip();
 
-  const desk = { ...wt, mouse: live.mouse };
+  const desk = { ...wt, mouse: live.mouse, keyboardLayout: currentPose.keyboardLayout };
   const releasing = seconds < peekLeaveTime;
   if (releasing || returnSeconds >= peekSeatTime) {
     const seated = releasing
@@ -2055,24 +2215,25 @@ function paintEdgeMotion(ctx, coat, settings, playback, currentPose, time) {
       : blendSeatedPose(desk, currentPose, range(returnSeconds, peekSeatTime, peekReturnTime));
     drawGroundShadow(ctx, 229, floor, 75, 6, .23);
     drawDeskShadows(ctx, seated);
-    drawSeatedScene(ctx, seated, coat, seated, settings, time);
+    drawSeatedScene(ctx, seated, coat, seated, settings, time, drawHeadwear);
   } else {
     if (seconds < peekWalkTime) {
       const route = motionRoute(settings, edge, edge.side);
-      paintWalk(ctx, coat, seconds, peekLeaveTime, peekWalkTime, route, .32);
+      paintWalk(ctx, coat, seconds, peekLeaveTime, peekWalkTime, route, { crouch: .32, drawHeadwear });
     } else {
-      paintPeekingCat(ctx, coat, x, outward, playback);
+      paintPeekingCat(ctx, coat, x, outward, playback, drawHeadwear);
     }
     deskProps(ctx, desk, settings, time);
   }
   ctx.restore();
 }
 
-function paintPresence(ctx, coat, settings, playback, currentPose, time) {
+function paintPresence(ctx, coat, settings, playback, currentPose, time, drawHeadwear) {
   const { motion, edge, seconds, live } = playback;
-  if (motion === "arrival") arrival(ctx, coat, seconds, motionRoute(settings, edge, "left"));
-  else if (motion === "peek" && edge) paintEdgeMotion(ctx, coat, settings, playback, currentPose, time);
-  else farewell(ctx, coat, seconds, motionRoute(settings, edge, edge?.side ?? "right"), live);
+  const layout = currentPose.keyboardLayout;
+  if (motion === "arrival") arrival(ctx, coat, seconds, motionRoute(settings, edge, "left"), layout, drawHeadwear);
+  else if (motion === "peek" && edge) paintEdgeMotion(ctx, coat, settings, playback, currentPose, time, drawHeadwear);
+  else farewell(ctx, coat, seconds, motionRoute(settings, edge, edge?.side ?? "right"), live, settings, layout, drawHeadwear);
 }
 
 function paletteFromProfile(cat){
@@ -2094,6 +2255,51 @@ function paletteFromProfile(cat){
     faceMarkings:cat.source==="plugin"?undefined:cat.faceMarkings,
     backMarkings:Array.isArray(cat.backMarkings)?cat.backMarkings:undefined,
   };
+}
+
+export function renderChristmasWorkshopCard(settings) {
+  const profile = settings.customCats?.find((cat) => cat?.id === settings.breed);
+  const builtIn = Object.hasOwn(Dt, settings.breed) ? settings.breed : "black";
+  const coat = profile ? paletteFromProfile(profile) : Dt[builtIn];
+  const name = profile?.name || translate(Dn[builtIn]);
+
+  const card = document.createElement("canvas");
+  card.width = 1200;
+  card.height = 800;
+  const context = card.getContext("2d");
+  const paper = context.createRadialGradient(575, 317, 90, 600, 382, 760);
+  paper.addColorStop(0, "#FFF9EB");
+  paper.addColorStop(.73, "#F6E9D0");
+  paper.addColorStop(1, "#EAD3B0");
+  context.fillStyle = paper;
+  context.fillRect(0, 0, card.width, card.height);
+  context.lineWidth = 3;
+  context.strokeStyle = "#315B49";
+  context.strokeRect(34, 34, 1132, 732);
+  context.lineWidth = 1;
+  context.strokeStyle = "#B88753";
+  context.strokeRect(43, 43, 1114, 714);
+
+  context.fillStyle = "#315B49";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.font = '600 57px Georgia, "Noto Serif CJK SC", "Songti SC", serif';
+  context.fillText(translate("Season’s greetings from Catz"), 600, 111, 1010);
+  context.fillStyle = "#863E45";
+  context.font = '500 25px "Avenir Next", "Noto Sans CJK SC", system-ui, sans-serif';
+  context.fillText(name, 600, 161, 910);
+
+  context.translate(145, 73);
+  context.scale(1.66, 1.66);
+  context.lineJoin = context.lineCap = "round";
+  const pose = { ...wt, headYaw: .10, gaze: { x: 2.5, y: 1 } };
+  drawChristmasTree(context);
+  drawGroundShadow(context, 229, 330, 75, 6, .23);
+  drawDeskShadows(context, pose);
+  drawSeatedScene(context, pose, coat, pose, $e, 10000, drawChristmasHat);
+  drawChristmasGarland(context, 1);
+  drawChristmasGift(context, 1);
+  return card;
 }
 
 export function drawDesktopIcon(canvas, coat=Dt.black){
@@ -2211,6 +2417,66 @@ export function createPetPreview(canvas){
   };
 }
 
+export function createChristmasWorkshopPreview(canvas) {
+  const context = canvas.getContext("2d");
+  const motion = createWorkshopMotion();
+  const systemReducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  let settings, coat, appearance, paintedAppearance, paintedProgress;
+  let frame = 0;
+  let disposed = false;
+
+  function render(now) {
+    const progress = motion.sample(now);
+    if (progress !== paintedProgress || appearance !== paintedAppearance) {
+      paintedProgress = progress;
+      paintedAppearance = appearance;
+      context.setTransform(1, 0, 0, 1, 0, 0);
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      const scale = canvas.width / 490;
+      context.setTransform(scale, 0, 0, scale, 0, 0);
+      context.translate(-29, -46);
+      context.lineJoin = context.lineCap = "round";
+      const pose = reactToWorkshop(wt, progress);
+      drawChristmasWorkshop(context, progress, null, (headwear) => {
+        drawGroundShadow(context, 229, 330, 75, 6, .23);
+        drawDeskShadows(context, pose);
+        drawSeatedScene(context, pose, coat, pose, settings, 10000, headwear);
+      });
+    }
+    if (motion.running && !frame) {
+      frame = requestAnimationFrame((time) => {
+        frame = 0;
+        render(time);
+      });
+    } else if (!motion.running && frame) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    }
+  }
+
+  function sync(next) {
+    if (disposed) return;
+    settings = next;
+    const profile = settings.customCats?.find((cat) => cat?.id === settings.breed);
+    coat = profile ? paletteFromProfile(profile) : Dt[settings.breed] ?? Dt.black;
+    appearance = JSON.stringify([settings.breed, settings.showKeyLabels, coat]);
+    const now = performance.now();
+    motion.set(settings.christmasTheme, now, settings.reducedMotion || settings.paused || systemReducedMotion.matches);
+    render(now);
+  }
+
+  const onMotionPreference = () => { if (settings) sync(settings); };
+  systemReducedMotion.addEventListener("change", onMotionPreference);
+  return {
+    sync,
+    dispose() {
+      disposed = true;
+      cancelAnimationFrame(frame);
+      systemReducedMotion.removeEventListener("change", onMotionPreference);
+    },
+  };
+}
+
 class Ts{
   canvas;
   ctx;
@@ -2228,33 +2494,35 @@ class Ts{
     this.ctx.setTransform(1, 0, 0, 1, 0, 0);
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
   }
-  draw(e, n, s, o=null, playback=null){
+  draw(e, n, s, o=null, playback=null, workshopProgress=0, giftFrame=null){
     const i=this.ctx, r=this.canvas.width/C.width;
     i.setTransform(r, 0, 0, r, 0, 0), i.clearRect(0, 0, C.width, C.height), i.save(), i.translate(C.anchorX, C.anchorY), i.scale(n.scale*ut, n.scale*ut), i.translate(-230, -405), i.lineJoin="round", i.lineCap="round";
     if(playback){
-      paintPresence(i, Dt[n.breed], n, playback, e, s);
+      paintPresence(i, Dt[n.breed], n, playback, e, s, workshopHeadwear(workshopProgress));
       i.restore();
       return;
     }
-    const a=o?new Path2D:null;
-    if(o&&a){
-      a.rect(o.leftEdge, -480, o.rightEdge-o.leftEdge, 3*C.height), i.save(), i.clip(a);
-      for(const u of[o.resident, o.visitor])u&&drawGroundShadow(i, u.x, u.y, 75, 6, .23);
-      i.restore()
-    }else drawGroundShadow(i, 229, 330, 75, 6, .23);
-    drawDeskShadows(i, e);
-    let l=o?null:e, h=Dt[n.breed];
-    if(o&&a){
-      const{
-        resident:u, visitor:d
+    drawChristmasWorkshop(i, workshopProgress, giftFrame, (drawHeadwear) => {
+      const a=o?new Path2D:null;
+      if(o&&a){
+        a.rect(o.leftEdge, -480, o.rightEdge-o.leftEdge, 3*C.height), i.save(), i.clip(a);
+        for(const u of[o.resident, o.visitor])u&&drawGroundShadow(i, u.x, u.y, 75, 6, .23);
+        i.restore()
+      }else drawGroundShadow(i, 229, 330, 75, 6, .23);
+      drawDeskShadows(i, e);
+      let l=o?null:e, h=Dt[n.breed];
+      if(o&&a){
+        const{
+          resident:u, visitor:d
+        }
+        =o;
+        i.save(), i.clip(a);
+        const c=u&&u.y>d.y?[d, u]:[u, d];
+        for(const f of c)f&&(f.stand>0?bs(i, f, Dt[f.breed], drawHeadwear):(l=an(f, e), h=Dt[f.breed]));
+        i.restore()
       }
-      =o;
-      i.save(), i.clip(a);
-      const c=u&&u.y>d.y?[d, u]:[u, d];
-      for(const f of c)f&&(f.stand>0?bs(i, f):(l=an(f, e), h=Dt[f.breed]));
-      i.restore()
-    }
-    drawSeatedScene(i, l, h, e, n, s);
+      drawSeatedScene(i, l, h, e, n, s, drawHeadwear);
+    });
     !o&&n.showKeyBubbles&&!e.privacy&&!e.paused&&this.drawBubbles(e, s), !o&&e.sleeping&&this.drawSleep(n.reducedMotion?0:e.time), i.restore()
   }
   roundRect(e, n, s, o, i, r, a){
@@ -2266,8 +2534,9 @@ class Ts{
     e.bubbles.forEach(o=>{
       const i=Math.max(0, (n-o.atMs)/1e3), r=Math.min(1, i*10)*Math.min(1, (Ne(o.code)/1e3-i)*3);
       if(r<=0)return;
-      const a=inputBubbleLabel(o.code);
-      s.save(), s.globalAlpha=r, s.font="600 14px -apple-system, sans-serif";
+      const a=inputBubbleLabel(o.code, e.keyboardLayout);
+      const legendFont = e.keyboardLayout.byCode.get(o.code)?.usesEastAsianFont ? eastAsianKeyboardLegendFont : defaultKeyboardLegendFont;
+      s.save(), s.globalAlpha=r, s.font="600 14px " + legendFont;
       const l=Math.max(28, s.measureText(a).width+18), h=o.x+Math.sin(o.id*2.4)*i*9, u=o.y-i*65;
       this.roundRect(h-l/2, u+3, l, 25, 8, "#595459"), this.roundRect(h-l/2, u, l, 25, 8, "#fffdf6", "#b0aaab"), s.fillStyle="#302d32", s.textAlign="center", s.textBaseline="middle", s.fillText(a, h, u+12), s.restore()
     })
@@ -2319,9 +2588,18 @@ export function mountDesktopPet(fn){
   fn.style.setProperty("--stage-width", C.width+"px");
   fn.innerHTML=`
   <div class="preview-heading"><span class="brand-mark">${Me}</span><div><h1>${vt}</h1><p>A tiny cat who keeps you company while you type.</p></div></div>
+  ${F ? "" : `<section class="preview-workshop" aria-label="Christmas workshop">
+    <div class="preview-workshop-actions">
+      <button type="button" id="preview-workshop-try">Try the Christmas workshop</button>
+      <button type="button" id="preview-workshop-open" hidden>Open the gift</button>
+      <button type="button" id="preview-workshop-save" hidden>Write a Christmas card</button>
+    </div>
+    <p class="preview-workshop-feedback" id="preview-workshop-feedback" role="status"></p>
+  </section>`}
   <div class="stage-shell">
     <section class="pet-stage" aria-label="${vt} desktop companion">
       <canvas id="pet" role="img" aria-label="Desktop cat"></canvas>
+      <button type="button" class="workshop-gift" id="workshop-gift" aria-label="Open the gift" hidden></button>
       <div class="notification-stack" id="pet-notifications" aria-live="polite"></div>
       <div class="cat-speech-layer" id="pet-speech" aria-live="polite"></div>
       <div class="preview-tag"><span></span>Browser preview · This page only</div>
@@ -2336,6 +2614,20 @@ export function mountDesktopPet(fn){
 `;
   const X=t=>document.querySelector(t), Ct=X("#pet"), yn=new Ts(Ct), stage=X(".pet-stage");
   const systemReducedMotion=matchMedia("(prefers-reduced-motion: reduce)");
+  const giftButton = X("#workshop-gift");
+  const workshopSection = X(".preview-workshop");
+  const tryButton = X("#preview-workshop-try");
+  const openButton = X("#preview-workshop-open");
+  const saveButton = X("#preview-workshop-save");
+  const workshopFeedback = X("#preview-workshop-feedback");
+  const workshopMotion = createWorkshopMotion();
+  let workshop = null;
+  let workshopProgress = 0;
+  let giftArtwork = null;
+  let giftReset = null;
+  let giftRegion;
+  let giftScale;
+  let unlistenGift;
   let presencePlayback=null, lastPresenceId=-1;
   let R={
     ...$e
@@ -2362,6 +2654,21 @@ export function mountDesktopPet(fn){
     getSettings:()=>R
   });
   const H=new Je(R), ft=new os, le=new An, pn=new Ss;
+  let systemKeyboardLayout = null;
+  let keyboardSelection = 0;
+  let keyboardFontRequested = false;
+  function syncKeyboardLayout() {
+    const layout = resolveKeyboardLayout(R.keyboardLayout, systemKeyboardLayout);
+    if (layout === H.pose.keyboardLayout) return;
+    H.setKeyboardLayout(layout);
+    if (!keyboardFontRequested && document.fonts?.load
+      && layout.keys.some(({ usesEastAsianFont }) => usesEastAsianFont)) {
+      keyboardFontRequested = true;
+      document.fonts.load('12px "Catz Keyboard Legends"', "ㄅ").then(() => {
+        if (pt) Pn(performance.now());
+      }).catch(() => {});
+    }
+  }
   let J=null, De=0, yt=null, rt, j, We, Ie="", Ht=performance.now(), St=Ht, Ye="", gn=[], Bt=null, Nt=!1, bn=[];
   const tt=t=>Math.round(t/3)*3;
   function xn(t){
@@ -2371,6 +2678,7 @@ export function mountDesktopPet(fn){
   let mn=!1, pt=!0, qe=0;
   let updateChecks;
   let macOS = false;
+  let linux = false;
   let nativeCanvas = false;
   const presentNativeCanvas = createNativeCanvasPresenter(yn.ctx, invoke);
   let nativeOverlaySnapshot = "[]";
@@ -2400,12 +2708,129 @@ export function mountDesktopPet(fn){
     syncNativeOverlays();
     presentNativeCanvas();
   }
-  const quietSpeech = () => R.reducedMotion || R.paused || systemReducedMotion.matches;
+  const quietMotion = () => R.reducedMotion || R.paused || systemReducedMotion.matches;
+  const hasSeatedScene = () => pt && !presencePlayback && !J;
+  function setWorkshopFeedback(message) {
+    if (workshopFeedback) setLocalizedText(workshopFeedback, message);
+  }
+  function syncGiftTarget() {
+    const hidden = !workshop || workshopProgress !== 1 || R.clickThrough || !hasSeatedScene();
+    const changed = giftButton.hidden !== hidden;
+    giftButton.hidden = hidden;
+    if (hidden || giftScale === R.scale) return changed;
+    giftScale = R.scale;
+    const { x, y } = Xn(christmasGiftBounds, giftScale);
+    const width = christmasGiftBounds.width * giftScale * ut;
+    const height = christmasGiftBounds.height * giftScale * ut;
+    giftRegion = { x, y, width, height, kind: "rect" };
+    Object.assign(giftButton.style, {
+      left: `${100 * x / C.width}%`,
+      top: `${100 * (y + height) / C.height}%`,
+      width: `${100 * width / C.width}%`,
+      height: `${100 * height / C.height}%`,
+    });
+    return true;
+  }
+  function syncGiftLabels() {
+    const opening = workshop?.gift === "opening";
+    for (const button of [giftButton, openButton]) {
+      if (opening) button?.setAttribute("aria-disabled", "true");
+      else button?.removeAttribute("aria-disabled");
+    }
+    if (!opening) {
+      const label = workshop?.gift === "opened" ? "Open the next gift" : "Open the gift";
+      setLocalizedAttribute(giftButton, "aria-label", label);
+      if (openButton) setLocalizedText(openButton, label);
+      const settingsGiftButton = j?.querySelector("#workshop-open-gift");
+      if (settingsGiftButton) setLocalizedText(settingsGiftButton, label);
+    }
+  }
+  function syncGiftStory() {
+    if (workshopSection) {
+      if (workshop) {
+        workshopSection.dataset.giftState = workshop.gift;
+        workshopSection.dataset.keepsake = workshop.keepsake;
+      } else {
+        delete workshopSection.dataset.giftState;
+        delete workshopSection.dataset.keepsake;
+      }
+    }
+    syncGiftLabels();
+  }
+  function syncWorkshopControls() {
+    const focusedGiftAction = [giftButton, openButton, saveButton].includes(document.activeElement);
+    syncGiftTarget();
+    if (F) return;
+    stage.classList.toggle("has-workshop", !!workshop);
+    tryButton.hidden = !!workshop;
+    openButton.hidden = saveButton.hidden = !workshop;
+    if (!workshop && focusedGiftAction) tryButton.focus({ preventScroll: true });
+  }
+  function advanceGift(now) {
+    if (workshop?.gift !== "opening") return null;
+    if (workshopProgress !== 1 || !hasSeatedScene()) {
+      workshop.startedAt = null;
+      return null;
+    }
+    workshop.startedAt ??= now;
+    const progress = Math.max(0, now - workshop.startedAt) / giftAnimationMs;
+    if (progress < 1 && !quietMotion()) return progress;
+    workshop.gift = "opened";
+    syncGiftStory();
+    setWorkshopFeedback(workshop.keepsake === "star" ? "You found a folded paper star!" : "You found a gingerbread cat!");
+    return null;
+  }
+  function updateWorkshopArtwork(now) {
+    const progress = workshopMotion.sample(now);
+    if (progress !== workshopProgress && workshopSection) {
+      stage.style.setProperty("--workshop-background-opacity", String(range(progress, .045, .85)));
+    }
+    workshopProgress = progress;
+    if (progress === 0) giftArtwork = null;
+  }
+  function updateGiftArtwork(giftMotion) {
+    // When switched off the story is discarded immediately. The last box pose
+    // leaves with the props and can return to closed if the scene is reversed.
+    if (!workshop) return;
+    if (giftReset && workshopProgress < 1) {
+      giftArtwork = {
+        keepsake: giftReset.frame.keepsake,
+        progress: giftReset.frame.progress * (1 - range(workshopProgress, giftReset.from, 1)),
+      };
+    } else {
+      giftReset = null;
+      giftArtwork = { keepsake: workshop.keepsake, progress: workshop.gift === "opened" ? 1 : giftMotion ?? 0 };
+    }
+  }
+  function openGift() {
+    if (!workshop) return false;
+    if (workshop.gift === "opening") return true;
+    if (workshop.gift === "opened") {
+      workshop.keepsake = workshop.keepsake === "gingerbread" ? "star" : "gingerbread";
+    }
+    workshop.gift = "opening";
+    workshop.startedAt = null;
+    syncGiftStory();
+    if (!quietMotion()) setWorkshopFeedback("The cat is lighting the workshop…");
+    if (pt) Pn(performance.now());
+    return true;
+  }
+  function openCardEditor() {
+    const session = workshop;
+    if (!session) return false;
+    return openWorkshopCardEditor({
+      getSettings: () => R,
+      renderCard: renderChristmasWorkshopCard,
+      native: F,
+      invoke,
+      isAvailable: () => session === workshop,
+    });
+  }
   const catSpeech = createCatSpeech(X("#pet-speech"), {
     stage, scene: C,
     canSpeak: () => pt && !presencePlayback && !ft.playing && (F || !document.hidden),
     head: (pose = H.pose) => speechHead(pose, R.scale),
-    quiet: quietSpeech,
+    quiet: quietMotion,
     onChange: Et,
     onPermissionSetup: () => invoke("setup_input_monitoring").catch((error) => {
       console.warn("Input Monitoring action failed", error);
@@ -2520,14 +2945,36 @@ export function mountDesktopPet(fn){
     if (previousBreed !== menuBreed()) petMenu?.sync();
   }
   function It(t){
+    const keyboardChanged = !keyboardSelection || t.keyboardLayout !== R.keyboardLayout;
+    const e = performance.now();
+    const wasMoving = workshopMotion.running;
+    workshopMotion.set(t.christmasTheme, e, t.reducedMotion || t.paused || systemReducedMotion.matches);
+    const themeChanged = (t.christmasTheme === true) !== !!workshop;
+    if (themeChanged) {
+      workshop = t.christmasTheme === true ? { gift: "closed", keepsake: "gingerbread", startedAt: null } : null;
+      giftReset = workshop && workshopMotion.running && giftArtwork?.progress > 0
+        ? { from: workshopMotion.sample(e), frame: giftArtwork }
+        : null;
+      syncGiftStory();
+      setWorkshopFeedback("");
+    }
     zc(t), setLanguage(t.language||"en"), le.configure(R, t), R={
       ...t
     }, H.configure(R);
-    const e=performance.now();
+    if (keyboardChanged) {
+      const selection = ++keyboardSelection;
+      syncKeyboardLayout();
+      void loadKeyboardLayoutVariant(R.keyboardLayout).then((loaded) => {
+        if (loaded && selection === keyboardSelection && !mn) syncKeyboardLayout();
+      });
+    }
     ft.select(R.breed, e, R.handoverAnimation&&pt&&!presencePlayback&&(F||!document.hidden)&&!R.reducedMotion&&!R.paused), he(e), de(), rt?.setSettings(t), document.body.classList.toggle("is-private", R.privacyMode), document.body.classList.toggle("is-paused", R.paused), X("#recover-interaction").hidden=!R.clickThrough;
     if (ft.playing) catSpeech.suspend();
     else catSpeech.layout();
     petMenu?.sync();
+    syncWorkshopControls();
+    if (!rt) syncWorkshopCardEditor();
+    if (pt && (themeChanged || (quietMotion() && (wasMoving || workshop?.gift === "opening")))) Pn(e);
     Tn(), Et();
     if (!nativeCanvas) pluginHost.sync(R)
   }
@@ -2641,6 +3088,9 @@ export function mountDesktopPet(fn){
     }, {
       x:a, y:l
     }, h, u), ...gn, ...speechButtons];
+    // The gift art is already in the presented Canvas. A WebKit overlay
+    // region would expose the WebView background over that native frame.
+    if (!giftButton.hidden) Bt.push(giftRegion);
     if (menuHit) Bt.push(menuHit);
     if(!Nt){
       Nt=!0;
@@ -2666,8 +3116,10 @@ export function mountDesktopPet(fn){
   }
   function Sn(){
     j||(j=document.createElement("div"), j.className="preview-settings", document.body.append(j), rt=zn(j, ()=>{
-      j?.remove(), j=void 0, rt=void 0
-    }), rt.setSettings(R), yt&&rt.setStatus(yt), j.querySelector("#close-settings")?.focus())
+      j?.remove(), j=void 0, rt=void 0;
+      if (document.activeElement === document.body) X("#preview-prefs").focus({ preventScroll: true });
+    }, { workshopActions: { openGift, renderCard: renderChristmasWorkshopCard, createPreview: createChristmasWorkshopPreview } }), rt.setSettings(R), yt&&rt.setStatus(yt), j.querySelector("#close-settings")?.focus())
+    syncGiftLabels();
   }
   function He(t){
     const active=pt&&(!presencePlayback||presencePlayback.returningToDesk);
@@ -2696,6 +3148,7 @@ export function mountDesktopPet(fn){
 
   }
   function Pn(t){
+    updateWorkshopArtwork(t);
     if(presencePlayback){
       const playback = presencePlayback;
       const seconds = Math.max(0, (t - playback.start) / 1e3);
@@ -2713,7 +3166,7 @@ export function mountDesktopPet(fn){
         H.update((t - St) / 1e3, now);
       }
       if(seconds < playback.duration && !returned && !R.reducedMotion && !R.paused && !systemReducedMotion.matches){
-        yn.draw(H.pose, R, now, null, { ...playback, seconds, returnSeconds });
+        yn.draw(H.pose, R, now, null, { ...playback, seconds, returnSeconds }, workshopProgress);
         presentNativeFrame();
         St=t, Ht=t;
         return;
@@ -2724,20 +3177,26 @@ export function mountDesktopPet(fn){
     }
     const now=Date.now(), e=H.update(Math.min((t-St)/1e3, .06), now), n=J!==null;
     he(t), (n||J)&&(e.bubbles.length=0), n&&!J&&de();
+    const giftMotion = advanceGift(t);
     const meow = catSpeech.update(t);
     const sadCall = catSpeech.callingForPermission();
-    const displayPose = meow > 0 ? {
+    const speakingPose = meow > 0 ? {
       ...e, meow,
       headLean: { ...e.headLean, y: e.headLean.y + (sadCall ? 4 : -2.2) * meow },
       earRight: e.earRight - (sadCall ? 9 : 4) * meow,
       earLeft: e.earLeft + (sadCall ? 9 : 2) * meow,
       closed: sadCall ? Math.max(e.closed, .34 * meow) : e.closed,
     } : e;
-    yn.draw(displayPose, R, now, J), St=t, Ht=t;
+    const displayPose = !e.privacy && !sadCall && !J
+      ? reactToWorkshop(speakingPose, workshopProgress, giftMotion)
+      : speakingPose;
+    updateGiftArtwork(giftMotion);
+    const giftTargetChanged = syncGiftTarget();
+    yn.draw(displayPose, R, now, J, null, workshopProgress, giftArtwork), St=t, Ht=t;
     presentNativeFrame();
     const speechMoved = catSpeech.follow(displayPose);
     const s=xn(e);
-    (speechMoved || (J?t-De>=33:n||s.some((o, i)=>o!==bn[i])))&&(De=t, wn(s))
+    (giftTargetChanged || speechMoved || (J?t-De>=33:n||s.some((o, i)=>o!==bn[i])))&&(De=t, wn(s))
   }
   function ne(t){
     if(mn)return;
@@ -2750,7 +3209,7 @@ export function mountDesktopPet(fn){
     const waiting = scout && !presencePlayback.reach && elapsed >= peekWalkTime
       && (elapsed < scout.start || elapsed >= scout.start + scout.duration);
     const speaking = catSpeech.speaking();
-    const n = waiting ? 1e3/30 : presencePlayback || (H.pose.active || ft.playing || speaking) && !R.paused ? 1e3/60 : 1e3/24;
+    const n = waiting ? 1e3/30 : presencePlayback || workshopMotion.running || (H.pose.active || ft.playing || speaking || workshop?.gift === "opening") && !R.paused ? 1e3/60 : 1e3/24;
     t-Ht>=n-1&&Pn(t), requestAnimationFrame(ne)
   }
   X("#recover-interaction").addEventListener("click", ()=>{
@@ -2758,11 +3217,26 @@ export function mountDesktopPet(fn){
       clickThrough:!1
     })
   });
+  giftButton.addEventListener("click", openGift);
+  tryButton?.addEventListener("click", async () => {
+    await Mn({ christmasTheme: true });
+    if (workshop && document.activeElement === document.body) openButton.focus();
+  });
+  openButton?.addEventListener("click", openGift);
+  saveButton?.addEventListener("click", async () => {
+    const session = workshop;
+    try {
+      if (await openCardEditor() && session === workshop) setWorkshopFeedback("Christmas card saved.");
+    } catch (error) {
+      console.error("Could not save the Christmas card.", error);
+      if (session === workshop) setWorkshopFeedback("Could not save the Christmas card.");
+    }
+  });
   stage.addEventListener("contextmenu", t=>{
     t.preventDefault();
     if (!petMenu || presencePlayback || !pt || petMenu.contains(t.target)) return;
     const { clientX: x, clientY: y } = t;
-    if (R.clickThrough || !petMenu.open(x, y)) Z.openMenu({ x, y }).catch($t);
+    if (linux || R.clickThrough || !petMenu.open(x, y)) Z.openMenu({ x, y }).catch($t);
   });
   let st=null;
   Ct.addEventListener("pointerdown", t=>{
@@ -2792,6 +3266,7 @@ export function mountDesktopPet(fn){
     if(action.motion || !action.visible) {
       petMenu?.close();
       catSpeech.suspend();
+      if (workshop?.gift === "opening") workshop.startedAt = null;
     }
     st=null;
     Cn();
@@ -2807,12 +3282,15 @@ export function mountDesktopPet(fn){
     }
     pt=true;
     stage.classList.add("pet-in-motion");
+    syncGiftTarget();
+    Et();
     Pn(start);
   }
   function finishPresence({ motion, id, visible }){
     presencePlayback=null;
     pt=visible;
     stage.classList.toggle("pet-in-motion", !visible);
+    syncGiftTarget();
     if(visible){
       if(yt)H.receive(yt);
       updateChecks?.showPending();
@@ -2821,6 +3299,7 @@ export function mountDesktopPet(fn){
     }else{
       H.resetInput();
       yn.clear();
+      presentNativeFrame();
     }
     if(motion&&F)invoke("finish_pet_motion", {id}).catch(console.warn);
   }
@@ -2835,6 +3314,9 @@ export function mountDesktopPet(fn){
     yn.resize(), catSpeech.layout(), petMenu?.sync(), Et(), kn()
   });
   systemReducedMotion.addEventListener("change", () => {
+    const now = performance.now();
+    workshopMotion.set(R.christmasTheme, now, quietMotion());
+    if (pt && quietMotion()) Pn(now);
     catSpeech.layout(), Et()
   });
   for(const t of document.querySelectorAll("[data-demo]"))t.addEventListener("click", ()=>{
@@ -2848,10 +3330,12 @@ export function mountDesktopPet(fn){
         t=!0, It(s)
       }, changePresence, showPetNotification, setPetViewport);
       macOS = e.platform === "macos";
+      linux = e.platform === "linux";
       nativeCanvas = e.macAppStore === true;
       document.documentElement.toggleAttribute("data-native-overlay", nativeCanvas);
       if (e.petViewport) setPetViewport(e.petViewport);
       t||It(e.settings), changePresence(e.petPresence), He(e.input), pluginHost.emit("app:ready", R), observeTranslations(), applyTranslations(document), await Et(), kn();
+      if(F) unlistenGift = await listen("christmas-workshop-open", openGift, { target: "main" }).catch(console.warn);
       if(F&&!e.macAppStore){
         updateChecks=watchForUpdates({
           invoke, isVisible:()=>pt&&!presencePlayback,
@@ -2870,7 +3354,18 @@ export function mountDesktopPet(fn){
     }
     requestAnimationFrame(ne)
   }
+  const keyboardObservation = F ? { invoke, listen } : {
+    // Paw animation still needs the current layout with both text options off.
+    isForegroundActive: () => pt && !j && !presencePlayback && !R.paused && !R.privacyMode
+      && (R.keyboardLayout ?? "auto") === "auto",
+  };
+  const stopKeyboardLayout = watchSystemKeyboardLayout((snapshot) => {
+    systemKeyboardLayout = snapshot;
+    syncKeyboardLayout();
+  }, keyboardObservation);
   window.addEventListener("beforeunload", ()=>{
+    unlistenGift?.();
+    stopKeyboardLayout();
     updateChecks?.dispose();
     mn=!0, le.dispose(), pn.dispose(), Z.dispose()
   });

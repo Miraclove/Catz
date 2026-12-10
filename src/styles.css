@@ -4,6 +4,13 @@
    with the card while the drawing code keeps its own coordinates.
    ───────────────────────────────────────────────────────────── */
 
+@font-face {
+  font-family: "Catz Keyboard Legends";
+  src: url("../assets/keyboard-east-asian.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+02C7, U+02C9-02CB, U+02D9, U+1100-11FF, U+2E80-9FFF, U+AC00-D7AF, U+F900-FAFF, U+FF00-FFEF;
+}
+
 :root {
   --ink: #342d26;
   --ink-soft: #5f5448;
@@ -235,6 +242,32 @@ select:focus-visible,
   touch-action: none;
 }
 
+.workshop-gift {
+  position: absolute;
+  z-index: 2;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  appearance: none;
+  background: transparent;
+  transform: translateY(-100%);
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.preview .workshop-gift {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.preview .workshop-gift:hover {
+  box-shadow: 0 0 0 2px rgba(134, 62, 69, 0.35);
+}
+
+.preview .workshop-gift:focus-visible {
+  outline-color: #863e45;
+}
+
 .preview-tag {
   position: absolute;
   z-index: 3;
@@ -277,6 +310,10 @@ select:focus-visible,
 
 .pet-controls > * {
   pointer-events: auto;
+}
+
+.preview .has-workshop .pet-controls {
+  bottom: 7px;
 }
 
 .status-pill {
@@ -366,6 +403,84 @@ select:focus-visible,
 }
 
 /* ── footer controls ──────────────────────────────────────── */
+
+.preview-workshop {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 14px;
+  margin: 0 4px 12px;
+}
+
+.preview-workshop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.preview-workshop-actions button {
+  min-height: 44px;
+  padding: 6px 13px;
+  border: 1px solid #863e45;
+  border-radius: 12px;
+  color: #fffaf1;
+  background: #863e45;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.preview-workshop-actions button:hover {
+  background: #702f3a;
+}
+
+#preview-workshop-save {
+  color: #63373b;
+  background: #fffaf1;
+  border-color: rgba(134, 62, 69, 0.35);
+}
+
+#preview-workshop-save:hover {
+  background: #f6e8dc;
+}
+
+#preview-workshop-save:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.preview-workshop-feedback {
+  margin: 0;
+  color: #63373b;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+@media (max-width: 480px) {
+  .preview .has-workshop .preview-tag {
+    display: none;
+  }
+
+  .preview-workshop {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .preview-workshop-actions:has(#preview-workshop-try[hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .preview-workshop-actions button {
+    padding-inline: 8px;
+    overflow-wrap: anywhere;
+  }
+
+  .preview-workshop:has(#preview-workshop-try[hidden]) .preview-workshop-feedback {
+    min-height: 1.3em;
+  }
+}
 
 .preview-footer {
   margin-top: 20px;
@@ -1187,6 +1302,26 @@ body.tray-menu-shell::before { display: none; }
   border-top: 1px solid rgba(92, 73, 52, 0.075);
 }
 
+.workshop-setting-preview {
+  padding: 0 14px 10px;
+}
+
+#workshop-preview {
+  display: block;
+  width: min(100%, 320px);
+  height: auto;
+  margin-inline: auto;
+  border: 1px solid rgba(84, 111, 82, 0.19);
+  border-radius: 12px;
+  background:
+    radial-gradient(75% 84% at 53% 23%, #fffaf0, transparent),
+    linear-gradient(158deg, #e1e9da, #ede0c7);
+}
+
+#christmas-workshop-actions {
+  border-top: 1px solid rgba(92, 73, 52, 0.075);
+}
+
 .software-update-row {
   flex-wrap: wrap;
   row-gap: 10px;
@@ -1233,6 +1368,136 @@ body.tray-menu-shell::before { display: none; }
   color: #6b5d4e;
   font-size: 12px;
   line-height: 1.5;
+}
+
+.keyboard-layout-settings > summary {
+  display: list-item;
+  padding: 14px 16px;
+  cursor: pointer;
+}
+
+.keyboard-layout-settings > summary:focus-visible {
+  outline: 2px solid var(--sage-deep);
+  outline-offset: -3px;
+  border-radius: 15px;
+}
+
+.keyboard-layout-row {
+  border-top: 1px solid rgba(92, 73, 52, 0.075);
+}
+
+.keyboard-layout-row .breed-select {
+  min-width: 0;
+  max-width: 66%;
+  text-overflow: ellipsis;
+}
+
+.keyboard-layout-detail {
+  padding: 0 16px 13px;
+}
+
+.keyboard-layout-detail .pref-note {
+  margin: 0 0 5px;
+}
+
+.keyboard-layout-preview {
+  container-type: inline-size;
+  margin-block: 10px 7px;
+  padding: clamp(5px, 1.5vw, 10px);
+  border: 1px solid #cfc5b7;
+  border-radius: 10px;
+  background: #eee8dc;
+}
+
+.keyboard-layout-keys {
+  position: relative;
+  aspect-ratio: 3.05;
+  min-height: 72px;
+}
+
+.keyboard-layout-key {
+  position: absolute;
+  display: grid;
+  place-content: center;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #fffdf8;
+  box-shadow: inset 0 -1px #cfc5b7;
+  color: #463c32;
+  font-size: 9px;
+  font-size: clamp(7px, 2.65cqi, 12px);
+  font-weight: 650;
+  line-height: 1;
+  text-align: center;
+  text-wrap: nowrap;
+}
+
+.keyboard-layout-key-multiline {
+  white-space: normal;
+  text-wrap: wrap;
+}
+
+.keyboard-layout-key-east-asian {
+  font-family: "Catz Keyboard Legends", var(--font-ui);
+}
+
+.keyboard-layout-key-jis-mode {
+  font-size: clamp(6px, 2.1cqi, 10px);
+}
+
+.keyboard-layout-key-printed {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  place-items: center;
+}
+
+.keyboard-layout-legend-primary {
+  grid-area: 2 / 1 / 3 / span 2;
+  font-size: 0.9em;
+}
+
+.keyboard-layout-legend-latin,
+.keyboard-layout-legend-shift {
+  grid-area: 1 / 1 / 2 / span 2;
+  font-size: 0.8em;
+}
+
+.keyboard-layout-key-printed.has-two-secondary-legends .keyboard-layout-legend-latin {
+  grid-column: 1;
+}
+
+.keyboard-layout-key-printed.has-two-secondary-legends .keyboard-layout-legend-shift {
+  grid-column: 2;
+}
+
+.keyboard-layout-key-printed:not(.has-primary-legend) > span {
+  grid-row: 1 / span 2;
+}
+
+.keyboard-layout-key.is-pressed,
+.keyboard-layout-key.is-pulsing {
+  background: var(--sage-deep);
+  color: #fffdf8;
+  box-shadow: inset 0 -1px #3c5843;
+}
+
+.keyboard-layout-key[data-code="ArrowUp"],
+.keyboard-layout-key[data-code="ArrowDown"] {
+  font-size: clamp(6px, 1.8cqi, 9px);
+}
+
+@media (max-width: 420px) {
+  .keyboard-layout-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+  }
+
+  .keyboard-layout-row .breed-select {
+    width: 100%;
+    max-width: none;
+    min-height: 40px;
+  }
 }
 
 /* switch */
@@ -2505,7 +2770,7 @@ code {
   }
 
   .panel-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
   }
 

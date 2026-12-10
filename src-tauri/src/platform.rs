@@ -314,12 +314,33 @@ mod imp {
     }
 }
 
-#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+#[cfg(target_os = "linux")]
 mod imp {
-    pub fn open_external(target: &std::ffi::OsStr) -> std::io::Result<()> {
-        std::process::Command::new("xdg-open").arg(target).spawn().map(|_| ())
+    use gtk::gdk::{
+        self,
+        prelude::{DisplayExtManual, SeatExt},
+    };
+
+    pub fn supported() -> bool {
+        // XWayland cannot see input delivered to native Wayland applications.
+        !matches!(std::env::var("XDG_SESSION_TYPE").as_deref(), Ok("wayland"))
+            && gdk::Display::default().is_some_and(|display| display.backend().is_x11())
     }
 
+    pub fn input_monitoring_granted() -> bool {
+        true
+    }
+
+    pub fn primary_mouse_button_pressed() -> Option<bool> {
+        let pointer = gdk::Display::default()?.default_seat()?.pointer()?;
+        let root = gdk::Screen::default()?.root_window()?;
+        let (_, _, _, modifiers) = root.device_position_double(&pointer);
+        Some(modifiers.contains(gdk::ModifierType::BUTTON1_MASK))
+    }
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+mod imp {
     pub fn cursor_position(_scale: f64) -> Option<(f64, f64)> {
         None
     }
@@ -339,6 +360,54 @@ mod imp {
 
 pub use imp::*;
 
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+pub fn open_external(target: &std::ffi::OsStr) -> std::io::Result<()> {
+    std::process::Command::new("xdg-open").arg(target).spawn().map(|_| ())
+}
+
+pub(crate) struct Launcher {
+    pub executable: std::path::PathBuf,
+    pub arguments: &'static [&'static str],
+}
+
+impl Launcher {
+    pub fn mcp_args(&self) -> impl Iterator<Item = &'static str> {
+        self.arguments.iter().copied().chain(["--mcp"])
+    }
+}
+
+pub(crate) fn launcher() -> std::io::Result<Launcher> {
+    #[cfg(target_os = "linux")]
+    if let Some(path) = std::env::var_os("APPIMAGE").map(std::path::PathBuf::from) {
+        if path.is_absolute() && path.is_file() {
+            return Ok(Launcher {
+                executable: path,
+                arguments: appimage_arguments(
+                    std::env::var_os("APPDIR").as_deref(),
+                    std::env::var_os("APPIMAGE_EXTRACT_AND_RUN").is_some(),
+                ),
+            });
+        }
+    }
+    Ok(Launcher {
+        executable: std::env::current_exe()?,
+        arguments: &[],
+    })
+}
+
+#[cfg(target_os = "linux")]
+fn appimage_arguments(appdir: Option<&std::ffi::OsStr>, extract_and_run: bool) -> &'static [&'static str] {
+    // The type 2 runtime consumes the command-line flag and passes its extraction directory to AppRun.
+    let extracted = appdir
+        .and_then(|dir| std::path::Path::new(dir).file_name())
+        .is_some_and(|name| name.as_encoded_bytes().starts_with(b"appimage_extracted_"));
+    if extract_and_run || extracted {
+        &["--appimage-extract-and-run"]
+    } else {
+        &[]
+    }
+}
+
 pub(crate) const MAC_APP_STORE: bool = cfg!(all(target_os = "macos", feature = "mac-app-store"));
 
 #[cfg(not(target_os = "windows"))]
@@ -349,4 +418,21 @@ pub fn can_update_in_place() -> bool {
 #[cfg(not(target_os = "windows"))]
 pub fn open_update_installer(path: &std::path::Path, _restart: bool) -> std::io::Result<()> {
     open_external(path.as_os_str())
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+    use std::ffi::OsStr;
+
+    #[test]
+    fn appimage_launcher_preserves_the_current_launch_mode() {
+        let flag = ["--appimage-extract-and-run"];
+        assert_eq!(
+            appimage_arguments(Some(OsStr::new("/tmp/appimage_extracted_fixture")), false),
+            flag
+        );
+        assert_eq!(appimage_arguments(None, true), flag);
+        assert!(appimage_arguments(Some(OsStr::new("/tmp/.mount_Catzabc")), false).is_empty());
+    }
 }

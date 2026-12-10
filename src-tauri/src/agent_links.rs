@@ -11,6 +11,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use tauri::WebviewWindow;
 
+use crate::platform::Launcher;
+
 static SETUP: Mutex<()> = Mutex::new(());
 const CODEX_ADD: &[&str] = &["mcp", "add", "catz", "--"];
 const CLAUDE_CODE_ADD: &[&str] = &[
@@ -28,11 +30,12 @@ pub(crate) enum Agent {
     ClaudeCode,
 }
 
-fn add_args(prefix: &[&str], catz: &Path) -> Vec<OsString> {
+fn add_args(prefix: &[&str], catz: &Launcher) -> Vec<OsString> {
     prefix
         .iter()
         .map(OsString::from)
-        .chain([catz.as_os_str().to_owned(), "--mcp".into()])
+        .chain([catz.executable.as_os_str().to_owned()])
+        .chain(catz.mcp_args().map(OsString::from))
         .collect()
 }
 
@@ -145,17 +148,18 @@ fn run_cli(cli: &Path, args: impl IntoIterator<Item = impl AsRef<OsStr>>) -> io:
     }
 }
 
-fn existing_registration(config: &Value, catz: &Path) -> SetupResult {
+fn existing_registration(config: &Value, catz: &Launcher) -> SetupResult {
     let transport = config.get("transport").unwrap_or(config);
     let is_stdio = transport.get("url").is_none()
         && transport.get("type").map_or(true, |kind| kind.as_str() == Some("stdio"));
     let matches_path = transport.get("command").and_then(Value::as_str).is_some_and(|path| {
         let path = Path::new(path);
-        path == catz
-            || (path.is_absolute() && matches!((path.canonicalize(), catz.canonicalize()), (Ok(a), Ok(b)) if a == b))
+        path == catz.executable
+            || (path.is_absolute() && matches!((path.canonicalize(), catz.executable.canonicalize()), (Ok(a), Ok(b)) if a == b))
     });
     let matches_args = transport.get("args").and_then(Value::as_array).is_some_and(|args| {
-        matches!(args.as_slice(), [arg] if arg.as_str() == Some("--mcp"))
+        args.len() == catz.arguments.len() + 1
+            && args.iter().zip(catz.mcp_args()).all(|(arg, expected)| arg.as_str() == Some(expected))
     });
     if is_stdio && matches_path && matches_args && config.get("enabled").and_then(Value::as_bool) != Some(false) {
         SetupResult::AlreadyAdded
@@ -164,7 +168,7 @@ fn existing_registration(config: &Value, catz: &Path) -> SetupResult {
     }
 }
 
-fn codex_registration(output: &[u8], catz: &Path) -> serde_json::Result<Option<SetupResult>> {
+fn codex_registration(output: &[u8], catz: &Launcher) -> serde_json::Result<Option<SetupResult>> {
     #[derive(Deserialize)]
     struct Server {
         name: String,
@@ -199,7 +203,7 @@ fn cli_failure(stderr: &[u8]) -> SetupResult {
     }
 }
 
-fn connect_codex(cli: &Path, catz: &Path) -> io::Result<SetupResult> {
+fn connect_codex(cli: &Path, catz: &Launcher) -> io::Result<SetupResult> {
     let existing = run_cli(cli, ["mcp", "list", "--json"])?;
     if !existing.status.success() {
         return Ok(cli_failure(&existing.stderr));
@@ -288,7 +292,7 @@ fn invalid_mcp_servers() -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, "mcpServers must be a JSON object")
 }
 
-fn claude_code_registration(path: &Path, catz: &Path) -> io::Result<Option<SetupResult>> {
+fn claude_code_registration(path: &Path, catz: &Launcher) -> io::Result<Option<SetupResult>> {
     let Some(bytes) = read_optional(path)? else {
         return Ok(None);
     };
@@ -300,7 +304,7 @@ fn claude_code_registration(path: &Path, catz: &Path) -> io::Result<Option<Setup
     Ok(servers.get("catz").map(|server| existing_registration(server, catz)))
 }
 
-fn connect_claude_code(cli: &Path, catz: &Path) -> io::Result<SetupResult> {
+fn connect_claude_code(cli: &Path, catz: &Launcher) -> io::Result<SetupResult> {
     let home = dirs::home_dir().ok_or_else(|| io::Error::other("Home directory is unavailable"))?;
     let folder = std::env::var_os("CLAUDE_CONFIG_DIR")
         .filter(|dir| !dir.is_empty())
@@ -333,7 +337,7 @@ fn find_claude_desktop_config() -> io::Result<Option<PathBuf>> {
         .map(|dir| dir.join(CLAUDE_DESKTOP_CONFIG)))
 }
 
-fn connect_claude_desktop(path: &Path, catz: &Path) -> io::Result<SetupResult> {
+fn connect_claude_desktop(path: &Path, catz: &Launcher) -> io::Result<SetupResult> {
     let original = read_optional(path)?;
     let mut config = original.as_deref().map(read_json_object).transpose()?.unwrap_or_default();
     let servers = config
@@ -344,8 +348,8 @@ fn connect_claude_desktop(path: &Path, catz: &Path) -> io::Result<SetupResult> {
     if let Some(server) = servers.get("catz") {
         return Ok(existing_registration(server, catz));
     }
-    let command = catz.to_str().ok_or_else(|| io::Error::other("Catz path is not valid text"))?;
-    servers.insert("catz".into(), json!({ "command": command, "args": ["--mcp"] }));
+    let command = catz.executable.to_str().ok_or_else(|| io::Error::other("Catz path is not valid text"))?;
+    servers.insert("catz".into(), json!({ "command": command, "args": catz.mcp_args().collect::<Vec<_>>() }));
 
     write_json_config(path, original.as_deref(), &config)?;
     Ok(SetupResult::Added)
@@ -362,7 +366,7 @@ fn setup_error(error: io::Error) -> SetupResult {
 }
 
 fn connect(agent: Agent) -> io::Result<SetupResult> {
-    let catz = std::env::current_exe()?;
+    let catz = crate::platform::launcher()?;
     match agent {
         Agent::Codex => find_codex_cli()?.map_or(Ok(SetupResult::MissingCli), |cli| connect_codex(&cli, &catz)),
         Agent::ClaudeDesktop => find_claude_desktop_config()?.map_or(Ok(SetupResult::MissingApp), |path| connect_claude_desktop(&path, &catz)),
@@ -371,10 +375,15 @@ fn connect(agent: Agent) -> io::Result<SetupResult> {
 }
 
 #[tauri::command]
-pub async fn connect_agent(window: WebviewWindow, agent: Agent) -> Result<SetupResult, String> {
+pub async fn connect_agent(
+    window: WebviewWindow,
+    agent: Agent,
+    runtime: tauri::State<'_, crate::runtime::Runtime>,
+) -> Result<SetupResult, String> {
     if window.label() != "settings" {
         return Err("Open Catz Settings to connect an agent.".into());
     }
+    runtime.require_notifications()?;
     tauri::async_runtime::spawn_blocking(move || {
         let _setup = SETUP.lock().unwrap_or_else(|error| error.into_inner());
         connect(agent).unwrap_or_else(setup_error)
@@ -382,10 +391,14 @@ pub async fn connect_agent(window: WebviewWindow, agent: Agent) -> Result<SetupR
 }
 
 #[tauri::command]
-pub async fn test_codex_notification(window: WebviewWindow) -> Result<(), String> {
+pub async fn test_codex_notification(
+    window: WebviewWindow,
+    runtime: tauri::State<'_, crate::runtime::Runtime>,
+) -> Result<(), String> {
     if window.label() != "settings" {
         return Err("Open Catz Settings to test notifications.".into());
     }
+    runtime.require_notifications()?;
     tauri::async_runtime::spawn_blocking(|| {
         crate::notify::notify_sync("Codex", "Test notification", "done", "", None)
     })
@@ -464,38 +477,57 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    fn direct_launcher(executable: impl Into<PathBuf>) -> Launcher {
+        Launcher { executable: executable.into(), arguments: &[] }
+    }
+
     #[test]
     fn local_agent_commands_keep_the_executable_and_its_flag_separate() {
-        let path = Path::new("C:/Program Files/Catz/catz.exe");
+        let catz = direct_launcher("C:/Program Files/Catz/catz.exe");
         for prefix in [CODEX_ADD, CLAUDE_CODE_ADD] {
-            let args = add_args(prefix, path);
-            assert_eq!(&args[args.len() - 3..], [OsStr::new("--"), path.as_os_str(), OsStr::new("--mcp")]);
+            let args = add_args(prefix, &catz);
+            assert_eq!(&args[args.len() - 3..], [OsStr::new("--"), catz.executable.as_os_str(), OsStr::new("--mcp")]);
         }
     }
 
     #[test]
+    fn agent_registrations_keep_appimage_extraction_before_the_mcp_flag() {
+        let catz = Launcher {
+            executable: "/tmp/Catz Linux.AppImage".into(),
+            arguments: &["--appimage-extract-and-run"],
+        };
+        let args = add_args(CODEX_ADD, &catz);
+        assert_eq!(
+            &args[CODEX_ADD.len()..],
+            [catz.executable.as_os_str(), OsStr::new("--appimage-extract-and-run"), OsStr::new("--mcp")]
+        );
+        let config = json!({"command":catz.executable,"args":["--appimage-extract-and-run","--mcp"]});
+        assert_eq!(existing_registration(&config, &catz), SetupResult::AlreadyAdded);
+    }
+
+    #[test]
     fn existing_connections_are_only_matched_to_the_same_stdio_program() {
-        let path = Path::new("C:/Program Files/Catz/catz.exe");
-        let mut current = json!({"transport":{"command":path,"args":["--mcp"]}});
-        assert_eq!(existing_registration(&current, path), SetupResult::AlreadyAdded);
+        let catz = direct_launcher("C:/Program Files/Catz/catz.exe");
+        let mut current = json!({"transport":{"command":catz.executable,"args":["--mcp"]}});
+        assert_eq!(existing_registration(&current, &catz), SetupResult::AlreadyAdded);
         current["enabled"] = json!(false);
-        assert_eq!(existing_registration(&current, path), SetupResult::Conflict);
+        assert_eq!(existing_registration(&current, &catz), SetupResult::Conflict);
         current["enabled"] = json!(true);
         current["transport"]["type"] = json!("http");
-        assert_eq!(existing_registration(&current, path), SetupResult::Conflict);
-        assert_eq!(existing_registration(&json!({"url":"https://example.invalid"}), path), SetupResult::Conflict);
+        assert_eq!(existing_registration(&current, &catz), SetupResult::Conflict);
+        assert_eq!(existing_registration(&json!({"url":"https://example.invalid"}), &catz), SetupResult::Conflict);
     }
 
     #[test]
     fn codex_list_distinguishes_a_missing_entry_from_a_conflict() {
-        let path = Path::new("C:/Program Files/Catz/catz.exe");
-        assert_eq!(codex_registration(b"[]", path).unwrap(), None);
+        let launcher = direct_launcher("C:/Program Files/Catz/catz.exe");
+        assert_eq!(codex_registration(b"[]", &launcher).unwrap(), None);
         let other = br#"[{"name":"extensions","enabled":true,"transport":{"type":"streamable_http","url":"https://example.invalid"}}]"#;
-        assert_eq!(codex_registration(other, path).unwrap(), None);
+        assert_eq!(codex_registration(other, &launcher).unwrap(), None);
         let catz = br#"[{"name":"catz","enabled":true,"transport":{"type":"stdio","command":"C:/Program Files/Catz/catz.exe","args":["--mcp"],"env":null,"env_vars":[],"cwd":null},"startup_timeout_sec":null,"tool_timeout_sec":null,"auth_status":"unsupported"}]"#;
-        assert_eq!(codex_registration(catz, path).unwrap(), Some(SetupResult::AlreadyAdded));
+        assert_eq!(codex_registration(catz, &launcher).unwrap(), Some(SetupResult::AlreadyAdded));
         let conflict = br#"[{"name":"catz","enabled":true,"transport":{"type":"streamable_http","url":"https://example.invalid"}}]"#;
-        assert_eq!(codex_registration(conflict, path).unwrap(), Some(SetupResult::Conflict));
+        assert_eq!(codex_registration(conflict, &launcher).unwrap(), Some(SetupResult::Conflict));
     }
 
     #[test]
@@ -574,21 +606,21 @@ mod tests {
     fn desktop_setup_upserts_once_and_preserves_other_settings() -> io::Result<()> {
         let fixture = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR"))?;
         let config_path = fixture.path().join("claude_desktop_config.json");
-        let catz_path = fixture.path().join("猫 Catz.exe");
+        let catz = direct_launcher(fixture.path().join("猫 Catz.exe"));
         let previous = br#"{"preferences":{"theme":"dark"},"mcpServers":{"other":{"command":"other.exe","args":["--tool"]}}}"#;
         std::fs::write(&config_path, previous)?;
 
-        assert_eq!(connect_claude_desktop(&config_path, &catz_path)?, SetupResult::Added);
+        assert_eq!(connect_claude_desktop(&config_path, &catz)?, SetupResult::Added);
         let saved = std::fs::read(&config_path)?;
         assert_eq!(serde_json::from_slice::<Value>(&saved)?, json!({
             "preferences": {"theme":"dark"},
             "mcpServers": {
                 "other": {"command":"other.exe", "args":["--tool"]},
-                "catz": {"command":catz_path, "args":["--mcp"]}
+                "catz": {"command":catz.executable, "args":["--mcp"]}
             }
         }));
-        assert_eq!(connect_claude_desktop(&config_path, &catz_path)?, SetupResult::AlreadyAdded);
-        assert_eq!(connect_claude_desktop(&config_path, Path::new("C:/Other/Catz.exe"))?, SetupResult::Conflict);
+        assert_eq!(connect_claude_desktop(&config_path, &catz)?, SetupResult::AlreadyAdded);
+        assert_eq!(connect_claude_desktop(&config_path, &direct_launcher("C:/Other/Catz.exe"))?, SetupResult::Conflict);
         assert_eq!(std::fs::read(&config_path)?, saved);
         Ok(())
     }
@@ -601,7 +633,7 @@ mod tests {
         for invalid in [b"[invalid".as_slice(), br#"{"mcpServers":[]}"#] {
             std::fs::write(&config_path, invalid)?;
             assert_eq!(
-                connect_claude_desktop(&config_path, Path::new("C:/Catz.exe")).unwrap_err().kind(),
+                connect_claude_desktop(&config_path, &direct_launcher("C:/Catz.exe")).unwrap_err().kind(),
                 io::ErrorKind::InvalidData
             );
             assert_eq!(std::fs::read(&config_path)?, invalid);

@@ -2,6 +2,14 @@
 
 All notable changes to Catz. The release page uses the matching file under `docs/releases/`.
 
+## 0.6.0 — 2026-12-10
+
+### Added
+
+- Linux x64 desktop support on X11 and Settings on native Wayland.
+- Automatic international keyboard layouts and a saved manual override under Input Sync.
+- An optional Christmas workshop with two presents and personalized PNG cards.
+
 ## 0.5.2 — 2026-12-01
 
 ### Fixed

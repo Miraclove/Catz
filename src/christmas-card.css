@@ -1,0 +1,176 @@
+.christmas-card-editor {
+  --card-viewport-height: 100vh;
+  --card-viewport-top: 0px;
+  position: fixed;
+  inset: calc(var(--card-viewport-top) + var(--card-viewport-height) / 2) 0 auto;
+  width: min(760px, calc(100% - 24px));
+  max-width: none;
+  max-height: calc(var(--card-viewport-height) - 24px);
+  margin: 0 auto;
+  padding: 0;
+  overflow: hidden;
+  transform: translateY(-50%);
+  border: 1px solid #c3ac84;
+  border-radius: 16px;
+  background: #fffbf2;
+  color: #183e36;
+  box-shadow: 0 20px 60px #10281f4d;
+}
+
+.christmas-card-editor::backdrop {
+  background: #10251d99;
+}
+
+.christmas-card-editor[open],
+.christmas-card-editor__form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.christmas-card-editor__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  gap: 16px;
+  align-items: start;
+  min-height: 0;
+  padding: 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.christmas-card-editor h2 {
+  grid-column: 1 / -1;
+  margin: 0;
+  font: 700 26px / 1.18 var(--font-display, Georgia, serif);
+}
+
+.christmas-card-editor canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.christmas-card-editor__fields {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.christmas-card-editor label {
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 0.865rem;
+  font-weight: 700;
+}
+
+.christmas-card-editor output {
+  flex: none;
+  color: #5d5f4d;
+  font-size: 0.75rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.christmas-card-editor textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 9px 10px;
+  border: 1px solid #a7a595;
+  border-radius: 8px;
+  background: #fffefb;
+  color: #203a32;
+  font: 16px / 1.35 var(--font-ui, sans-serif);
+  resize: vertical;
+}
+
+.christmas-card-editor textarea + label {
+  margin-top: 4px;
+}
+
+.christmas-card-editor textarea:focus-visible,
+.christmas-card-editor button:focus-visible {
+  outline: 2px solid #31634f;
+  outline-offset: 2px;
+}
+
+.christmas-card-editor__fields p,
+.christmas-card-editor__footer p {
+  margin: 0;
+  color: #5a6354;
+  font-size: 0.8125rem;
+  line-height: 1.38;
+}
+
+.christmas-card-editor__footer {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 12px;
+  padding: 10px 18px;
+  border-top: 1px solid #ded4c0;
+  background: #f5ede0;
+}
+
+.christmas-card-editor__footer p:empty {
+  display: none;
+}
+
+.christmas-card-editor__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.christmas-card-editor button {
+  min-height: 44px;
+  padding: 8px 13px;
+  border: 1px solid #a9ae9b;
+  border-radius: 9px;
+  background: #fffbf2;
+  color: #183e36;
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.christmas-card-editor .christmas-card-editor__save {
+  border-color: #275043;
+  background: #275043;
+  color: #fff9eb;
+}
+
+.christmas-card-editor button[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+@media (max-width: 600px) {
+  .christmas-card-editor__body {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .christmas-card-editor__body > * {
+    flex: none;
+  }
+
+  .christmas-card-editor h2 {
+    font-size: 22px;
+  }
+
+  .christmas-card-editor__footer {
+    padding: 8px 12px;
+  }
+}
