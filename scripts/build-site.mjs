@@ -20,7 +20,8 @@ for (const module of modules) {
   await cp(path.join(root, "src", module), path.join(renderer, module));
 }
 await cp(path.join(root, "src/keyboard-layout-data"), path.join(renderer, "keyboard-layout-data"), { recursive: true });
-for (const notice of ["xkeyboard-config-notice.txt", "keyboard-layout-lgpl-2.1.txt"]) {
+await cp(path.join(root, "assets/keyboard-east-asian.woff2"), path.join(output, "assets/keyboard-east-asian.woff2"));
+for (const notice of ["xkeyboard-config-notice.txt", "keyboard-layout-lgpl-2.1.txt", "keyboard-east-asian-license.txt"]) {
   await cp(path.join(root, "docs/third-party", notice), path.join(output, "assets/licenses", notice));
 }
 

@@ -6,7 +6,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
 const layoutData = "src/keyboard-layout-data";
 const licenseDirectory = "assets/licenses";
-const layoutNotices = ["xkeyboard-config-notice.txt", "keyboard-layout-lgpl-2.1.txt"];
+const layoutNotices = ["xkeyboard-config-notice.txt", "keyboard-layout-lgpl-2.1.txt", "keyboard-east-asian-license.txt"];
 
 const runtime = [
   "index.html", "settings.html", "tray-menu.html",
@@ -23,7 +23,7 @@ const runtime = [
   "src/settings-main.js", "src/settings-panel.js", "src/studio.js", "src/styles.css",
   "src/tray-menu.js", "src/updates.js", "src/vision-provider.js",
   "assets/icon-master.png", "assets/keyboard-mx-blue.wav", "assets/keyboard-mx-clear.wav", "assets/meow-handover.wav",
-  "assets/mouse-crisp.wav", "assets/mouse-g502.wav",
+  "assets/mouse-crisp.wav", "assets/mouse-g502.wav", "assets/keyboard-east-asian.woff2",
 ];
 const debugEntrypoints = /__mosslingDebug|__catzPluginHost|qa_tray_rendered|Catz Upgrade Fixture/;
 for (const entry of runtime.filter((file) => !file.startsWith("assets/"))) {
