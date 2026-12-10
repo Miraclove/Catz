@@ -134,6 +134,11 @@ function isCatalogLayout(value) {
 function normalizeKeyboardLayout(value) {
   return keyboardLayoutIds.has(value) || isCatalogLayout(value) ? value : "auto";
 }
+
+function isCompositionKey(event) {
+  return event.isComposing || event.key === "Dead" || event.key === "Process";
+}
+
 class oe{
   cleanups=[];
   async start(t, e, o, i, onViewport){
@@ -218,6 +223,11 @@ class ne{
       id:++this.pulseId, code:t, atMs:Date.now()
     })
   }
+  clearInput() {
+    this.keys.clear();
+    this.buttons.clear();
+    this.pulses = [];
+  }
   startSettings(onSettings) {
     this.onSettings = onSettings;
     try{
@@ -269,14 +279,22 @@ class ne{
           this.anonymousUntil=Date.now()+400;
           return
         }
-        this.keys.has(i.code)||this.pulse(i.code), this.keys.add(i.code), ["Space", "ArrowDown", "ArrowUp"].includes(i.code)&&i.preventDefault()
+        if (isCompositionKey(i)) {
+          // Composition keys can arrive without a matching keyup.
+          this.keys.delete(i.code);
+          if (!i.repeat && i.code && i.code !== "Unidentified") this.pulse(i.code);
+          return;
+        }
+        if (!i.repeat && !this.keys.has(i.code)) {
+          this.keys.add(i.code);
+          this.pulse(i.code);
+        }
+        if (["Space", "ArrowDown", "ArrowUp"].includes(i.code)) i.preventDefault();
       }
       
     }), o("keyup", i=>{
       this.keys.delete(i.code)
-    }), o("blur", ()=>{
-      this.keys.clear(), this.buttons.clear(), this.pulses=[]
-    }), o("pointermove", i=>{
+    }), o("blur", ()=>this.clearInput()), o("pagehide", ()=>this.clearInput()), o("pointermove", i=>{
       const a=document.querySelector("canvas");
       if(!a)return;
       const l=a.getBoundingClientRect();
@@ -311,7 +329,10 @@ class ne{
     catch{
       
     }
-    return this.anonymousUntil=0, (this.settings.paused||this.settings.privacyMode)&&(this.keys.clear(), this.buttons.clear(), this.pulses=[]), this.onSettings?.(this.settings), this.settings
+    this.anonymousUntil = 0;
+    if (this.settings.paused || this.settings.privacyMode) this.clearInput();
+    this.onSettings?.(this.settings);
+    return this.settings;
   }
   async hitRegions(){
     
@@ -362,6 +383,7 @@ class ne{
     }, e*33))
   }
   dispose(){
+    this.clearInput();
     this.cleanups.forEach(t=>t()), this.timers.forEach(clearTimeout), this.interval&&clearInterval(this.interval)
   }
   
@@ -592,6 +614,14 @@ function createLayoutKey({ code, label, latinLabel, shiftLabel, x, y, width, hei
       legend.textContent = text;
       key.append(legend);
     }
+  } else if (code === "Backquote" && (label === "半角/全角" || label === "半/全")) {
+    key.classList.add("keyboard-layout-key-jis-mode");
+    for (const part of label.split(/(\/)/)) {
+      const line = document.createElement("span");
+      line.textContent = part;
+      line.hidden = part === "/";
+      key.append(line);
+    }
   } else {
     key.textContent = label ?? "";
     if (label?.includes(" ")) key.classList.add("keyboard-layout-key-multiline");
@@ -615,6 +645,7 @@ function mountKeyboardLayout(query, save, platform) {
   const keys = query(".keyboard-layout-keys");
   const hint = query("#keyboard-layout-hint");
   const pressed = new Set();
+  const pulseTimers = new Map();
   const caps = new Map();
   const catalogIds = new Set();
   let catalogLoad;
@@ -629,9 +660,18 @@ function mountKeyboardLayout(query, save, platform) {
   let blocked;
   const resolve = (value, activeLayout) => resolveKeyboardLayout(value, activeLayout, platform);
 
+  function clearKeyPulse(key) {
+    const timer = pulseTimers.get(key);
+    if (timer === undefined) return;
+    clearTimeout(timer);
+    pulseTimers.delete(key);
+    key.classList.remove("is-pulsing");
+  }
+
   function releaseKeys() {
     for (const key of pressed) key.classList.remove("is-pressed");
     pressed.clear();
+    for (const key of pulseTimers.keys()) clearKeyPulse(key);
   }
 
   function render(next, message) {
@@ -758,21 +798,33 @@ function mountKeyboardLayout(query, save, platform) {
 
   preview.addEventListener("keydown", (event) => {
     const { code } = event;
-    if (blocked || event.isComposing || code === "Tab" || code === "Escape") return;
+    if (blocked || code === "Tab" || code === "Escape") return;
     const key = caps.get(code);
     if (!key) return;
-    pressed.add(key);
-    key.classList.add("is-pressed");
+    if (isCompositionKey(event)) {
+      if (pressed.delete(key)) key.classList.remove("is-pressed");
+      if (!event.repeat) {
+        clearKeyPulse(key);
+        key.classList.add("is-pulsing");
+        pulseTimers.set(key, setTimeout(() => clearKeyPulse(key), 135));
+      }
+      return;
+    }
+    if (!event.repeat) {
+      clearKeyPulse(key);
+      pressed.add(key);
+      key.classList.add("is-pressed");
+    }
     if (!event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
       && (code === "Space" || code.startsWith("Arrow"))) event.preventDefault();
   });
   preview.addEventListener("keyup", ({ code }) => {
     const key = caps.get(code);
-    key?.classList.remove("is-pressed");
-    pressed.delete(key);
+    if (pressed.delete(key)) key.classList.remove("is-pressed");
   });
   preview.addEventListener("blur", releaseKeys);
   window.addEventListener("blur", releaseKeys);
+  window.addEventListener("pagehide", releaseKeys);
   advanced.addEventListener("toggle", () => {
     if (advanced.open) void loadCatalog();
     else releaseKeys();
@@ -802,8 +854,10 @@ function mountKeyboardLayout(query, save, platform) {
     dispose() {
       disposed = true;
       revision++;
+      releaseKeys();
       stopWatching();
       window.removeEventListener("blur", releaseKeys);
+      window.removeEventListener("pagehide", releaseKeys);
     },
   };
 }

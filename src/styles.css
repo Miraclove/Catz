@@ -1302,6 +1302,10 @@ body.tray-menu-shell::before { display: none; }
   text-wrap: wrap;
 }
 
+.keyboard-layout-key-jis-mode {
+  font-size: clamp(6px, 2.1cqi, 10px);
+}
+
 .keyboard-layout-key-printed {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-template-rows: repeat(2, minmax(0, 1fr));
@@ -1331,7 +1335,8 @@ body.tray-menu-shell::before { display: none; }
   grid-row: 1 / span 2;
 }
 
-.keyboard-layout-key.is-pressed {
+.keyboard-layout-key.is-pressed,
+.keyboard-layout-key.is-pulsing {
   background: var(--sage-deep);
   color: #fffdf8;
   box-shadow: inset 0 -1px #3c5843;
