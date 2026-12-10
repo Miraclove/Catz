@@ -145,24 +145,11 @@ fn read_layout(layout: Hkl) -> Option<Snapshot> {
     if labels.is_empty() {
         return None;
     }
-    // HKLs describe mappings. They cannot distinguish ANSI and ISO hardware
-    // when the same layout supports both; the Brazilian and JIS extensions
-    // identify just the compatible shapes to display for those mappings.
-    let form = if labels.contains_key("NumpadComma")
-        && labels.contains_key("IntlRo")
-        && virtual_key(0x73, layout) == 0xc1 // VK_ABNT_C1
-        && virtual_key(0x7e, layout) == 0xc2
-    // VK_ABNT_C2
-    {
-        Some("abnt2")
-    } else if labels.contains_key("IntlYen") && labels.contains_key("IntlRo") {
-        Some("jis")
-    } else {
-        None
-    };
     Some(Snapshot {
         source: "windows",
-        form,
+        // The active layout supplies labels. The preview chooses a compatible
+        // drawing from the extended positions, with hardware shape unknown.
+        form: None,
         labels,
         dead_keys,
     })
