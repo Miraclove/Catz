@@ -602,10 +602,12 @@ function Ce(key, pressed){
 }
 
 let deskBoard, deskPlate;
-const keyboardLegendFont = '"Catz Keyboard Legends", -apple-system, sans-serif';
+const defaultKeyboardLegendFont = "-apple-system, sans-serif";
+const eastAsianKeyboardLegendFont = '"Catz Keyboard Legends", ' + defaultKeyboardLegendFont;
 
 function drawKeyLegend(context, key, cap) {
   const { label, latinLabel, shiftLabel } = key;
+  const legendFont = key.usesEastAsianFont ? eastAsianKeyboardLegendFont : defaultKeyboardLegendFont;
   const maxWidth = key.width - (key.outline ? 6 : 3);
   context.save();
   context.transform(cap.xx, cap.xy, cap.yx, cap.yy, cap.center.x, cap.center.y);
@@ -613,7 +615,7 @@ function drawKeyLegend(context, key, cap) {
   context.textAlign = "center";
   context.textBaseline = "middle";
   if (latinLabel || shiftLabel) {
-    context.font = "4.5px " + keyboardLegendFont;
+    context.font = "4.5px " + legendFont;
     const twoUpperLegends = latinLabel && shiftLabel;
     const offset = twoUpperLegends ? maxWidth / 4 : 0;
     const upperWidth = twoUpperLegends ? maxWidth / 2 : maxWidth;
@@ -621,7 +623,7 @@ function drawKeyLegend(context, key, cap) {
     if (shiftLabel) context.fillText(shiftLabel, offset, label ? -2.15 : 0, upperWidth);
     if (label) context.fillText(label, 0, 2.15, maxWidth);
   } else {
-    context.font = (key.height < 6 ? "4px " : "6px ") + keyboardLegendFont;
+    context.font = (key.height < 6 ? "4px " : "6px ") + legendFont;
     context.fillText(label, 0, 0, maxWidth);
   }
   context.restore();
@@ -2388,7 +2390,8 @@ class Ts{
       const i=Math.max(0, (n-o.atMs)/1e3), r=Math.min(1, i*10)*Math.min(1, (Ne(o.code)/1e3-i)*3);
       if(r<=0)return;
       const a=inputBubbleLabel(o.code, e.keyboardLayout);
-      s.save(), s.globalAlpha=r, s.font="600 14px " + keyboardLegendFont;
+      const legendFont = e.keyboardLayout.byCode.get(o.code)?.usesEastAsianFont ? eastAsianKeyboardLegendFont : defaultKeyboardLegendFont;
+      s.save(), s.globalAlpha=r, s.font="600 14px " + legendFont;
       const l=Math.max(28, s.measureText(a).width+18), h=o.x+Math.sin(o.id*2.4)*i*9, u=o.y-i*65;
       this.roundRect(h-l/2, u+3, l, 25, 8, "#595459"), this.roundRect(h-l/2, u, l, 25, 8, "#fffdf6", "#b0aaab"), s.fillStyle="#302d32", s.textAlign="center", s.textBaseline="middle", s.fillText(a, h, u+12), s.restore()
     })
@@ -2490,9 +2493,8 @@ export function mountDesktopPet(fn){
     const layout = resolveKeyboardLayout(R.keyboardLayout, systemKeyboardLayout);
     if (layout === H.pose.keyboardLayout) return;
     H.setKeyboardLayout(layout);
-    const eastAsian = /[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/u;
     if (!keyboardFontRequested && document.fonts?.load
-      && layout.keys.some(({ label, shiftLabel }) => eastAsian.test((label ?? "") + (shiftLabel ?? "")))) {
+      && layout.keys.some(({ usesEastAsianFont }) => usesEastAsianFont)) {
       keyboardFontRequested = true;
       document.fonts.load('12px "Catz Keyboard Legends"', "ㄅ").then(() => {
         if (pt) Pn(performance.now());

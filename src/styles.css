@@ -1285,7 +1285,6 @@ body.tray-menu-shell::before { display: none; }
   position: relative;
   aspect-ratio: 3.05;
   min-height: 72px;
-  font-family: "Catz Keyboard Legends", var(--font-ui);
 }
 
 .keyboard-layout-key {
@@ -1308,6 +1307,10 @@ body.tray-menu-shell::before { display: none; }
 .keyboard-layout-key-multiline {
   white-space: normal;
   text-wrap: wrap;
+}
+
+.keyboard-layout-key-east-asian {
+  font-family: "Catz Keyboard Legends", var(--font-ui);
 }
 
 .keyboard-layout-key-jis-mode {

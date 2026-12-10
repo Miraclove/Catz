@@ -599,9 +599,10 @@ function displayedKeyboardForm(model) {
 
 const percent = (fraction) => `${fraction * 100}%`;
 
-function createLayoutKey({ code, label, latinLabel, shiftLabel, x, y, width, height, outline }) {
+function createLayoutKey({ code, label, latinLabel, shiftLabel, usesEastAsianFont, x, y, width, height, outline }) {
   const key = document.createElement("span");
   key.className = "keyboard-layout-key";
+  if (usesEastAsianFont) key.classList.add("keyboard-layout-key-east-asian");
   key.dataset.code = code;
   if (latinLabel || shiftLabel) {
     key.classList.add("keyboard-layout-key-printed");

@@ -196,11 +196,13 @@ function geometryFor(form, bottomStyle, environment) {
 }
 
 function makeModel(id, status, form, geometry, labelFor, { latinLabels, shiftLabels } = {}) {
+  const eastAsianLegend = /[\u02c7\u02c9-\u02cb\u02d9\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/u;
   const keys = Object.freeze(geometry.map((key) => {
     const code = key.code;
     const entry = { ...key, label: labelFor(code) };
     if (latinLabels?.[code]) entry.latinLabel = latinLabels[code];
     if (shiftLabels?.[code]) entry.shiftLabel = shiftLabels[code];
+    if (eastAsianLegend.test((entry.label ?? "") + (entry.shiftLabel ?? ""))) entry.usesEastAsianFont = true;
     return Object.freeze(entry);
   }));
   const byCode = new Map(keys.map((key) => [key.code, key]));
