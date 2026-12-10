@@ -135,6 +135,8 @@ test("the automatic model falls back when no usable metadata is available", () =
     null, { source: "browser", labels: {} }, { source: "browser", labels: { KeyQ: "\n" } },
     { source: "unrecognized", form: "iso", labels: { KeyQ: "x" } },
     { source: "xkb", form: "ansi", labels: { UnknownCode: "x" } },
+    { source: "xkb", form: "iso", labels: { AltRight: "AltGr" } },
+    { source: "windows", form: "iso", labels: { ArrowDown: "↓", ControlLeft: "Ctrl" } },
   ]) {
     const model = resolveKeyboardLayout("unknown-preference", snapshot);
     assert.equal(model.status, "fallback");

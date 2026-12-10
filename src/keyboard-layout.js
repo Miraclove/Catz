@@ -330,7 +330,9 @@ export function resolveKeyboardLayout(preference, snapshot, platform) {
   const bottomStyle = diagramBottom(drawForm, environment, labels.has("Lang1") || labels.has("Lang2"));
   const geometry = geometryFor(drawForm, bottomStyle, environment);
   const visibleLabels = geometry.filter(({ code }) => labels.has(code));
-  if (visibleLabels.length === 0) return presetModel("us", "fallback", fallback, environment);
+  if (!visibleLabels.some(({ code }) => printableCodes.has(code))) {
+    return presetModel("us", "fallback", fallback, environment);
+  }
   const dead = new Set(Array.isArray(snapshot.deadKeys) ? snapshot.deadKeys : []);
   const signature = JSON.stringify([snapshot.source, form, drawForm, bottomStyle, environment,
     visibleLabels.map(({ code }) => [code, labels.get(code), dead.has(code)]),
