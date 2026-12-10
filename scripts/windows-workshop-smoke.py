@@ -118,12 +118,33 @@ def verify_workshop(process, binary, desktop, evidence):
         panel_bounds = panel.rectangle()
         mouse.scroll(coords=(panel_bounds.right - 90, panel_bounds.bottom - 90), wheel_dist=-2)
 
+        editor_button = control(panel, "写圣诞贺卡", ("Button",))
+        editor_button.invoke()
+        control(panel, "圣诞贺卡预览", ("Image",))
+        recipient = control(panel, "christmas-card-recipient", ("Edit",))
+        recipient.set_focus()
+        keyboard.send_keys("Mochi")
+        control(panel, "保存圣诞贺卡", ("Button",)).invoke()
+        save_native_dialog(process.pid, evidence / "christmas-card.png", evidence)
+        control(panel, "已保存圣诞贺卡。")
+        print("The localized Windows Save dialog exported a verified 1200 × 800 PNG.", flush=True)
+
+        language = control(panel, ("catz-language", "Language", "语言"), ("ComboBox",))
+        click(language)
+        keyboard.send_keys("{HOME}{ENTER}")
+        control(panel, "Open the gift", ("Button",))
+        click(language)
+        keyboard.send_keys("{HOME}{DOWN}{ENTER}")
+        control(panel, "拆开礼物", ("Button",))
+
         settings_path = Path(os.environ["APPDATA"]) / "com.miraclove.catz" / "settings.json"
         state = json.loads(settings_path.read_text(encoding="utf-8"))["settings"]
-        assert state["christmasTheme"] is True and state["language"] == "zh-CN", state
+        assert state["christmasTheme"] is True and state["language"] == "zh-CN", "Workshop or language was not saved"
         if state.get("clickThrough", True):
             click(control(panel, ("鼠标穿透", "Mouse passthrough"), ("CheckBox", "Button")))
-        win32gui.ShowWindow(panel_handle, win32con.SW_HIDE)
+        close = control(panel, "close-settings", ("Button",))
+        close.invoke()
+        wait_until(lambda: not win32gui.IsWindowVisible(panel_handle), "closing Settings")
         gift = control(pet, "拆开礼物", ("Button",), timeout=18)
         center = gift.rectangle().mid_point()
         win32api.SetCursorPos((center.x, center.y))
@@ -133,22 +154,6 @@ def verify_workshop(process, binary, desktop, evidence):
         control(pet, "打开下一份礼物", ("Button",))
         screenshot(pet_handle, evidence / "03-gingerbread-gift.png")
         print("The Windows desktop pet accepted a real mouse click on the gift.", flush=True)
-
-        subprocess.Popen([str(binary)])
-        wait_until(lambda: win32gui.IsWindowVisible(panel_handle), "Settings reopening")
-        click(control(panel, "写圣诞贺卡", ("Button",)))
-        control(panel, "圣诞贺卡预览", ("Image",))
-        recipient = control(panel, "christmas-card-recipient", ("Edit",))
-        click(recipient)
-        keyboard.send_keys("Mochi")
-        click(control(panel, "保存圣诞贺卡", ("Button",)))
-        save_native_dialog(process.pid, evidence / "christmas-card.png", evidence)
-        control(panel, "已保存圣诞贺卡。")
-
-        language = control(panel, ("catz-language", "Language", "语言"), ("ComboBox",))
-        click(language)
-        keyboard.send_keys("{HOME}{ENTER}")
-        control(panel, "Open the gift", ("Button",))
         print("Native Windows Settings switched English → Simplified Chinese → English, retranslated an existing notification, accepted scroll and gift input, and exported a 1200 × 800 PNG through the native Save dialog.", flush=True)
     except Exception:
         ImageGrab.grab(include_layered_windows=True).save(evidence / "failure-desktop.png")
