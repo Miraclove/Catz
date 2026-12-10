@@ -67,7 +67,6 @@ def save_native_dialog(pid, destination, evidence):
     dialog = wait_until(lambda: window_for(pid, lambda win: win32gui.GetClassName(win) == "#32770"), "the Windows Save dialog")
     title = win32gui.GetWindowText(dialog)
     assert title == "保存圣诞贺卡", title
-    screenshot(dialog, evidence / "04-windows-save-dialog.png")
     fields = []
 
     def collect(handle, _):
@@ -75,10 +74,19 @@ def save_native_dialog(pid, destination, evidence):
             if win32gui.GetDlgCtrlID(handle) == 1001:
                 fields.append(handle)
 
-    win32gui.EnumChildWindows(dialog, collect, None)
-    assert len(fields) == 1, "Could not identify the dialog's file name field"
-    win32gui.SendMessage(fields[0], win32con.WM_SETTEXT, 0, str(destination))
-    win32gui.SendMessage(win32gui.GetDlgItem(dialog, win32con.IDOK), win32con.BM_CLICK, 0, 0)
+    def find_file_name():
+        fields.clear()
+        win32gui.EnumChildWindows(dialog, collect, None)
+        return fields[0] if len(fields) == 1 else None
+
+    file_name = wait_until(find_file_name, "the native file name field")
+    edit = Desktop(backend="win32").window(handle=file_name).wrapper_object()
+    edit.set_focus()
+    keyboard.send_keys("^a")
+    keyboard.send_keys(str(destination), with_spaces=True)
+    assert edit.window_text() == str(destination), "The Windows file name field did not accept the requested path"
+    screenshot(dialog, evidence / "04-windows-save-dialog.png")
+    keyboard.send_keys("{ENTER}")
     wait_until(destination.is_file, "the exported PNG")
     with Image.open(destination) as card:
         assert card.format == "PNG" and card.size == (1200, 800), (card.format, card.size)
