@@ -3003,10 +3003,15 @@ export function mountDesktopPet(fn){
     }
     requestAnimationFrame(ne)
   }
+  const keyboardObservation = F ? { invoke, listen } : {
+    isForegroundActive: () => pt && !j && !presencePlayback && (R.keyboardLayout ?? "auto") === "auto"
+      && (R.showKeyLabels || H.pose.pressed.size > 0 || H.readyUntil > Date.now()
+        || H.pose.bubbles.some(({ code }) => !isPointerInput(code))),
+  };
   const stopKeyboardLayout = watchSystemKeyboardLayout((snapshot) => {
     systemKeyboardLayout = snapshot;
     syncKeyboardLayout();
-  }, F ? { invoke, listen } : undefined);
+  }, keyboardObservation);
   window.addEventListener("beforeunload", ()=>{
     stopKeyboardLayout();
     updateChecks?.dispose();
