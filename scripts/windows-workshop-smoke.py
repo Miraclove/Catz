@@ -135,7 +135,7 @@ def verify_workshop(process, binary, desktop, evidence):
         control(panel, "保存圣诞贺卡", ("Button",)).invoke()
         save_native_dialog(process.pid, evidence / "christmas-card.png", evidence)
         control(panel, "已保存圣诞贺卡。")
-        print("The localized Windows Save dialog exported a verified 1200 × 800 PNG.", flush=True)
+        print("The localized Windows Save dialog exported a verified 1200 x 800 PNG.", flush=True)
 
         language = control(panel, ("catz-language", "Language", "语言"), ("ComboBox",))
         click(language)
@@ -161,7 +161,7 @@ def verify_workshop(process, binary, desktop, evidence):
         control(pet, "打开下一份礼物", ("Button",))
         screenshot(pet_handle, evidence / "03-gingerbread-gift.png")
         print("The Windows desktop pet accepted a real mouse click on the gift.", flush=True)
-        print("Native Windows Settings switched English → Simplified Chinese → English, retranslated an existing notification, accepted scroll and gift input, and exported a 1200 × 800 PNG through the native Save dialog.", flush=True)
+        print("Native Windows Settings switched from English to Simplified Chinese and back, retranslated an existing notification, accepted scroll and gift input, and exported a 1200 x 800 PNG through the native Save dialog.", flush=True)
     except Exception:
         ImageGrab.grab(include_layered_windows=True).save(evidence / "failure-desktop.png")
         with trace.open("w", encoding="utf-8") as log:
