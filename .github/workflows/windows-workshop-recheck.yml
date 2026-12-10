@@ -1,0 +1,36 @@
+name: Recheck the Catz workshop on Windows
+on:
+  push:
+    branches: [codex/windows-workshop-verify]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check that the candidate application source is unchanged
+        shell: bash
+        run: git diff --exit-code 6abeac9cb7f0876e85c02aded066ca194dbea75e -- src assets src-tauri scripts/build-frontend.mjs package.json package-lock.json index.html settings.html
+      - uses: actions/download-artifact@v4
+        with:
+          name: catz-windows-workshop
+          run-id: 48609510816
+          github-token: ${{ github.token }}
+          path: verified-build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Open Catz, check the workshop and export its card
+        run: |
+          python -m pip install pywinauto pywin32 pillow
+          python scripts/windows-workshop-smoke.py verified-build/src-tauri/target/release/catz.exe workshop-recheck
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: catz-windows-workshop-recheck
+          path: workshop-recheck/
+          if-no-files-found: warn
