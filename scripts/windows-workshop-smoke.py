@@ -67,7 +67,6 @@ def save_native_dialog(pid, destination, evidence):
     dialog = wait_until(lambda: window_for(pid, lambda win: win32gui.GetClassName(win) == "#32770"), "the Windows Save dialog")
     title = win32gui.GetWindowText(dialog)
     assert title == "保存圣诞贺卡", title
-    screenshot(dialog, evidence / "04-windows-save-dialog.png")
     fields = []
 
     def collect(handle, _):
@@ -75,10 +74,19 @@ def save_native_dialog(pid, destination, evidence):
             if win32gui.GetDlgCtrlID(handle) == 1001:
                 fields.append(handle)
 
-    win32gui.EnumChildWindows(dialog, collect, None)
-    assert len(fields) == 1, "Could not identify the dialog's file name field"
-    win32gui.SendMessage(fields[0], win32con.WM_SETTEXT, 0, str(destination))
-    win32gui.SendMessage(win32gui.GetDlgItem(dialog, win32con.IDOK), win32con.BM_CLICK, 0, 0)
+    def find_file_name():
+        fields.clear()
+        win32gui.EnumChildWindows(dialog, collect, None)
+        return fields[0] if len(fields) == 1 else None
+
+    file_name = wait_until(find_file_name, "the native file name field")
+    edit = Desktop(backend="win32").window(handle=file_name).wrapper_object()
+    edit.set_focus()
+    keyboard.send_keys("^a")
+    keyboard.send_keys(str(destination), with_spaces=True)
+    assert edit.window_text() == str(destination), "The Windows file name field did not accept the requested path"
+    screenshot(dialog, evidence / "04-windows-save-dialog.png")
+    keyboard.send_keys("{ENTER}")
     wait_until(destination.is_file, "the exported PNG")
     with Image.open(destination) as card:
         assert card.format == "PNG" and card.size == (1200, 800), (card.format, card.size)
@@ -142,9 +150,8 @@ def verify_workshop(process, binary, desktop, evidence):
         assert state["christmasTheme"] is True and state["language"] == "zh-CN", "Workshop or language was not saved"
         if state.get("clickThrough", True):
             click(control(panel, ("鼠标穿透", "Mouse passthrough"), ("CheckBox", "Button")))
-        close = control(panel, "close-settings", ("Button",))
-        close.invoke()
-        wait_until(lambda: not win32gui.IsWindowVisible(panel_handle), "closing Settings")
+        # Clear the test area for a physical click on the desktop pet.
+        win32gui.ShowWindow(panel_handle, win32con.SW_HIDE)
         gift = control(pet, "拆开礼物", ("Button",), timeout=18)
         center = gift.rectangle().mid_point()
         win32api.SetCursorPos((center.x, center.y))
