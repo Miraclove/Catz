@@ -1,21 +1,25 @@
-const REFRESH_MS = 2_000;
+const IDLE_REFRESH_MS = 2_000;
+const ACTIVE_REFRESH_MS = 250;
 const subscribers = new Set();
 let currentSnapshot;
-let currentSignature;
 let stopObservation;
+
+function sameLayout(previous, next) {
+  if (previous === next) return true;
+  if (!previous || !next || previous.source !== next.source || previous.form !== next.form) return false;
+  const codes = Object.keys(next.labels);
+  if (codes.length !== Object.keys(previous.labels).length
+    || codes.some((code) => next.labels[code] !== previous.labels[code])) return false;
+  const deadKeys = next.deadKeys ?? [];
+  const previousDeadKeys = previous.deadKeys ?? [];
+  return deadKeys.length === previousDeadKeys.length && deadKeys.every((code) => previousDeadKeys.includes(code));
+}
 
 function publish(snapshot) {
   const next = snapshot?.labels && Object.keys(snapshot.labels).length ? snapshot : null;
-  const signature = next ? JSON.stringify([
-    next.source,
-    next.form,
-    Object.entries(next.labels).sort(),
-    [...(next.deadKeys ?? [])].sort(),
-  ]) : null;
-  if (signature === currentSignature) return;
-  currentSignature = signature;
+  if (sameLayout(currentSnapshot, next)) return;
   currentSnapshot = next;
-  for (const subscriber of subscribers) subscriber(next);
+  for (const { onChange } of subscribers) onChange(next);
 }
 
 async function readBrowserLayout(keyboard) {
@@ -39,15 +43,17 @@ async function detach(unlisten) {
 
 function observe({ invoke, listen }) {
   const keyboard = invoke ? null : navigator.keyboard;
-  const read = invoke ? () => invoke("get_keyboard_layout")
-    : typeof keyboard?.getLayoutMap === "function" ? () => readBrowserLayout(keyboard)
-    : null;
+  let read;
+  if (invoke) read = () => invoke("get_keyboard_layout");
+  else if (typeof keyboard?.getLayoutMap === "function") read = () => readBrowserLayout(keyboard);
   let stopped = false;
   let revision = 0;
   let queued = false;
   let pending = false;
+  let lastRead = -Infinity;
   let unlisten;
   let timer;
+  let shouldPoll = false;
 
   function refresh() {
     if (queued || stopped || document.hidden) return;
@@ -55,8 +61,9 @@ function observe({ invoke, listen }) {
     const requested = ++revision;
     queueMicrotask(async () => {
       queued = false;
-      if (stopped || requested !== revision) return;
+      if (stopped || requested !== revision || document.hidden) return;
       pending = true;
+      lastRead = performance.now();
       let next = null;
       try {
         if (read) next = await read();
@@ -69,11 +76,32 @@ function observe({ invoke, listen }) {
     });
   }
 
-  function startPolling() {
-    if (!read) return;
-    timer = setInterval(() => {
-      if (!pending && document.hasFocus()) refresh();
-    }, REFRESH_MS);
+  function poll() {
+    if (pending || document.hidden || !document.hasFocus()) return;
+    const active = keyboard && Array.from(subscribers).some(({ isForegroundActive }) => isForegroundActive?.());
+    if (active || performance.now() - lastRead >= IDLE_REFRESH_MS) refresh();
+  }
+
+  function stopPolling() {
+    clearInterval(timer);
+    timer = undefined;
+  }
+
+  function syncPolling() {
+    if (!shouldPoll || !read || stopped || document.hidden || !document.hasFocus()) {
+      stopPolling();
+    } else if (timer === undefined) {
+      timer = setInterval(poll, keyboard ? ACTIVE_REFRESH_MS : IDLE_REFRESH_MS);
+    }
+  }
+
+  function onForegroundChange() {
+    syncPolling();
+    refresh();
+  }
+
+  function onBrowserLayoutChange() {
+    if (document.hasFocus()) refresh();
   }
 
   async function listenForNativeLayout() {
@@ -94,35 +122,37 @@ function observe({ invoke, listen }) {
       // Initial reads and focus refreshes also work without native events.
     }
     if (stopped) return;
-    if (!unlisten) startPolling();
-    refresh();
+    shouldPoll = !unlisten;
+    onForegroundChange();
   }
 
-  window.addEventListener("focus", refresh);
-  document.addEventListener("visibilitychange", refresh);
-  keyboard?.addEventListener?.("layoutchange", refresh);
+  window.addEventListener("focus", onForegroundChange);
+  window.addEventListener("blur", stopPolling);
+  document.addEventListener("visibilitychange", onForegroundChange);
+  keyboard?.addEventListener?.("layoutchange", onBrowserLayoutChange);
   if (invoke && listen) {
     void listenForNativeLayout();
   } else {
-    startPolling();
-    refresh();
+    shouldPoll = true;
+    onForegroundChange();
   }
 
   return () => {
     stopped = true;
-    clearInterval(timer);
-    window.removeEventListener("focus", refresh);
-    document.removeEventListener("visibilitychange", refresh);
-    keyboard?.removeEventListener?.("layoutchange", refresh);
+    stopPolling();
+    window.removeEventListener("focus", onForegroundChange);
+    window.removeEventListener("blur", stopPolling);
+    document.removeEventListener("visibilitychange", onForegroundChange);
+    keyboard?.removeEventListener?.("layoutchange", onBrowserLayoutChange);
     void detach(unlisten);
   };
 }
 
 export function watchSystemKeyboardLayout(onChange, options = {}) {
-  const subscriber = (snapshot) => onChange(snapshot);
+  const subscriber = { onChange, isForegroundActive: options.isForegroundActive };
   subscribers.add(subscriber);
   if (!stopObservation) stopObservation = observe(options);
-  if (currentSnapshot !== undefined) subscriber(currentSnapshot);
+  if (currentSnapshot !== undefined) onChange(currentSnapshot);
   return () => {
     subscribers.delete(subscriber);
     if (subscribers.size === 0 && stopObservation) {

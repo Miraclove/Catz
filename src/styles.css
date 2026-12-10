@@ -1302,6 +1302,35 @@ body.tray-menu-shell::before { display: none; }
   text-wrap: wrap;
 }
 
+.keyboard-layout-key-printed {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  place-items: center;
+}
+
+.keyboard-layout-legend-primary {
+  grid-area: 2 / 1 / 3 / span 2;
+  font-size: 0.9em;
+}
+
+.keyboard-layout-legend-latin,
+.keyboard-layout-legend-shift {
+  grid-area: 1 / 1 / 2 / span 2;
+  font-size: 0.8em;
+}
+
+.keyboard-layout-key-printed.has-two-secondary-legends .keyboard-layout-legend-latin {
+  grid-column: 1;
+}
+
+.keyboard-layout-key-printed.has-two-secondary-legends .keyboard-layout-legend-shift {
+  grid-column: 2;
+}
+
+.keyboard-layout-key-printed:not(.has-primary-legend) > span {
+  grid-row: 1 / span 2;
+}
+
 .keyboard-layout-key.is-pressed {
   background: var(--sage-deep);
   color: #fffdf8;
@@ -2597,7 +2626,7 @@ code {
   }
 
   .panel-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
   }
 

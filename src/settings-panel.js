@@ -1,5 +1,10 @@
 import { normalizeLanguage, setLanguage, setLocalizedText, t as translate } from "./i18n.js";
-import { keyboardLayoutChoices, loadKeyboardLayoutVariant, resolveKeyboardLayout } from "./keyboard-layout.js";
+import {
+  keyboardLayoutChoices,
+  loadKeyboardLayoutCatalog,
+  loadKeyboardLayoutVariant,
+  resolveKeyboardLayout,
+} from "./keyboard-layout.js";
 import { watchSystemKeyboardLayout } from "./keyboard-layout-system.js";
 import { installLanguagePicker } from "./language-picker.js";
 
@@ -120,7 +125,15 @@ const isMac = f && navigator.platform.startsWith("Mac");
 const previewKeyboardLayoutKey = "catz.preview.keyboardLayout";
 const previewLanguageKey = "catz.preview.language";
 const keyboardLayoutIds = new Set(keyboardLayoutChoices.map(({ value }) => value));
-const normalizeKeyboardLayout = (value) => keyboardLayoutIds.has(value) ? value : "auto";
+const printedLayoutIds = new Set(["physical:ko-390", "physical:ko-final", "physical:zh-zhuyin", "physical:zh-cangjie"]);
+
+function isCatalogLayout(value) {
+  return printedLayoutIds.has(value) || (typeof value === "string" && /^xkb:[a-z]{1,16}(?::[\w-]{1,48})?$/.test(value));
+}
+
+function normalizeKeyboardLayout(value) {
+  return keyboardLayoutIds.has(value) || isCatalogLayout(value) ? value : "auto";
+}
 class oe{
   cleanups=[];
   async start(t, e, o, i, onViewport){
@@ -537,11 +550,12 @@ function keyboardLayoutSettings() {
     <summary class="pref-label">Advanced</summary>
     <div class="pref-row keyboard-layout-row">
       <label class="pref-label" for="keyboard-layout">Keyboard layout</label>
-      <select class="breed-select" id="keyboard-layout" aria-describedby="keyboard-layout-source keyboard-layout-form">
+      <select class="breed-select" id="keyboard-layout" aria-describedby="keyboard-layout-catalog-status keyboard-layout-source keyboard-layout-form">
         ${keyboardLayoutChoices.map(({ value, label }) => `<option value="${value}">${label}</option>`).join("")}
       </select>
     </div>
     <div class="keyboard-layout-detail">
+      <p class="pref-note" id="keyboard-layout-catalog-status" role="status" hidden></p>
       <p class="pref-note" id="keyboard-layout-source" role="status"></p>
       <p class="pref-note" id="keyboard-layout-form"></p>
       <div class="keyboard-layout-preview" id="keyboard-layout-preview" role="group"
@@ -563,23 +577,38 @@ function displayedKeyboardForm(model) {
 
 const percent = (fraction) => `${fraction * 100}%`;
 
-function createLayoutKey({ code, label, x, y, width, height, outline }) {
+function createLayoutKey({ code, label, latinLabel, shiftLabel, x, y, width, height, outline }) {
   const key = document.createElement("span");
   key.className = "keyboard-layout-key";
   key.dataset.code = code;
-  key.textContent = label ?? "";
+  if (latinLabel || shiftLabel) {
+    key.classList.add("keyboard-layout-key-printed");
+    if (label) key.classList.add("has-primary-legend");
+    if (latinLabel && shiftLabel) key.classList.add("has-two-secondary-legends");
+    for (const [position, text] of [["primary", label], ["latin", latinLabel], ["shift", shiftLabel]]) {
+      if (!text) continue;
+      const legend = document.createElement("span");
+      legend.className = `keyboard-layout-legend-${position}`;
+      legend.textContent = text;
+      key.append(legend);
+    }
+  } else {
+    key.textContent = label ?? "";
+    if (label?.includes(" ")) key.classList.add("keyboard-layout-key-multiline");
+  }
   Object.assign(key.style, { left: percent(x), top: percent(y), width: percent(width), height: percent(height) });
   if (outline) {
     const points = outline.map(([px, py]) => `${percent((px - x) / width)} ${percent((py - y) / height)}`);
     key.style.clipPath = `polygon(${points.join(", ")})`;
   }
-  if (label?.includes(" ")) key.classList.add("keyboard-layout-key-multiline");
   return key;
 }
 
-function mountKeyboardLayout(query, save) {
+function mountKeyboardLayout(query, save, platform) {
   const advanced = query("#keyboard-layout-advanced");
+  const inputPage = query("#page-input");
   const select = query("#keyboard-layout");
+  const catalogStatus = query("#keyboard-layout-catalog-status");
   const source = query("#keyboard-layout-source");
   const form = query("#keyboard-layout-form");
   const preview = query("#keyboard-layout-preview");
@@ -587,12 +616,18 @@ function mountKeyboardLayout(query, save) {
   const hint = query("#keyboard-layout-hint");
   const pressed = new Set();
   const caps = new Map();
+  const catalogIds = new Set();
+  let catalogLoad;
+  let catalogGroup;
+  let savedCatalogOption;
+  let disposed = false;
   let snapshot;
   let preference;
   let revision = 0;
   let model;
   let sourceMessage;
   let blocked;
+  const resolve = (value, activeLayout) => resolveKeyboardLayout(value, activeLayout, platform);
 
   function releaseKeys() {
     for (const key of pressed) key.classList.remove("is-pressed");
@@ -611,50 +646,107 @@ function mountKeyboardLayout(query, save) {
     preview.hidden = hint.hidden = !next;
     form.hidden = !next;
     if (!next) {
+      setLocalizedText(form, "");
       keys.replaceChildren();
       return;
     }
     const formMessage = next.form
-      ? "Showing the {form} keyboard shape."
-      : "Physical keyboard shape unknown. Showing a {form} preview.";
+      ? "Keyboard preview · {form}"
+      : "Physical keyboard shape unknown. The preview uses {form}.";
     setLocalizedText(form, formMessage, { form: displayedKeyboardForm(next).toUpperCase() });
     for (const geometry of next.keys) caps.set(geometry.code, createLayoutKey(geometry));
     keys.replaceChildren(...caps.values());
   }
 
   function renderCurrent() {
-    const next = resolveKeyboardLayout(preference, snapshot);
+    const next = resolve(preference, snapshot);
     const message = next.status === "manual" ? "Using the selected layout."
       : next.status === "system" ? systemLayoutMessages[snapshot.source]
       : "System layout unavailable. Showing US QWERTY. Choose a layout to override.";
     render(next, message);
   }
 
+  function syncCatalogLanguage() {
+    if (catalogGroup) catalogGroup.label = translate("System layout catalog");
+  }
+
+  function syncSelection() {
+    savedCatalogOption?.remove();
+    savedCatalogOption = undefined;
+    if (isCatalogLayout(preference) && !catalogIds.has(preference)) {
+      // The stable preference can be restored before its catalog name is available.
+      savedCatalogOption = new Option("", preference);
+      savedCatalogOption.disabled = true;
+      setLocalizedText(savedCatalogOption, "Saved system layout");
+      select.append(savedCatalogOption);
+    }
+    select.value = preference;
+  }
+
+  async function populateCatalog() {
+    catalogStatus.hidden = false;
+    setLocalizedText(catalogStatus, "Loading the system layout catalog…");
+    try {
+      const choices = await loadKeyboardLayoutCatalog();
+      if (disposed) return;
+      if (choices?.length) {
+        catalogGroup = document.createElement("optgroup");
+        syncCatalogLanguage();
+        for (const { value, label } of choices) {
+          const option = new Option(label, value);
+          option.translate = printedLayoutIds.has(value);
+          catalogGroup.append(option);
+          catalogIds.add(value);
+        }
+        select.append(catalogGroup);
+        syncSelection();
+        setLocalizedText(catalogStatus, "");
+        catalogStatus.hidden = true;
+        return;
+      }
+    } catch {
+      // The built-in shortcuts stay usable if the catalog cannot be loaded.
+    }
+    if (!disposed) setLocalizedText(catalogStatus, "Could not load the system layout catalog.");
+  }
+
+  function loadCatalog() {
+    catalogLoad ??= populateCatalog();
+    return catalogLoad;
+  }
+
+  async function loadSelectedLayout(next, requested, catalog) {
+    try {
+      if (catalog) await catalog;
+      if (requested !== revision) return;
+      if (!catalog || catalogIds.has(next)) {
+        await loadKeyboardLayoutVariant(next);
+        if (requested !== revision) return;
+        if (resolve(next, null).status === "manual") {
+          renderCurrent();
+          return;
+        }
+      }
+    } catch {
+      // Leave the selection visible so the user can switch to another layout.
+    }
+    if (requested === revision) render(resolve("auto", null), "Keyboard layout could not load. Showing US QWERTY.");
+  }
+
   function setPreference(value) {
     const next = normalizeKeyboardLayout(value);
     if (preference === next) return;
-    preference = select.value = next;
+    preference = next;
+    syncSelection();
     const requested = ++revision;
     releaseKeys();
-    if (next === "auto" || resolveKeyboardLayout(next, null).status === "manual") {
+    const catalog = isCatalogLayout(next) ? loadCatalog() : null;
+    if (next === "auto" || resolve(next, null).status === "manual") {
       renderCurrent();
       return;
     }
     render(null, "Loading keyboard layout…");
-    async function loadVariant() {
-      try {
-        await loadKeyboardLayoutVariant(next);
-        if (requested !== revision) return;
-        if (resolveKeyboardLayout(next, null).status === "manual") {
-          renderCurrent();
-          return;
-        }
-      } catch {
-        // Leave the selection visible so the user can switch to another layout.
-      }
-      if (requested === revision) render(resolveKeyboardLayout("auto", null), "Keyboard layout could not load. Showing US QWERTY.");
-    }
-    void loadVariant();
+    void loadSelectedLayout(next, requested, catalog);
   }
 
   function setBlocked(next) {
@@ -681,7 +773,10 @@ function mountKeyboardLayout(query, save) {
   });
   preview.addEventListener("blur", releaseKeys);
   window.addEventListener("blur", releaseKeys);
-  advanced.addEventListener("toggle", () => { if (!advanced.open) releaseKeys(); });
+  advanced.addEventListener("toggle", () => {
+    if (advanced.open) void loadCatalog();
+    else releaseKeys();
+  });
   select.addEventListener("keydown", (event) => { if (event.code === "Escape") event.stopPropagation(); });
   select.addEventListener("change", () => {
     setPreference(select.value);
@@ -690,17 +785,22 @@ function mountKeyboardLayout(query, save) {
 
   setPreference("auto");
   setBlocked(false);
+  const watchOptions = f ? { invoke: b, listen: E } : {
+    isForegroundActive: () => preference === "auto" && advanced.open && !inputPage.hidden,
+  };
   const stopWatching = watchSystemKeyboardLayout((next) => {
     snapshot = next;
     if (preference === "auto") {
       releaseKeys();
       renderCurrent();
     }
-  }, f ? { invoke: b, listen: E } : undefined);
+  }, watchOptions);
   return {
     setPreference,
     setBlocked,
+    syncCatalogLanguage,
     dispose() {
+      disposed = true;
       revision++;
       stopWatching();
       window.removeEventListener("blur", releaseKeys);
@@ -708,7 +808,7 @@ function mountKeyboardLayout(query, save) {
   };
 }
 
-function ke(s, t, { usesSystemPreferences = false } = {}) {
+function ke(s, t, { usesSystemPreferences = false, platform = navigator.userAgentData?.platform || navigator.platform } = {}) {
   const monitoringPrompt = usesSystemPreferences
     ? "If macOS shows a permission prompt, choose Open System Preferences."
     : "If macOS shows a permission prompt, choose Open System Settings.";
@@ -838,7 +938,7 @@ function ke(s, t, { usesSystemPreferences = false } = {}) {
     </section>`;
   const d=e("#settings"), u=e("#scale"), g=e("#breed"), Q=[...d.querySelectorAll("[data-setting]")];
   const updateInputMonitoring = isMac ? mountInputMonitoring(e, usesSystemPreferences) : null;
-  const keyboardLayout = mountKeyboardLayout(e, saveKeyboardLayout);
+  const keyboardLayout = mountKeyboardLayout(e, saveKeyboardLayout, platform);
   const syncBrowserLanguage = f ? null : installLanguagePicker(e(".panel-sidebar"), {
     language: o.language,
     macOS: false,
@@ -917,6 +1017,7 @@ function ke(s, t, { usesSystemPreferences = false } = {}) {
       setLanguage(o.language);
       syncBrowserLanguage(o.language);
     }
+    keyboardLayout.syncCatalogLanguage();
     const customNames = new Map((n.customCats || []).map((cat) => [cat.id, cat.name]));
     const names = new Map([...Object.entries(Y), ...customNames]);
     const options = [];

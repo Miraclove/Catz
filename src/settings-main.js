@@ -45,7 +45,7 @@ async function mountNativeSettings() {
   settingsUpdate = statusUpdate = undefined;
   const state = await invoke("get_settings_state");
   const settings = settingsUpdate ?? state.settings;
-  const panel = mountSettings(app, closeWindow, { usesSystemPreferences: state.usesSystemPreferences });
+  const panel = mountSettings(app, closeWindow, { usesSystemPreferences: state.usesSystemPreferences, platform: state.platform });
   setLanguage(settings.language || "en");
   panel.setSettings(settings);
   panel.setStatus(statusUpdate ?? state.status);
@@ -75,7 +75,6 @@ async function mountNativeSettings() {
     await listen("update-progress", (event) => updates.setProgress(event.payload));
     await listen("show-software-update", () => updates.show());
   }
-
 }
 
 try {
