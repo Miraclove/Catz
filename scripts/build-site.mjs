@@ -20,6 +20,8 @@ for (const module of modules) {
   await cp(path.join(root, "src", module), path.join(renderer, module));
 }
 await cp(path.join(root, "src/keyboard-layout-data"), path.join(renderer, "keyboard-layout-data"), { recursive: true });
-await cp(path.join(root, "docs/third-party/xkeyboard-config-notice.txt"), path.join(output, "assets/licenses/xkeyboard-config.txt"));
+for (const notice of ["xkeyboard-config-notice.txt", "keyboard-layout-lgpl-2.1.txt"]) {
+  await cp(path.join(root, "docs/third-party", notice), path.join(output, "assets/licenses", notice));
+}
 
 console.log(`Catz Pages built → ${path.relative(root, output)}`);

@@ -5,7 +5,8 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
 const layoutData = "src/keyboard-layout-data";
-const layoutNotice = "assets/licenses/xkeyboard-config.txt";
+const licenseDirectory = "assets/licenses";
+const layoutNotices = ["xkeyboard-config-notice.txt", "keyboard-layout-lgpl-2.1.txt"];
 
 const runtime = [
   "index.html", "settings.html", "tray-menu.html",
@@ -32,9 +33,11 @@ for (const entry of runtime.filter((file) => !file.startsWith("assets/"))) {
 }
 
 await rm(dist, { recursive: true, force: true });
-await Promise.all([layoutData, path.dirname(layoutNotice)].map((dir) => mkdir(path.join(dist, dir), { recursive: true })));
+await Promise.all([layoutData, licenseDirectory].map((dir) => mkdir(path.join(dist, dir), { recursive: true })));
 
 await Promise.all(runtime.map((entry) => copyFile(path.join(root, entry), path.join(dist, entry))));
-await copyFile(path.join(root, "docs/third-party/xkeyboard-config-notice.txt"), path.join(dist, layoutNotice));
+for (const notice of layoutNotices) {
+  await copyFile(path.join(root, "docs/third-party", notice), path.join(dist, licenseDirectory, notice));
+}
 
 console.log(`frontend built → ${path.relative(root, dist)}`);
