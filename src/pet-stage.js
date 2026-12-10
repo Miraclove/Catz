@@ -3018,9 +3018,9 @@ export function mountDesktopPet(fn){
     requestAnimationFrame(ne)
   }
   const keyboardObservation = F ? { invoke, listen } : {
+    // Paw animation still needs the current layout with both text options off.
     isForegroundActive: () => pt && !j && !presencePlayback && !R.paused && !R.privacyMode
-      && (R.keyboardLayout ?? "auto") === "auto"
-      && (R.showKeyLabels || R.showKeyBubbles || H.pose.pressed.size > 0 || H.readyUntil > Date.now()),
+      && (R.keyboardLayout ?? "auto") === "auto",
   };
   const stopKeyboardLayout = watchSystemKeyboardLayout((snapshot) => {
     systemKeyboardLayout = snapshot;
