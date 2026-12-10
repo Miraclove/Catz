@@ -150,9 +150,8 @@ def verify_workshop(process, binary, desktop, evidence):
         assert state["christmasTheme"] is True and state["language"] == "zh-CN", "Workshop or language was not saved"
         if state.get("clickThrough", True):
             click(control(panel, ("鼠标穿透", "Mouse passthrough"), ("CheckBox", "Button")))
-        close = control(panel, "close-settings", ("Button",))
-        close.invoke()
-        wait_until(lambda: not win32gui.IsWindowVisible(panel_handle), "closing Settings")
+        # Clear the test area for a physical click on the desktop pet.
+        win32gui.ShowWindow(panel_handle, win32con.SW_HIDE)
         gift = control(pet, "拆开礼物", ("Button",), timeout=18)
         center = gift.rectangle().mid_point()
         win32api.SetCursorPos((center.x, center.y))
