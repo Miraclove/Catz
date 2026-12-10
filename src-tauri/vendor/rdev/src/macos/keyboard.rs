@@ -1,5 +1,5 @@
 #![allow(clippy::upper_case_acronyms)]
-use crate::macos::keycodes::code_from_key;
+use crate::macos::keycodes::{code_from_key, macos_keyboard_type};
 use crate::rdev::{EventType, Key, KeyboardState};
 use core_foundation::base::{CFRelease, OSStatus};
 use core_foundation::string::UniChar;
@@ -50,7 +50,6 @@ extern "C" {
         actual_length: *mut UniCharCount,
         unicode_string: *mut [UniChar; BUF_LEN],
     ) -> OSStatus;
-    fn LMGetKbdType() -> u32;
     static kTISPropertyUnicodeKeyLayoutData: *mut c_void;
 
 }
@@ -106,7 +105,7 @@ impl Keyboard {
         let layout_ptr = CFDataGetBytePtr(layout);
 
         let mut buff = [0_u16; BUF_LEN];
-        let kb_type = LMGetKbdType();
+        let kb_type = u32::from(macos_keyboard_type());
         let mut length = 0;
         let _retval = UCKeyTranslate(
             layout_ptr,

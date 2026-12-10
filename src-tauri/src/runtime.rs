@@ -8,11 +8,15 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
-use crate::desktop::cat_screen_edge;
+use crate::desktop::{cat_screen_edge, set_pet_cursor_ignored};
 use crate::input::{self, InputState, Pulse, RawInput};
+use crate::keyboard_layout::{self, Snapshot};
 use crate::platform;
 use crate::presence::{Presence, PresenceAction};
 use crate::settings::{self, Settings, WindowPos};
+
+const X11_REQUIRED: &str = "The desktop cat and global input require an X11 session.";
+const CONNECTION_UNAVAILABLE: &str = "Could not load the connection configuration.";
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -77,6 +81,11 @@ struct Inner {
     app: AppHandle,
     store_path: PathBuf,
     settings: Mutex<Settings>,
+    keyboard_layout: Mutex<Option<Snapshot>>,
+    #[cfg(target_os = "macos")]
+    keyboard_layout_probe: Mutex<keyboard_layout::Probe>,
+    #[cfg(target_os = "macos")]
+    keyboard_layout_refresh_pending: AtomicBool,
     window_pos: Mutex<Option<WindowPos>>,
     input: Mutex<InputState>,
     regions: Mutex<Vec<HitRegion>>,
@@ -103,10 +112,14 @@ impl Runtime {
         fs::create_dir_all(&data_dir).map_err(|error| error.to_string())?;
         let store_path = settings::store_path(&data_dir);
         let loaded = settings::load(&store_path);
-        let granted = platform::input_monitoring_granted();
         let supported = platform::supported();
+        let granted = supported && platform::input_monitoring_granted();
         let message = if !supported {
-            "Global keyboard and mouse are not supported on this system.".to_string()
+            if cfg!(target_os = "linux") {
+                X11_REQUIRED.to_string()
+            } else {
+                "Global keyboard and mouse are not supported on this system.".to_string()
+            }
         } else if !granted {
             "Open System Settings → Privacy & Security → Input Monitoring, enable Catz, then restart the app."
                 .to_string()
@@ -119,6 +132,11 @@ impl Runtime {
                 app,
                 store_path,
                 settings: Mutex::new(loaded.settings),
+                keyboard_layout: Mutex::new(None),
+                #[cfg(target_os = "macos")]
+                keyboard_layout_probe: Mutex::new(keyboard_layout::Probe::new()),
+                #[cfg(target_os = "macos")]
+                keyboard_layout_refresh_pending: AtomicBool::new(false),
                 window_pos: Mutex::new(loaded.window),
                 input: Mutex::new(InputState::default()),
                 regions: Mutex::new(Vec::new()),
@@ -152,6 +170,64 @@ impl Runtime {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .clone()
+    }
+
+    pub(crate) fn keyboard_layout(&self) -> Option<Snapshot> {
+        self.inner
+            .keyboard_layout
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    fn publish_keyboard_layout(&self, snapshot: Option<Snapshot>) {
+        {
+            let mut layout = self
+                .inner
+                .keyboard_layout
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            self.clear_keyboard_input();
+            layout.clone_from(&snapshot);
+        }
+        let _ = self.inner.app.emit(keyboard_layout::EVENT, snapshot);
+        self.emit_frame();
+    }
+
+    fn clear_keyboard_input(&self) {
+        self.inner
+            .input
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear_keyboard();
+    }
+
+    #[cfg(target_os = "macos")]
+    fn refresh_keyboard_layout_on_main_thread(&self) {
+        let pending = &self.inner.keyboard_layout_refresh_pending;
+        if pending.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let runtime = self.clone();
+        // TIS reads the AppKit input context. Keep at most one refresh queued.
+        let scheduled = self.inner.app.run_on_main_thread(move || {
+            let snapshot = runtime
+                .inner
+                .keyboard_layout_probe
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .refresh(Instant::now());
+            if let Some(snapshot) = snapshot {
+                runtime.publish_keyboard_layout(snapshot);
+            }
+            runtime
+                .inner
+                .keyboard_layout_refresh_pending
+                .store(false, Ordering::Release);
+        });
+        if scheduled.is_err() {
+            pending.store(false, Ordering::Release);
+        }
     }
 
     pub fn status(&self) -> Status {
@@ -217,14 +293,16 @@ impl Runtime {
     }
 
     pub fn start(&self) {
+        if self.main_window().is_none() {
+            return;
+        }
         self.start_input();
         self.start_ticker();
         self.restart_mcp_watchers();
     }
 
     fn start_input(&self) {
-        if !platform::supported() {
-            self.set_listener_state(false, "Global keyboard and mouse are not supported on this system.");
+        if !self.permissions().supported {
             return;
         }
         if !platform::input_monitoring_granted() {
@@ -240,6 +318,8 @@ impl Runtime {
             .spawn(move || {
                 for raw in receiver {
                     if let RawInput::Error(error) = raw {
+                        #[cfg(target_os = "linux")]
+                        runtime.check_linux_drag_release();
                         runtime.set_listener_state(
                             false,
                             format!("Input sync disconnected: {error}"),
@@ -273,16 +353,32 @@ impl Runtime {
         std::thread::Builder::new()
             .name("catz-frame-ticker".into())
             .spawn(move || {
+                #[cfg(not(target_os = "macos"))]
+                let mut keyboard_layout = keyboard_layout::Probe::new();
+                #[cfg(target_os = "macos")]
+                let mut next_layout_refresh = Instant::now();
                 let mut last_emit = Instant::now() - Duration::from_secs(1);
                 #[cfg(target_os = "macos")]
                 let mut last_permission_check = Instant::now();
                 loop {
                     std::thread::sleep(Duration::from_millis(16));
+                    let now = Instant::now();
+                    #[cfg(not(target_os = "macos"))]
+                    if let Some(snapshot) = keyboard_layout.refresh(now) {
+                        runtime.publish_keyboard_layout(snapshot);
+                    }
+                    #[cfg(target_os = "macos")]
+                    if now >= next_layout_refresh {
+                        next_layout_refresh = now + keyboard_layout::REFRESH_INTERVAL;
+                        runtime.refresh_keyboard_layout_on_main_thread();
+                    }
                     // AppKit can finish tracking a window drag without a global event tap.
                     #[cfg(target_os = "macos")]
                     if runtime.is_dragging() && !platform::primary_mouse_button_pressed() {
                         runtime.finish_drag();
                     }
+                    #[cfg(target_os = "linux")]
+                    runtime.check_linux_drag_release();
                     #[cfg(target_os = "macos")]
                     if last_permission_check.elapsed() >= Duration::from_secs(1) {
                         last_permission_check = Instant::now();
@@ -290,7 +386,7 @@ impl Runtime {
                             runtime.emit_status();
                         }
                     }
-                    let expired = runtime.presence().expired(Instant::now());
+                    let expired = runtime.presence().expired(now);
                     if let Some(id) = expired {
                         runtime.finish_pet_motion(id);
                     }
@@ -317,6 +413,34 @@ impl Runtime {
         self.inner.app.get_webview_window("main")
     }
 
+    pub(crate) fn desktop_available(&self) -> bool {
+        self.main_window().is_some()
+    }
+
+    pub(crate) fn notifications_available(&self) -> bool {
+        self.desktop_available() && self.inner.app.try_state::<crate::notify::NotifyInfo>().is_some()
+    }
+
+    pub(crate) fn require_desktop(&self) -> Result<(), String> {
+        if self.desktop_available() {
+            return Ok(());
+        }
+        let message = if cfg!(target_os = "linux") {
+            X11_REQUIRED
+        } else {
+            CONNECTION_UNAVAILABLE
+        };
+        Err(message.into())
+    }
+
+    pub(crate) fn require_notifications(&self) -> Result<(), String> {
+        self.require_desktop()?;
+        if !self.notifications_available() {
+            return Err(CONNECTION_UNAVAILABLE.into());
+        }
+        Ok(())
+    }
+
     fn main_visible(&self) -> bool {
         self.main_window()
             .and_then(|window| window.is_visible().ok())
@@ -327,6 +451,12 @@ impl Runtime {
         let window = self.main_window()?;
         let scale = window.scale_factor().ok().filter(|s| *s > 0.0)?;
         let position = window.outer_position().ok()?;
+        #[cfg(target_os = "linux")]
+        let (x, y) = {
+            let cursor = window.cursor_position().ok()?;
+            (cursor.x, cursor.y)
+        };
+        #[cfg(not(target_os = "linux"))]
         let (x, y) = platform::cursor_position(scale)?;
         Some(((x - position.x as f64) / scale, (y - position.y as f64) / scale))
     }
@@ -338,6 +468,11 @@ impl Runtime {
             .lock()
             .unwrap_or_else(|e| e.into_inner()) = regions;
         self.refresh_hit_test();
+    }
+
+    #[cfg(target_os = "linux")]
+    pub(crate) fn ignores_cursor_events(&self) -> bool {
+        self.inner.ignored.load(Ordering::Relaxed)
     }
 
     pub fn refresh_hit_test(&self) {
@@ -377,7 +512,7 @@ impl Runtime {
             .swap(ignore, Ordering::Relaxed)
             != ignore
         {
-            let _ = window.set_ignore_cursor_events(ignore);
+            set_pet_cursor_ignored(&window, ignore);
         }
     }
 
@@ -393,6 +528,20 @@ impl Runtime {
         self.inner.dragging.load(Ordering::Relaxed)
     }
 
+    #[cfg(target_os = "linux")]
+    fn check_linux_drag_release(&self) {
+        if !self.is_dragging() {
+            return;
+        }
+        // The window manager can complete a GTK drag without an XRecord listener.
+        let runtime = self.clone();
+        let _ = self.inner.app.run_on_main_thread(move || {
+            if runtime.is_dragging() && platform::primary_mouse_button_pressed() != Some(true) {
+                runtime.finish_drag();
+            }
+        });
+    }
+
     fn finish_drag(&self) {
         if self.inner.dragging.swap(false, Ordering::Relaxed) {
             self.refresh_hit_test();
@@ -402,25 +551,31 @@ impl Runtime {
     }
 
     pub fn update_settings(&self, patch: &Value) -> Result<Settings, String> {
-        let old = self.settings();
-        let next = old.merged_with(patch)?;
-        if next == old {
-            return Ok(next);
-        }
-        {
+        let (next, layout_changed) = {
             let mut settings = self
                 .inner
                 .settings
                 .lock()
                 .unwrap_or_else(|e| e.into_inner());
+            let next = settings.merged_with(patch)?;
+            if next.mcp_servers != settings.mcp_servers {
+                self.require_desktop()?;
+            }
+            if next == *settings {
+                return Ok(next);
+            }
+            let layout_changed = next.keyboard_layout != settings.keyboard_layout;
             *settings = next.clone();
-        }
+            (next, layout_changed)
+        };
         if next.paused || next.privacy_mode {
             self.inner
                 .input
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .clear();
+        } else if layout_changed {
+            self.clear_keyboard_input();
         }
         self.apply_window_settings(&next);
         self.save_now();
@@ -457,7 +612,7 @@ impl Runtime {
                 .permissions
                 .lock()
                 .unwrap_or_else(|e| e.into_inner());
-            permissions.input_monitoring = platform::input_monitoring_granted();
+            permissions.input_monitoring = permissions.supported && platform::input_monitoring_granted();
             permissions.listener_running = running && permissions.input_monitoring;
             permissions.message = message.into();
         }
@@ -568,7 +723,7 @@ impl Runtime {
     fn apply_presence(&self, window: &WebviewWindow, action: PresenceAction, was_visible: bool) {
         if action.motion.is_some() || action.visible {
             self.inner.ignored.store(true, Ordering::Relaxed);
-            let _ = window.set_ignore_cursor_events(true);
+            set_pet_cursor_ignored(window, true);
         }
         if action.visible && !was_visible {
             let _ = window.show();
@@ -661,19 +816,20 @@ impl Runtime {
     }
 
     pub fn flush_settings(&self) -> Result<(), String> {
-        let settings = self.settings();
-        let position = self.saved_window_position();
-        settings::save(&self.inner.store_path, &settings, position)?;
-        *self
+        let mut last_save = self
             .inner
             .last_save
             .lock()
-            .unwrap_or_else(|e| e.into_inner()) = Instant::now();
+            .unwrap_or_else(|e| e.into_inner());
+        let settings = self.settings();
+        let position = self.saved_window_position();
+        settings::save(&self.inner.store_path, &settings, position)?;
+        *last_save = Instant::now();
         Ok(())
     }
 
     fn restart_mcp_watchers(&self) {
-        if platform::MAC_APP_STORE {
+        if platform::MAC_APP_STORE || !self.desktop_available() {
             return;
         }
         {

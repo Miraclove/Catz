@@ -30,7 +30,7 @@ export function installAutostartSettings({ root, invoke }) {
       state = await invoke(command, args);
       toggle.setAttribute("aria-checked", String(state.enabled));
       const message = state.blocked
-        ? blockedMessage
+        ? state.managedByWindows ? "Manage Catz in Windows Startup apps." : blockedMessage
         : state.available ? "" : "Launch at sign-in is unavailable on this platform.";
       setLocalizedText(status, message);
     } catch (error) {

@@ -95,8 +95,8 @@ impl std::error::Error for SimulateError {}
 /// Characters based on Qwerty layout, don't use this for characters as it WILL
 /// depend on the layout. Use Event.name instead. Key modifiers gives those keys
 /// a different value too.
-/// Careful, on Windows KpReturn does not exist, it' s strictly equivalent to Return, also Keypad keys
-/// get modified if NumLock is Off and ARE pagedown and so on.
+/// On Windows the default listener uses virtual keys, which can alias keypad keys with
+/// navigation keys. The `windows-keycodes-only` listener uses physical scan codes.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serialize", derive(Serialize, Deserialize))]
 pub enum Key {
@@ -180,6 +180,13 @@ pub enum Key {
     Quote,
     BackSlash,
     IntlBackslash,
+    IntlRo,
+    IntlYen,
+    KanaMode,
+    Convert,
+    NonConvert,
+    Lang1,
+    Lang2,
     KeyZ,
     KeyX,
     KeyC,
@@ -196,6 +203,7 @@ pub enum Key {
     KpPlus,
     KpMultiply,
     KpDivide,
+    KpComma,
     Kp0,
     Kp1,
     Kp2,

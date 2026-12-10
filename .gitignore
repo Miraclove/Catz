@@ -4,6 +4,7 @@ dist/
 .toolchain/
 artifacts/
 src-tauri/target/
+src-tauri/gen/schemas/linux-schema.json
 .DS_Store
 *.log
 

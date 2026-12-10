@@ -16,7 +16,7 @@ function el(tag, className, text) {
   return node;
 }
 
-export function installStudio({ root, invoke, settings, macAppStore = false, macOS = false }) {
+export function installStudio({ root, invoke, settings, macAppStore = false, macOS = false, desktopAvailable = true, notificationsAvailable = true }) {
   const settingsPanel = root.querySelector("#settings");
   if (!settingsPanel) return;
   const sidebar = settingsPanel.querySelector(".panel-sidebar");
@@ -35,10 +35,10 @@ export function installStudio({ root, invoke, settings, macAppStore = false, mac
     }, 4500);
   };
 
-  const pages = [
-    { id: "ai", title: ADD_YOUR_CAT_TITLE, icon: ICONS.ai },
-    { id: "connect", title: "Connect", icon: ICONS.connect },
-  ];
+  const pages = [{ id: "ai", title: ADD_YOUR_CAT_TITLE, icon: ICONS.ai }];
+  if (desktopAvailable && (notificationsAvailable || !macAppStore)) {
+    pages.push({ id: "connect", title: "Connect", icon: ICONS.connect });
+  }
   if (!macAppStore) pages.push({ id: "plugins", title: "Plugins", icon: ICONS.plugins });
 
   const navButtons = {};
@@ -94,7 +94,9 @@ export function installStudio({ root, invoke, settings, macAppStore = false, mac
 
   const aiStudio = installAiStudio(sections.ai, invoke, settings, toast, { macAppStore });
 
-  installConnect({ section: sections.connect, invoke, settings, toast, macAppStore });
+  if (sections.connect) {
+    installConnect({ section: sections.connect, invoke, settings, toast, macAppStore, notificationsAvailable });
+  }
   if (macAppStore) return syncLanguage;
 
   // ── Plugins ───────────────────────────────────────────────

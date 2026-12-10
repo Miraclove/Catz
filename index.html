@@ -10,6 +10,11 @@
       content="Catz — a tiny cat that keeps you company while you type."
     />
     <title>Catz · Desktop Cat</title>
+    <script>
+      if ("__TAURI_INTERNALS__" in window) {
+        document.documentElement.classList.add("tauri-shell");
+      }
+    </script>
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='7' fill='%23e4eadb'/%3E%3Cpath d='M19.5 4.5C11 2 4 7 5 13c.6 3.9 4.9 6.1 8.5 4.2C18 14.9 19.5 9.9 19.5 4.5Z' fill='%235d7c60'/%3E%3C/svg%3E"

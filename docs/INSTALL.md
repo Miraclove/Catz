@@ -16,6 +16,14 @@ The installer places `Catz.exe`, `WebView2Loader.dll`, the uninstaller and the r
 
 Uninstall through **Settings → Apps → Catz** or the uninstaller in the install directory.
 
+### Microsoft Store build
+
+Reserve the app name in Partner Center and open **Product management → Product identity**. The **Build Microsoft Store MSIX** workflow builds the Store package for release tags. For a manual build, enter the reserved display name and the manifest values `Name`, `Publisher` and `PublisherDisplayName`. Download the `catz-store-msix` artifact and upload its `.msix` to the app’s submission. Microsoft Store signs the package after certification. Add the [privacy policy](https://miraclove.github.io/Catz/privacy.html) as the submission’s privacy policy URL.
+
+The Store package targets x64 Windows 10 version 2004 and later. Microsoft Store handles updates, and the launch-at-sign-in switch uses the Windows startup task. The package version uses `(Catz major + 1).minor.patch.0` for Store versioning.
+
+For certification, describe the full-trust desktop behavior. Catz draws a desktop overlay and listens to keyboard and mouse activity on the device to animate the cat. Test by starting Catz, moving the pointer, typing in another app and opening Catz Settings from the tray. No account is needed to test the desktop pet.
+
 ## macOS
 
 GitHub releases include a Universal DMG and a zipped app for Intel and Apple silicon. The release workflow verifies Developer ID signatures and Apple notarization for new releases. GitHub Actions also builds ad hoc signed installers for development checks.
@@ -48,14 +56,30 @@ macOS requires a new Input Monitoring grant the first time you upgrade to the De
 
 After this one-time setup, GitHub updates use the same signing identity so macOS can keep your authorization.
 
+## Linux
+
+Use the x64 `.deb` or AppImage from a release that includes Linux builds. Compare the output of `sha256sum` for the downloaded file with its entry in `SHA256SUMS.txt`. [GitHub releases](https://github.com/Miraclove/Catz/releases)
+
+- On Debian or Ubuntu, install the `.deb` with `sudo apt install ./Catz_X.Y.Z_amd64.deb`, then open Catz from the application launcher.
+- For the AppImage, make it executable with `chmod +x Catz_X.Y.Z_amd64.AppImage` and open it. If FUSE is unavailable, run it with `--appimage-extract-and-run`. Catz includes that option in the launch-at-sign-in entry and agent commands it creates in this mode.
+
+Use a composited X11 session for the transparent desktop cat, pointer tracking, and keyboard and mouse reactions. Desktop notifications and **Connect**, including tool watchers, are available when the desktop cat is running. On Wayland, Catz opens Settings and you can preview cats in **Add Your Cat**. To check for updates on Wayland, use **Settings → General → Software Update**.
+
+The tray icon appears in panels with AppIndicator support. You can also right-click the cat to open Settings. If the cat is hidden, launch Catz again to show it and open Settings.
+
+Linux stores preferences in `${XDG_DATA_HOME:-$HOME/.local/share}/com.miraclove.catz/settings.json`. Saving a vision provider key requires a desktop keyring that supports Secret Service.
+
 ## Software updates
 
-Catz checks GitHub for a newer stable release shortly after startup and every 12 hours while it runs. It shows one desktop reminder for each new version. Open **Settings → General → Software Update** or choose **Software Update** from the tray menu to check manually.
+Catz checks GitHub for a newer stable release shortly after the desktop pet starts and every 12 hours while it runs. It shows one desktop reminder for each new version. Open **Settings → General → Software Update** or choose **Software Update** from the tray menu to check manually.
 
-Catz verifies the download against the GitHub release's SHA-256 checksum.
+In the Microsoft Store edition, **Software Update** opens the Catz listing. Microsoft Store and Mac App Store installations receive updates through their respective stores.
+
+Catz verifies GitHub downloads against the release's SHA-256 checksum.
 
 - On an installed Windows copy, choose **Update and restart**. Catz saves your settings, updates the existing installation and restarts automatically. Windows v0.4.0 and v0.4.1 show **Download and open installer**. That button also starts an in-place upgrade when the new installer supports it.
 - On macOS, choose **Download and open installer**. Quit Catz, replace the copy in **Applications** from the disk image, then open it from **Applications**.
+- On Linux, choose **View on GitHub**, then install the newer `.deb` or replace the AppImage at the same path. The launch-at-sign-in entry and saved agent commands use that path.
 
 **View on GitHub** opens the release notes and downloads.
 
@@ -67,9 +91,10 @@ Open **Settings → General → Language** and choose English, 简体中文, 日
 
 - Windows: no permission prompt is needed.
 - macOS: [Set up Input Monitoring](#set-up-input-monitoring) for keyboard and mouse reactions in other apps.
+- Linux: global input connects automatically in an X11 session.
 - The pet window is transparent and always on top. Move the pointer over the cat, keyboard or mouse for interaction; elsewhere the window is click-through.
 - Use the tray/menu-bar icon for Show/Hide, Settings, Pause and Quit.
-- To start Catz automatically on Windows or macOS, turn on **Launch at sign-in** in **Settings → General**.
+- To start Catz automatically at sign-in, turn on **Launch at sign-in** in **Settings → General**.
 - Settings are applied immediately.
 
 <a name="ai-cat-studio"></a>

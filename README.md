@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>A desktop cat that types with you.</strong><br>
-  Catz follows your pointer and reacts to your keyboard and mouse on Windows and macOS.
+  Catz follows your pointer and reacts to your keyboard and mouse on Windows, macOS, and Linux (X11).
 </p>
 
 <p align="center">
@@ -34,6 +34,8 @@ For **macOS 10.15 or later** on Intel or Apple silicon, download the [signed and
 
 The [v0.5.3 release assets](https://github.com/Miraclove/Catz/releases/tag/v0.5.3) include a manual Windows installer, a macOS ZIP, and `SHA256SUMS.txt`. The [installation guide](docs/INSTALL.md) covers checksums, first launch, and the **Input Monitoring** permission on macOS.
 
+For **Linux x64**, use the `.deb` or AppImage when available in the release assets. The desktop pet needs an **X11** session with a compositor for transparency. [Linux installation guide](docs/INSTALL.md#linux)
+
 Drag the cat to move it. Right-click it or use the tray or menu bar to open **Settings**, pause input, or hide the pet.
 
 ### Updates
@@ -45,7 +47,7 @@ Starting with v0.4.0, GitHub editions of Catz check for new stable releases and 
 - **A cat that reacts while you work.** Choose a built-in cat, including Ragdoll, or bring your own. The cat follows your pointer, reacts to typing and clicks, and peeks out from screen edges.
 - **Add Your Cat.** Start from a portrait and an optional back photo. Use the offline palette or connect a vision provider, then refine colors and markings from the front, side, and back. [Setup guide](docs/INSTALL.md#add-your-cat)
 - **See when a task finishes.** Set up Codex or Claude from **Connect**, or use the `--notify` command for scripts and other tools. Codex completion bubbles can show the chat title. [Agent setup](docs/AGENTS.md)
-- **Make the desktop pet your own.** The pet's menu and the Windows tray menu use your cat's portrait and colors. Enable **Launch at sign-in** to have Catz ready when you log on.
+- **Make the desktop pet your own.** On Windows and macOS, the pet's menu uses your cat's portrait and colors. The tray portrait follows your active cat. Enable **Launch at sign-in** to have Catz ready when you log on.
 - **Extend it with plugins.** Local plugins can react to pet events, send notifications, and add palette-based breeds. The Paw Counter example is available in Settings. [Plugin guide](docs/PLUGINS.md)
 
 Catz is available in English, 简体中文, 日本語, 한국어, Español, Français, Deutsch, and Português (Brasil). Switch languages in Settings.
@@ -94,6 +96,20 @@ npm run tauri build -- --target universal-apple-darwin
 ```
 
 The app bundle and disk image are written to `src-tauri/target/universal-apple-darwin/release/bundle/`.
+
+### Linux
+
+On Debian or Ubuntu with stable Rust and Node.js installed:
+
+```sh
+sudo apt install build-essential curl file pkg-config libwebkit2gtk-4.1-dev \
+  libayatana-appindicator3-dev libdbus-1-dev libssl-dev libx11-dev libxi-dev \
+  libxtst-dev librsvg2-dev patchelf
+npm ci
+npm run build:linux
+```
+
+The packages are written to `src-tauri/target/release/bundle/deb/` and `src-tauri/target/release/bundle/appimage/`.
 
 </details>
 

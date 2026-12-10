@@ -215,6 +215,40 @@ impl Default for McpServerConfig {
     }
 }
 
+fn deserialize_keyboard_layout<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    let value = Value::deserialize(deserializer)?;
+    let layout = match value.as_str() {
+        Some(
+            layout @ ("us" | "uk" | "dvorak" | "colemak" | "zh-cn" | "ja-jis" | "ko-kr"
+            | "fr-fr" | "fr-be" | "fr-ca" | "de-de" | "de-ch" | "es-es" | "es-419"
+            | "pt-br-abnt2" | "us-intl" | "fr-bepo" | "fr-ch" | "fr-ca-multi" | "de-neo"
+            | "ja-kana" | "colemak-dh" | "fr-oss" | "physical:ko-390" | "physical:ko-final"
+            | "physical:zh-zhuyin" | "physical:zh-cangjie"),
+        ) => layout,
+        Some(id) if valid_catalog_layout(id) => id,
+        _ => "auto",
+    };
+    Ok(layout.into())
+}
+
+fn valid_catalog_layout(id: &str) -> bool {
+    let Some(id) = id.strip_prefix("xkb:") else {
+        return false;
+    };
+    let (layout, variant) = id
+        .split_once(':')
+        .map_or((id, None), |(layout, variant)| (layout, Some(variant)));
+    // The frontend resolves IDs against the shipped catalog. The store checks their syntax.
+    (1..=16).contains(&layout.len())
+        && layout.bytes().all(|ch| ch.is_ascii_lowercase())
+        && variant.map_or(true, |variant| {
+            (1..=48).contains(&variant.len())
+                && variant
+                    .bytes()
+                    .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, b'-' | b'_'))
+        })
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
@@ -230,11 +264,14 @@ pub struct Settings {
     pub scale: f64,
     pub show_key_labels: bool,
     pub show_key_bubbles: bool,
+    #[serde(deserialize_with = "deserialize_keyboard_layout")]
+    pub keyboard_layout: String,
     pub privacy_mode: bool,
     pub paused: bool,
     pub click_through: bool,
     pub always_on_top: bool,
     pub reduced_motion: bool,
+    pub christmas_theme: bool,
     pub custom_cats: Vec<CustomCat>,
     pub ai_provider: String,
     pub ai_base_url: String,
@@ -259,11 +296,13 @@ impl Default for Settings {
             scale: 1.0,
             show_key_labels: false,
             show_key_bubbles: true,
+            keyboard_layout: "auto".into(),
             privacy_mode: false,
             paused: false,
             click_through: false,
             always_on_top: true,
             reduced_motion: false,
+            christmas_theme: false,
             custom_cats: Vec::new(),
             ai_provider: String::new(),
             ai_base_url: DEFAULT_AI_BASE_URL.into(),
@@ -464,11 +503,139 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn christmas_theme_defaults_to_off_when_missing() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = store_path(directory.path());
+        let defaults = serde_json::to_value(load(&path).settings).unwrap();
+        assert_eq!(defaults["christmasTheme"], false);
+
+        for (contents, breed, scale) in [
+            (r#"{}"#, "black", 1.0),
+            (r#"{"breed":"siamese","scale":1.15}"#, "siamese", 1.15),
+            (
+                r#"{"settings":{"breed":"siamese","scale":1.15}}"#,
+                "siamese",
+                1.15,
+            ),
+        ] {
+            fs::write(&path, contents).unwrap();
+            let loaded = load(&path);
+            assert_eq!(loaded.settings.breed, breed, "{contents}");
+            assert_eq!(loaded.settings.scale, scale, "{contents}");
+            let snapshot = serde_json::to_value(loaded.settings).unwrap();
+            assert_eq!(snapshot["christmasTheme"], false, "{contents}");
+        }
+    }
+
+    #[test]
+    fn christmas_theme_patches_survive_saving_and_reloading() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = store_path(directory.path());
+        fs::write(
+            &path,
+            r#"{"settings":{"breed":"siamese","scale":1.15},"window":{"x":-50,"y":120}}"#,
+        )
+        .unwrap();
+        let mut loaded = load(&path);
+
+        for enabled in [true, false] {
+            let updated = loaded
+                .settings
+                .merged_with(&json!({ "christmasTheme": enabled }))
+                .unwrap()
+                .merged_with(&json!({ "reducedMotion": true }))
+                .unwrap();
+            save(&path, &updated, loaded.window).unwrap();
+
+            let stored: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+            assert_eq!(stored["settings"]["christmasTheme"], enabled);
+            loaded = load(&path);
+            assert_eq!(loaded.settings, updated);
+            assert_eq!(loaded.settings.breed, "siamese");
+            assert_eq!(loaded.settings.scale, 1.15);
+            assert!(loaded.settings.reduced_motion);
+            let window = loaded.window.unwrap();
+            assert_eq!((window.x, window.y), (-50, 120));
+        }
+    }
+
+    #[test]
     fn ragdoll_is_available_in_fresh_settings() {
         let settings = Settings::default()
             .merged_with(&json!({ "breed": "ragdoll" }))
             .unwrap();
         assert_eq!(settings.breed, "ragdoll");
         assert!(settings.custom_cats.is_empty());
+    }
+
+    #[test]
+    fn keyboard_layout_round_trips_through_settings_patches_and_the_store() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = store_path(dir.path());
+        fs::write(&path, r#"{"keyboardSound":true,"language":"zh-CN"}"#).unwrap();
+        let old = load(&path).settings;
+        assert_eq!(serde_json::to_value(&old).unwrap()["keyboardLayout"], "auto");
+
+        let manual = old.merged_with(&json!({"keyboardLayout":"fr-ca"})).unwrap();
+        let manual = manual.merged_with(&json!({"language":"ja"})).unwrap();
+        save(&path, &manual, Some(WindowPos { x: 12, y: 34 })).unwrap();
+        let saved: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        assert_eq!(saved["settings"]["keyboardLayout"], "fr-ca");
+        let reloaded = load(&path);
+        assert_eq!(reloaded.settings, manual);
+        assert!(reloaded.settings.keyboard_sound);
+        assert_eq!(reloaded.settings.language, "ja");
+        assert_eq!(reloaded.window.unwrap().x, 12);
+    }
+
+    #[test]
+    fn settings_accept_every_manual_keyboard_choice_and_can_restore_automatic() {
+        let mut settings = Settings::default();
+        for id in [
+            "us", "uk", "dvorak", "colemak", "zh-cn", "ja-jis", "ko-kr", "fr-fr", "fr-be",
+            "fr-ca", "de-de", "de-ch", "es-es", "es-419", "pt-br-abnt2", "us-intl", "fr-bepo",
+            "fr-ch", "fr-ca-multi", "de-neo", "ja-kana", "colemak-dh", "fr-oss",
+            "physical:ko-390", "physical:ko-final", "physical:zh-zhuyin", "physical:zh-cangjie", "auto",
+        ] {
+            settings = settings.merged_with(&json!({"keyboardLayout": id})).unwrap();
+            assert_eq!(settings.keyboard_layout, id);
+        }
+    }
+
+    #[test]
+    fn registered_xkb_preferences_survive_a_store_reload() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = store_path(dir.path());
+        for id in [
+            "xkb:pt", "xkb:br:nativo", "xkb:fr:afnor", "xkb:us:workman", "xkb:in:eng",
+            "xkb:ma:french", "xkb:us:alt-intl", "xkb:jp:OADG109A", "xkb:hu:101_qwertz_dot_dead",
+        ] {
+            let settings = Settings::default().merged_with(&json!({"keyboardLayout": id})).unwrap();
+            save(&path, &settings, None).unwrap();
+            assert_eq!(load(&path).settings.keyboard_layout, id);
+        }
+    }
+
+    #[test]
+    fn invalid_keyboard_layout_entries_fall_back_without_losing_other_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = store_path(dir.path());
+        for invalid in [
+            json!("unknown"), json!(null), json!({"source":"xkb"}), json!("xkb:"),
+            json!("xkb:fr:"), json!("xkb::bepo"), json!("xkb:fr:bepo:extra"),
+            json!("xkb:fr:../bepo"), json!("xkb:fr:é"), json!(format!("xkb:fr:{}", "z".repeat(80))),
+            json!("physical:other"),
+        ] {
+            fs::write(&path, json!({
+                "settings": {"keyboardLayout": invalid, "privacyMode": true},
+                "window": {"x": 42, "y": 13}
+            }).to_string()).unwrap();
+            let loaded = load(&path);
+            let saved = serde_json::to_value(&loaded.settings).unwrap();
+            assert_eq!(saved["keyboardLayout"], "auto");
+            assert!(loaded.settings.privacy_mode);
+            assert_eq!(loaded.window.unwrap().x, 42);
+            assert!(!path.with_extension("json.bak").exists());
+        }
     }
 }
