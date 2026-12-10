@@ -38,6 +38,15 @@ def window_for(pid, predicate):
     return matches[0] if matches else None
 
 
+def observe_input(pet, event):
+    pet.wait_for_function(
+        """async (key) => {
+          const {input} = await window.__TAURI_INTERNALS__.invoke('get_state');
+          return input.pulses.some(({code}) => code === key);
+        }""", arg=event, timeout=4_000,
+    )
+
+
 def click_pet_gift(pet, pid):
     gift = pet.locator("#workshop-gift")
     expect(gift).to_have_attribute("aria-label", "拆开礼物")
@@ -52,6 +61,7 @@ def click_pet_gift(pet, pid):
                "the gift hit region to receive Windows mouse input", timeout=5)
     win32api.mouse_event(win32con.MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
     win32api.mouse_event(win32con.MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
+    observe_input(pet, "MouseLeft")
     expect(gift).to_have_attribute("aria-label", "打开下一份礼物", timeout=10_000)
 
 
@@ -102,12 +112,21 @@ def main(binary, evidence):
             pet = wait_until(lambda: next((p for c in browser.contexts for p in c.pages if "settings.html" not in p.url and "tauri.localhost" in p.url), None), "the Catz pet view")
             expect(pet.locator("#workshop-gift")).to_be_attached()
             subprocess.Popen([str(binary)], env=env)
-            panel = wait_until(lambda: next((p for c in browser.contexts for p in c.pages if "settings.html" in p.url), None), "native Catz Settings")
+            def settings_view():
+                for page in pet.context.pages:
+                    if "settings.html" in page.url:
+                        return page
+                # Let Playwright dispatch the WebView target event between checks.
+                pet.wait_for_timeout(150)
+                return None
+
+            panel = wait_until(settings_view, "native Catz Settings")
             panel.set_default_timeout(10_000)
             workshop = panel.locator('[data-setting="christmasTheme"]')
             layout = panel.locator("#keyboard-layout")
             expect(panel.get_by_text("Christmas workshop", exact=True).first).to_be_visible()
             expect(workshop).to_have_attribute("aria-checked", "false")
+            workshop.scroll_into_view_if_needed()
             panel.screenshot(path=evidence / "01-settings-english.png")
 
             panel.locator('[data-page="input"]').click()
@@ -123,7 +142,15 @@ def main(binary, evidence):
             expect(notice.get_by_text("Task finished", exact=True)).to_be_visible()
             panel.locator("#catz-language").select_option("zh-CN")
             expect(panel.locator("#workshop-open-gift")).to_have_text("拆开礼物")
-            expect(notice.locator(".pet-notification-close")).not_to_have_attribute("aria-label", "Dismiss notification")
+            expect(notice.get_by_text("任务已完成", exact=True)).to_be_visible()
+            expect(notice.locator(".pet-notification-close")).to_have_attribute("aria-label", "关闭通知")
+            win32api.mouse_event(win32con.MOUSEEVENTF_WHEEL, 0, 0, 120, 0)
+            observe_input(pet, "WheelUp")
+            panel.locator("#catz-language").select_option("en")
+            expect(notice.get_by_text("Task finished", exact=True)).to_be_visible()
+            panel.locator("#catz-language").select_option("zh-CN")
+            expect(panel.locator("#workshop-open-gift")).to_have_text("拆开礼物")
+            workshop.scroll_into_view_if_needed()
             panel.screenshot(path=evidence / "02-settings-simplified-chinese.png")
 
             click_through = panel.locator('[data-setting="clickThrough"]')

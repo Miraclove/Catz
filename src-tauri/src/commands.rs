@@ -4,6 +4,7 @@ use tauri::{AppHandle, Manager, State, WebviewWindow};
 use crate::ai;
 use crate::ai_providers::{Connection, Provider, PROVIDERS};
 use crate::desktop;
+use crate::distribution::Channel;
 use crate::mcp;
 use crate::notify;
 use crate::platform;
@@ -21,6 +22,7 @@ pub fn get_state(window: WebviewWindow, runtime: State<'_, Runtime>) -> Value {
         "version": env!("CARGO_PKG_VERSION"),
         "platform": std::env::consts::OS,
         "macAppStore": platform::MAC_APP_STORE,
+        "distributionChannel": Channel::current(),
         "petPresence": runtime.pet_presence(),
         "petViewport": desktop::pet_viewport(&window),
     })
@@ -45,6 +47,7 @@ pub fn get_settings_state(runtime: State<'_, Runtime>, updates: State<'_, crate:
         "desktopAvailable": runtime.desktop_available(),
         "notificationsAvailable": runtime.notifications_available(),
         "usesSystemPreferences": uses_system_preferences,
+        "distributionChannel": Channel::current(),
         "update": updates.offer(),
     })
 }

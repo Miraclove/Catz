@@ -3336,7 +3336,7 @@ export function mountDesktopPet(fn){
       if (e.petViewport) setPetViewport(e.petViewport);
       t||It(e.settings), changePresence(e.petPresence), He(e.input), pluginHost.emit("app:ready", R), observeTranslations(), applyTranslations(document), await Et(), kn();
       if(F) unlistenGift = await listen("christmas-workshop-open", openGift, { target: "main" }).catch(console.warn);
-      if(F&&!e.macAppStore){
+      if(F && e.distributionChannel === "github"){
         updateChecks=watchForUpdates({
           invoke, isVisible:()=>pt&&!presencePlayback,
           notify:({version})=>showPetNotification({source:"Catz", updateVersion:version}),

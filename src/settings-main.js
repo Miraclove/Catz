@@ -82,9 +82,12 @@ async function mountNativeSettings() {
 
   installAutostartSettings({ root: app, invoke });
   if (!state.macAppStore) {
-    const updates = installUpdateSettings({ root: app, invoke, version: state.version, initialOffer: state.update });
-    await listen("software-update", (event) => updates.setOffer(event.payload));
-    await listen("update-progress", (event) => updates.setProgress(event.payload));
+    const updates = installUpdateSettings({
+      root: app, invoke, version: state.version, initialOffer: state.update,
+      distributionChannel: state.distributionChannel,
+    });
+    await listen("software-update", (event) => updates.setOffer?.(event.payload));
+    await listen("update-progress", (event) => updates.setProgress?.(event.payload));
     await listen("show-software-update", () => updates.show());
   }
 }

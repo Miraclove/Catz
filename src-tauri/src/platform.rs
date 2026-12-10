@@ -13,6 +13,18 @@ mod imp {
         y: i32,
     }
 
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetCurrentPackageFullName(length: *mut u32, name: *mut u16) -> i32;
+    }
+
+    pub fn has_package_identity() -> bool {
+        const ERROR_INSUFFICIENT_BUFFER: i32 = 122;
+        let mut length = 0;
+        let result = unsafe { GetCurrentPackageFullName(&mut length, std::ptr::null_mut()) };
+        result == ERROR_INSUFFICIENT_BUFFER
+    }
+
     #[link(name = "user32")]
     extern "system" {
         fn GetCursorPos(point: *mut Point) -> i32;
@@ -377,6 +389,15 @@ impl Launcher {
 }
 
 pub(crate) fn launcher() -> std::io::Result<Launcher> {
+    #[cfg(target_os = "windows")]
+    if has_package_identity() {
+        let local = dirs::data_local_dir()
+            .ok_or_else(|| std::io::Error::other("Could not locate the Catz app execution alias"))?;
+        return Ok(Launcher {
+            executable: local.join("Microsoft").join("WindowsApps").join("catz.exe"),
+            arguments: &[],
+        });
+    }
     #[cfg(target_os = "linux")]
     if let Some(path) = std::env::var_os("APPIMAGE").map(std::path::PathBuf::from) {
         if path.is_absolute() && path.is_file() {

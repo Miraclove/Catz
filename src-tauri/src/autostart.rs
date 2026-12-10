@@ -1,12 +1,19 @@
 #[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AutostartStatus {
     available: bool,
     enabled: bool,
     blocked: bool,
+    managed_by_windows: bool,
 }
 
 #[tauri::command]
-pub fn get_autostart() -> Result<AutostartStatus, String> {
+pub async fn get_autostart() -> Result<AutostartStatus, String> {
+    #[cfg(target_os = "windows")]
+    if crate::platform::has_package_identity() {
+        return store_autostart(None).await;
+    }
+
     #[cfg(target_os = "windows")]
     let blocked = imp::write_is_blocked();
     #[cfg(not(target_os = "windows"))]
@@ -15,16 +22,29 @@ pub fn get_autostart() -> Result<AutostartStatus, String> {
         available: imp::AVAILABLE,
         enabled: imp::is_enabled().map_err(autostart_error)?,
         blocked,
+        managed_by_windows: false,
     })
 }
 
 #[tauri::command]
-pub fn set_autostart(window: tauri::WebviewWindow, enabled: bool) -> Result<AutostartStatus, String> {
+pub async fn set_autostart(window: tauri::WebviewWindow, enabled: bool) -> Result<AutostartStatus, String> {
     if window.label() != "settings" {
         return Err("Open Catz Settings to change launch at sign-in.".into());
     }
+    #[cfg(target_os = "windows")]
+    if crate::platform::has_package_identity() {
+        return store_autostart(Some(enabled)).await;
+    }
     imp::set_enabled(enabled).map_err(autostart_error)?;
-    get_autostart()
+    get_autostart().await
+}
+
+#[cfg(target_os = "windows")]
+async fn store_autostart(enabled: Option<bool>) -> Result<AutostartStatus, String> {
+    tauri::async_runtime::spawn_blocking(move || imp::store_status(enabled))
+        .await
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())
 }
 
 fn autostart_error(error: std::io::Error) -> String {
@@ -49,12 +69,15 @@ fn missing_is_none<T>(result: std::io::Result<T>) -> std::io::Result<Option<T>> 
 
 #[cfg(target_os = "windows")]
 mod imp {
-    use super::missing_is_none;
+    use super::{missing_is_none, AutostartStatus};
     use std::ffi::OsString;
     use std::io;
     use std::os::windows::ffi::{OsStrExt, OsStringExt};
     use std::path::Path;
 
+    use windows::core::HSTRING;
+    use windows::ApplicationModel::{StartupTask, StartupTaskState};
+    use windows::Win32::System::WinRT::{RoInitialize, RoUninitialize, RO_INIT_MULTITHREADED};
     use winreg::{
         enums::{HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE},
         RegKey,
@@ -64,6 +87,35 @@ mod imp {
     const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
     const ENTRY_NAME: &str = "Catz";
     const QUOTE: u16 = b'"' as u16;
+
+    pub fn store_status(enabled: Option<bool>) -> windows::core::Result<AutostartStatus> {
+        unsafe { RoInitialize(RO_INIT_MULTITHREADED)? };
+        let result = (|| {
+            let task = StartupTask::GetAsync(&HSTRING::from("CatzStartup"))?.join()?;
+            let mut state = task.State()?;
+            match (enabled, state) {
+                (Some(true), StartupTaskState::Disabled) => {
+                    state = task.RequestEnableAsync()?.join()?;
+                }
+                (Some(false), StartupTaskState::Enabled) => {
+                    task.Disable()?;
+                    state = task.State()?;
+                }
+                _ => {}
+            }
+            Ok(AutostartStatus {
+                available: true,
+                enabled: matches!(state, StartupTaskState::Enabled | StartupTaskState::EnabledByPolicy),
+                blocked: matches!(
+                    state,
+                    StartupTaskState::DisabledByUser | StartupTaskState::DisabledByPolicy | StartupTaskState::EnabledByPolicy
+                ),
+                managed_by_windows: true,
+            })
+        })();
+        unsafe { RoUninitialize() };
+        result
+    }
 
     pub fn is_enabled() -> io::Result<bool> {
         is_registered(&RegKey::predef(HKEY_CURRENT_USER))

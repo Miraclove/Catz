@@ -8,6 +8,7 @@ mod autostart;
 mod christmas_workshop;
 mod commands;
 mod desktop;
+mod distribution;
 mod input;
 mod keyboard_layout;
 mod labels;
@@ -91,6 +92,7 @@ fn main() {
             updates::check_for_updates,
             updates::download_update,
             updates::open_update_release,
+            updates::open_update_store,
             commands::open_pet_menu,
             commands::set_pet_menu_focus,
             commands::pet_menu_action,
