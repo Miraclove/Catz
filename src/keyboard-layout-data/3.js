@@ -37,5 +37,6 @@ export const keyboardLayoutMaps = {
   "3c31968aa8e4b09d": makeMap("iso", {"number": "^\t1\t2\t3\t4\t5\t6\t7\t8\t9\t0\tß\t´", "top": "q\tw\te\tr\tt\ty\tu\ti\to\tp\tü\t+\t#", "home": "a\ts\td\tf\tg\th\tj\tk\tl\tö\tä", "bottom": "z\tx\tc\tv\tb\tn\tm\t,\t.\t-"}, {"IntlBackslash": "<", "AltRight": "AltGr"}, ["Backquote", "Equal"]),
   "3c9be2744812c23e": makeMap("iso", {"number": "̍\t1\t2\t3\t4\t5\t6\t7\t8\t9\t0\t́\ţ", "top": "̀\t,\t.\tp\ty\tf\tg\tc\tr\tl\t/\t=\t\\", "home": "a\to\te\tu\ti\td\th\tt\tn\ts\t-", "bottom": "\tq\tj\tk\tx\tb\tm\tw\tv\tz"}, {"IntlBackslash": "<", "AltRight": "AltGr"}),
   "3eb2d6ffd3ba3f72": makeMap("iso", {"number": "\\\t1\t2\t3\t4\t5\t6\t7\t8\t9\t0\t'\tì", "top": "q\tw\te\tr\tt\ty\tu\ti\to\tp\tè\t+\tù", "home": "a\ts\td\tf\tg\th\tj\tk\tl\tò\tà", "bottom": "z\tx\tc\tv\tb\tn\tm\t,\t.\t-"}, {"IntlBackslash": "<", "AltRight": "AltGr"}),
+  "3ec211e10a3f84ab": makeMap("ansi", {}, {"AltRight": "한/영", "ControlRight": "한자"}),
   "3fa07a96270d57b9": makeMap("ansi", {"top": "q\tw\tf\tp\tg\tj\tl\tu\ty\t;\t[\t]\t\\", "home": "a\tr\ts\tt\td\th\tn\te\ti\to\t'", "bottom": "z\tx\tc\tv\tb\tk\tm\t,\t.\t/"}, {"AltRight": "AltGr"}),
 };
